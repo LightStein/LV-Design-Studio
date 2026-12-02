@@ -1,6 +1,6 @@
 # Short circuit sketch — proposal (2026-11-26)
 
-Status: Approved 2026-11-26: all seven decisions (A–G) with the recommended answers. Built: none yet. Next: step 1 solver.
+Status: Withdrawn 2026-12-02: the user did not want a separate sketch page; the page (PR 832) is removed. Replaced by a short-circuit-only project on the SLD canvas (new proposal). The solver src/calc/scSketch.ts (PR 830) is kept.
 Mockup: `docs/mockups/sc-sketch-mockup.html` + `.png` (numbers illustrative).
 Related: [[UI UX proposals - 2026-11-24 - Per-unit fault study, fault points, transformers and cable types]] (step 7, voltage per board and in-line transformer, is needed for Send to SLD of in-line transformers).
 

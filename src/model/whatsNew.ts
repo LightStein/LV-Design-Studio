@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.327', date: '2026-12-02',
+    items: [
+      { title: 'Short circuit sketch page removed', text: 'The SC sketch page is gone. A short-circuit-only project on the SLD is planned instead.' }
+    ]
+  },
+  {
     version: '2.326', date: '2026-11-26',
     items: [
       { title: 'Design CAD: a drawing\'s block moves as one block', text: 'A block of the opened drawing now shows one grip at its base point; drag it to move the whole block, which stays a block when you edit it. Blocks the app cannot show exactly (mirrored, unevenly scaled, arrays) are still taken over as their separate objects.' }

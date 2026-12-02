@@ -39,6 +39,13 @@ describe('project identity and migration', () => {
     expect(m.id).toBeTruthy(); expect(m.id!.startsWith('legacy-')).toBe(false);
   });
 
+  it('opens a file that still has short circuit sketches, without them', () => {
+    const old = { ...newProject('S'), scSketches: [{ id: 'x' }] } as unknown as ReturnType<typeof newProject>;
+    const m = migrateProject(old, 's.json');
+    expect('scSketches' in m).toBe(false);
+    expect(m.name).toBe('S');
+  });
+
   it('leaves a project from a newer version alone', () => {
     const future = { ...newProject('F'), schemaVersion: CURRENT_SCHEMA + 1 };
     expect(isFutureSchema(future)).toBe(true);
