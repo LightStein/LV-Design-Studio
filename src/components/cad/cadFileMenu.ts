@@ -57,6 +57,9 @@ export function cadFileMenu(p: Project, cad: CadState, apply: Apply, status: (m:
   if (view && set && floor) {
     plansMenu.push({ label: `Replace ${floorLabel(p.building, floor)}'s plan…`, title: 'Open the architect\'s next revision for this level: what you drew moves to it, devices stay', onClick: () => void openFor(p, cad, apply, status, floor, view.file, true), sep: true });
   }
+  if (window.lvds?.cadFile?.choosePlanFolder) {
+    plansMenu.push({ label: 'Plans from a folder…', title: 'Match a folder of level drawings to the levels by their names', onClick: () => cad.actions.current.plansFromFolder(), sep: true });
+  }
   const unitsMenu: MenuItem[] = CAD_UNITS.map((u) => ({
     label: `${u.label}${scale?.unit === u.id && !scale.assumed ? ' ✓' : ''}`,
     title: `The drawing is in ${u.label.toLowerCase()}`,
