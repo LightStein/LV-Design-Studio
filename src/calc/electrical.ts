@@ -19,6 +19,8 @@ const SQRT3 = Math.sqrt(3);
 export const DEFAULT_TRANSFORMER_XR = 5;
 /** Generator subtransient reactance X″d (%), for fault levels on generator supply; typical for LV diesel sets. */
 export const GENERATOR_XD_SUBTRANSIENT_PCT = 15;
+/** X″d (%) of a board's standby set: the typed value, else the default 15 %. */
+export const standbyXdPct = (b: Pick<Board, 'standby'>): number => (positiveNum(b.standby?.xdPct) ? b.standby!.xdPct! : GENERATOR_XD_SUBTRANSIENT_PCT);
 /** X/R of a generator set's fault impedance when none is given. */
 export const GENERATOR_XR = 10;
 /** Fault current of an inverter source as a multiple of its rated current, when none is given (inverters limit it to about 1.1 to 1.5 × In). */
@@ -488,7 +490,7 @@ export function localSources(project: Project, board: Board): LocalSource[] {
   const v = project.voltageV, out: LocalSource[] = [];
   const sb = board.standby;
   if (sb?.parallel && positiveNum(sb.kva)) {
-    out.push({ kind: 'generator', label: `Generator at ${board.id}, in parallel`, kva: sb.kva, z: transformerImpedance(sb.kva, GENERATOR_XD_SUBTRANSIENT_PCT, v, GENERATOR_XR) });
+    out.push({ kind: 'generator', label: `Generator at ${board.id}, in parallel`, kva: sb.kva, z: transformerImpedance(sb.kva, standbyXdPct(board), v, GENERATOR_XR) });
   }
   if (project.motorContribution) {
     for (const f of feedersOn(project, board.id)) {

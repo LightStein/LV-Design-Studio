@@ -18,6 +18,13 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.328', date: '2026-12-02',
+    items: [
+      { title: 'Standby generator: X″d and X′d', text: 'On a board with a standby generator, type its X″d and X′d (%). A set running in parallel, the generator scenario and the changeover breaking capacity use your X″d; blank keeps 15 % and 25 %, so existing projects give the same numbers.' },
+      { title: 'Fault points on an RMU and a transformer primary', text: 'Right-click an RMU or a transformer → Fault point to mark the MV side. The short circuit report gives the MV source fault level there, with the RMU checked against its rated short-time current.' }
+    ]
+  },
+  {
     version: '2.326', date: '2026-11-26',
     items: [
       { title: 'Design CAD: a drawing\'s block moves as one block', text: 'A block of the opened drawing now shows one grip at its base point; drag it to move the whole block, which stays a block when you edit it. Blocks the app cannot show exactly (mirrored, unevenly scaled, arrays) are still taken over as their separate objects.' }

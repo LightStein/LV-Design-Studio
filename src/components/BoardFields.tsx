@@ -1,7 +1,7 @@
 import { BOARD_KINDS, INCOMER_DEVICES, PANEL_SECTIONS, RELAY_TYPES, SPD_TYPES, type Board, type IncomerDevice, type BuildingInfo, type EarthingPlan, type OtherBuilding } from '../types';
 import { othersKva } from '../model/existing';
 import { findFloor, floorList, levelKey } from '../model/levels';
-import { DEFAULT_TRANSFORMER_XR } from '../calc/electrical';
+import { DEFAULT_TRANSFORMER_XR, GENERATOR_XD_SUBTRANSIENT_PCT, GENERATOR_XD_TRANSIENT_DEFAULT_PCT } from '../calc/electrical';
 import { LV_VOLTAGES_V, MV_VOLTAGES_KV, TAP_STEPS_PCT, VECTOR_GROUPS, tapBoostPct } from '../calc/transformerVoltage';
 import { txt } from '../util/format';
 import { earthPitsByDefault } from '../diagram/supplyPoint';
@@ -178,6 +178,18 @@ export default function BoardFields({ board, onChange, section, building, groups
               <input type="checkbox" checked={!!board.standby.parallel} onChange={(e) => set('standby', { ...board.standby!, parallel: e.target.checked || undefined })} />
               Runs in parallel with the supply (adds to the fault level)
             </label>
+          )}
+          {board.standby && (
+            <>
+              <label>X″d (%)
+                <input inputMode="decimal" value={board.standby.xdPct ?? ''} placeholder={String(GENERATOR_XD_SUBTRANSIENT_PCT)}
+                  onChange={(e) => set('standby', { ...board.standby!, xdPct: e.target.value === '' || Number.isNaN(+e.target.value) ? undefined : +e.target.value })} />
+              </label>
+              <label>X′d (%)
+                <input inputMode="decimal" value={board.standby.xdTransientPct ?? ''} placeholder={String(GENERATOR_XD_TRANSIENT_DEFAULT_PCT)}
+                  onChange={(e) => set('standby', { ...board.standby!, xdTransientPct: e.target.value === '' || Number.isNaN(+e.target.value) ? undefined : +e.target.value })} />
+              </label>
+            </>
           )}
           {board.standby && board.standby.changeover !== 'ACB' && (
             <>

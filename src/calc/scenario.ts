@@ -1,5 +1,5 @@
 import { boardDemandKva, standbyBoards } from './sizing';
-import { designCurrentA, GENERATOR_XD_SUBTRANSIENT_PCT, GENERATOR_XR } from './electrical';
+import { designCurrentA, GENERATOR_XD_SUBTRANSIENT_PCT, GENERATOR_XR, standbyXdPct } from './electrical';
 import { isMotor, motorStartDipPct, startingKva } from './motor';
 
 export { GENERATOR_XD_TRANSIENT_PCT, MOTOR_START_DIP_LIMIT_PCT, motorStartDipPct } from './motor';
@@ -37,7 +37,7 @@ export function generatorScenario(project: Project): GeneratorScenario {
   const boards: Board[] = project.boards
     .filter((b) => backed.has(b.id))
     .map((b) => (sources.some((s) => s.id === b.id)
-      ? { ...b, upstreamId: undefined, sourceKva: b.standby!.kva, sourceImpedancePct: GENERATOR_XD_SUBTRANSIENT_PCT, sourceXr: GENERATOR_XR }
+      ? { ...b, upstreamId: undefined, sourceKva: b.standby!.kva, sourceImpedancePct: standbyXdPct(b), sourceXr: GENERATOR_XR }
       : b));
   const feeders = project.feeders.filter((f) => backed.has(f.boardId) && (!f.feedsBoardId || backed.has(f.feedsBoardId)));
   // On generators the couplers are back to normally open: no transformers to run in parallel.

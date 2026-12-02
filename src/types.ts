@@ -360,6 +360,10 @@ export interface FaultPoint {
   boardId?: string;
   feederId?: string;
   distanceM?: number;
+  /** On an RMU's busbar (its name, as main boards carry it in `Board.rmu`): the MV fault level. */
+  rmuName?: string;
+  /** On the primary (MV side) of this main board's transformer. */
+  txBoardId?: string;
 }
 
 /** Authority MV supply (an 11 / 22 / 33 kV infeed from a primary substation) feeding the project's RMUs
@@ -455,6 +459,10 @@ export interface Board {
     kva: number;
     /** The set runs in parallel with the supply (synchronised): it adds to the maximum fault level at this board. */
     parallel?: boolean;
+    /** Sub-transient reactance X″d of the set, % on its rating (absent = 15): its fault current in parallel, in the scenario and for the changeover's breaking capacity. */
+    xdPct?: number;
+    /** Transient reactance X′d of the set, % on its rating (absent = 25); kept for its minimum fault current. */
+    xdTransientPct?: number;
     /** ACB: mains and generator incomers, each with its own breaker, electro-mechanically interlocked. */
     changeover?: 'ATS' | 'ACB';
     /** ATS rating (A); default the board's rating. The ATS is always 4P, switched neutral. */

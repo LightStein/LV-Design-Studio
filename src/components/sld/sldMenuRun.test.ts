@@ -24,6 +24,7 @@ describe('the SLD menu runner', () => {
       case 'edit': case 'addupstream': case 'schedule': case 'diagram': case 'copy': case 'paste': case 'duplicate': case 'repeat': case 'lengthchecked': case 'delete': case 'plan': case 'zoom': case 'properties': return [board, undefined];
       case 'add': return [board, 'load'];
       case 'faultadd': return [board, undefined];
+      case 'faultmv': return [{ kind: 'rmu', name: 'RMU-1' }, undefined];
       case 'faultremove': return [board, 'F1'];
       case 'faultat': return [load, 'F1:0.5'];
       case 'together': return [{ kind: 'several', items: [load, { kind: 'feeder', id: 'FF-IT' }] }, undefined];
