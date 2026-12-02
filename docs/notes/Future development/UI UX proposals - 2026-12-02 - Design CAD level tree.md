@@ -1,6 +1,6 @@
 # Design CAD level tree — proposal (2026-12-02)
 
-Status: Proposed. Waiting for decisions A–F. Nothing built.
+Status: Approved 2026-12-02: decisions A–F with the recommended answers (A tree in the Plans list, B everything under each level, C Plans from a folder, D (a) ask for split files, E base point + Show level below, F one row per typical group). Build: steps 1–3; step 4 not planned.
 Related: [[CAD industrial 2D tools and BIM-ready data - brainstorm - 2026-11-08]] (2D only: no 3D, no elevations, until a BIM link exists).
 
 ## What was asked
