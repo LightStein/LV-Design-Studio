@@ -99,5 +99,5 @@ One PR each, version raised by one per step.
 3. Ribbon reduced and the equipment strip limited; Turn into a full project (single voltage).
 4. Fault table panel and the Ik″ / ip labels on the drawing; print of the report and the SLD sheet.
 5. In-line transformer item and a voltage per board for the short circuit path; the adapter to `solveSketch`; the reference drawing as a sample project and a test of F1 to F4.
-6. Remove the Short circuit sketch page; read old `scSketches` into a short circuit project.
+6. (Done in PR 836: the Short circuit sketch page is removed.)
 7. Later, separately: step 7 of the 2026-11-24 proposal (voltage per board in every study), which allows Turn into a full project for several voltage levels.
