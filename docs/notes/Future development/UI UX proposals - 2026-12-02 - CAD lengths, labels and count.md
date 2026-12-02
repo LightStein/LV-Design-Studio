@@ -1,6 +1,6 @@
 # UI UX proposal – CAD lengths, labels and count (2026-12-02)
 
-Status: **Approved 2026-12-02** ("Go ahead": D1–D4 as recommended). Being built: PR 1 LENSUM, LENTXT, LBL; PR 2 TRAYTAG and COUNT.
+Status: **Approved 2026-12-02** ("Go ahead": D1–D4 as recommended). Being built: PR 1 LENSUM, LENTXT, LBL; PR 2 TRAYTAG and COUNT. **PR 1 built (v2.332).**
 
 Batch 3 of the drafting commands proposal (9 Nov 2026), redrawn on the app of 2 Dec 2026 (v2.326).
 

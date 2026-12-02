@@ -18,6 +18,14 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.332',
+    date: '2026-12-03',
+    items: [
+      { title: 'Design CAD: Sum lengths (LENSUM)', text: 'Pick trays, cable routes, lines or polylines and LENSUM totals them by tray, route and layer in the command line. Each route also shows the cable length the cable schedule takes from the plan (with the rise, terminations and waste). Write the totals as a table on the plan, or copy them for Sheets or Excel.', action: 'cad', actionLabel: 'Open Design CAD' },
+      { title: 'Design CAD: Length labels and line labels', text: 'LENTXT writes each run\'s length beside its label; LBL writes text along a line, with the cable of a route or the size of a tray offered first. Both are also in the right-click menu of trays, routes, lines and polylines.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
     version: '2.326', date: '2026-11-26',
     items: [
       { title: 'Design CAD: a drawing\'s block moves as one block', text: 'A block of the opened drawing now shows one grip at its base point; drag it to move the whole block, which stays a block when you edit it. Blocks the app cannot show exactly (mirrored, unevenly scaled, arrays) are still taken over as their separate objects.' }

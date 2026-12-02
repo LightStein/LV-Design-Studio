@@ -20,8 +20,8 @@ describe('right-click menu of drawn objects: one order', () => {
   it('a line: Repeat, one Line tools list, clipboard and undo, modify with Scale, view, select, palette', () => {
     const m = menu([sk({})]);
     expect(labels(m)).toEqual(['Repeat LINE', '-', 'Line tools', ...tail(['Erase', 'Move', 'Copy selection', 'Scale', 'Rotate', 'Mirror', 'Draw order'])]);
-    expect(subs(m, 'Line tools').map((x) => x.label)).toEqual(['Trim', 'Extend', 'Offset', 'Fillet', 'Chamfer', 'Break', 'Join…', 'Reverse direction', 'Convert to cable route', 'Quick measure', 'Add selected', 'Make block…']);
-    expect(subs(m, 'Line tools').map((x) => x.key).filter(Boolean)).toEqual(['TR', 'EX', 'O', 'F', 'CHA', 'BR', 'J', 'QM', 'B']);
+    expect(subs(m, 'Line tools').map((x) => x.label)).toEqual(['Trim', 'Extend', 'Offset', 'Fillet', 'Chamfer', 'Break', 'Join…', 'Reverse direction', 'Convert to cable route', 'Quick measure', 'Add selected', 'Make block…', 'Length labels', 'Label…', 'Sum lengths']);
+    expect(subs(m, 'Line tools').map((x) => x.key).filter(Boolean)).toEqual(['TR', 'EX', 'O', 'F', 'CHA', 'BR', 'J', 'QM', 'B', 'LENTXT', 'LBL', 'LENSUM']);
     expect(subs(m, 'Line tools').find((x) => x.label === 'Convert to cable route')!.lv).toBe(true);
   });
 
@@ -41,7 +41,7 @@ describe('right-click menu of drawn objects: one order', () => {
     const open = sk({ kind: 'pline', pts: [[0, 0], [1, 0], [1, 1]] }), closed = { ...open, closed: true };
     expect(labels(menu([open])).slice(0, 3)).toEqual(['Repeat LINE', '-', 'Polyline tools']);
     const t = subs(menu([open]), 'Polyline tools').map((x) => x.label);
-    expect(t).toEqual(['Offset', 'Fillet', 'Chamfer', 'Trim', 'Extend', 'Break', 'Join…', 'Close', 'Explode', 'Reverse direction', 'Convert to cable route', 'Quick measure', 'Add selected', 'Make block…']);
+    expect(t).toEqual(['Offset', 'Fillet', 'Chamfer', 'Trim', 'Extend', 'Break', 'Join…', 'Close', 'Explode', 'Reverse direction', 'Convert to cable route', 'Quick measure', 'Add selected', 'Make block…', 'Length labels', 'Label…', 'Sum lengths']);
     const c = subs(menu([closed]), 'Polyline tools').map((x) => x.label);
     expect(c).toContain('Open');
     expect(c).toContain('Use as room boundary');
@@ -88,7 +88,7 @@ describe('right-click menu of drawn objects: one order', () => {
     expect(labels(m)).toEqual(['Repeat LINE', '-', 'Size tray from cables', 'Fill ratio check', 'Cables in this route', 'Width', 'Tray tools', ...tail(['Erase', 'Move', 'Copy selection', 'Draw order'])]);
     expect(['Size tray from cables', 'Fill ratio check', 'Cables in this route', 'Width', 'Tray tools'].map((l) => flat(m).find((x) => x.label === l)!.lv)).toEqual([true, true, true, true, true]);
     expect(subs(m, 'Width').filter((x) => x.now).map((x) => x.arg)).toEqual(['width|300']);
-    expect(subs(m, 'Tray tools').map((x) => x.label)).toEqual(['Offset', 'Break', 'Fillet', 'Reverse direction', 'Quick measure']);
+    expect(subs(m, 'Tray tools').map((x) => x.label)).toEqual(['Offset', 'Break', 'Fillet', 'Reverse direction', 'Quick measure', 'Length labels', 'Label…', 'Sum lengths']);
     expect(drawnHead({ items: [sk({ kind: 'pline', tray: { widthMm: 300 } })], devices: 0 })).toEqual({ icon: 'tray', title: 'Cable tray', detail: '300 mm · A-WALL' });
   });
 
@@ -96,7 +96,7 @@ describe('right-click menu of drawn objects: one order', () => {
     const r = sk({ kind: 'pline', pts: [[0, 0], [5, 0]], cable: { feederId: 'F1' } });
     expect(labels(menu([r]))).toEqual(['Repeat LINE', '-', 'Trace circuit', 'Show in SLD', 'Reverse direction', 'Route tools', ...tail(['Erase', 'Move', 'Copy selection', 'Scale', 'Rotate', 'Mirror', 'Draw order'])]);
     expect(labels(menu([r], { canShow: false }))).not.toContain('Show in SLD');
-    expect(subs(menu([r]), 'Route tools').map((x) => x.label)).toEqual(['Trim', 'Extend', 'Offset', 'Fillet', 'Break', 'Join…', 'Quick measure']);
+    expect(subs(menu([r]), 'Route tools').map((x) => x.label)).toEqual(['Trim', 'Extend', 'Offset', 'Fillet', 'Break', 'Join…', 'Quick measure', 'Length labels', 'Cable label…', 'Sum lengths']);
     expect(['Trace circuit', 'Reverse direction', 'Route tools'].map((l) => menu([r]).find((x) => x !== '-' && x.label === l) as CtxItem).map((x) => x.lv)).toEqual([true, true, true]);
   });
 
