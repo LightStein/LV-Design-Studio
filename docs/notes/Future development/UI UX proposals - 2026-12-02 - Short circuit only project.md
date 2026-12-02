@@ -95,7 +95,7 @@ Recommended: the solver on the SLD network. A board gets an optional `voltageV` 
 One PR each, version raised by one per step.
 
 1. Generator X″d and X′d typed (decision G), fault points on an RMU and a transformer primary (H); no screen change except two fields.
-2. `project.purpose` and the start tile; the board, source and feeder forms reduced; the to-do lines of the hidden fields off. Tests: the same project in both purposes gives the same Ik″.
+2. `project.purpose` and the start tile; the board, source and feeder forms reduced; the to-do lines of the hidden fields off. Tests: the same project in both purposes gives the same Ik″. Added 2026-12-02 (user): the ribbon Fault point tool also places marks on an RMU and a transformer primary; the standby generator X′d is used for a minimum fault with the standby set alone (no supply).
 3. Ribbon reduced and the equipment strip limited; Turn into a full project (single voltage).
 4. Fault table panel and the Ik″ / ip labels on the drawing; print of the report and the SLD sheet.
 5. In-line transformer item and a voltage per board for the short circuit path; the adapter to `solveSketch`; the reference drawing as a sample project and a test of F1 to F4.
