@@ -88,7 +88,7 @@ Recommended: the solver on the SLD network. A board gets an optional `voltageV` 
 | G | Generator X″d and X′d | Typed on the generator (defaults 15 % and 25 %), also in a full project, where today a fixed 15 % is used |
 | H | Fault point places | Add the RMU and a transformer's primary, so F1 of the reference is possible |
 | I | Print | The existing short circuit report plus the SLD sheet with fault marks, black and white; no new format |
-| J | The old Short circuit sketch page | Removed once the adapter reproduces its numbers; the saved `scSketches` of older files are read once into a short circuit project, not deleted |
+| J | The old Short circuit sketch page | Removed in PR 836 (v2.327); saved sketches are dropped when an older file opens; the solver `scSketch.ts` is kept |
 
 ## Build order
 
