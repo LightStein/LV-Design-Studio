@@ -1,6 +1,6 @@
 # Short circuit only project on the SLD — proposal (2026-12-02)
 
-Status: **Proposal, awaiting approval.** Nothing is built. Replaces the separate Short circuit sketch page ([[UI UX proposals - 2026-11-26 - Short circuit sketch]]), which the user did not want; its solver `src/calc/scSketch.ts` is kept.
+Status: **Approved 2026-12-02 as recommended (A–J).** Build step 1 next. Replaces the separate Short circuit sketch page ([[UI UX proposals - 2026-11-26 - Short circuit sketch]]), which the user did not want; its solver `src/calc/scSketch.ts` is kept.
 Mockup: `docs/mockups/sc-only-project-mockup.html` + `.png` (1 the start choice, 2 the SLD in short-circuit mode).
 Related: [[UI UX proposals - 2026-11-24 - Per-unit fault study, fault points, transformers and cable types]] (step 7 is the voltage per board) and [[UI UX proposals - 2026-11-21 - SLD start at any level]] (built; the start choices this one joins).
 
