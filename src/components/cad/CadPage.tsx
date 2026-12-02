@@ -5262,7 +5262,8 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
     const sum = lengthSum(project, items, units.factor);
     if (!sum.groups.length) { cad.say('LENSUM  Nothing with a length is picked.'); cad.setTool('none'); return; }
     sumLines(sum, units.label).forEach((l) => cad.say(l));
-    setLw({ step: 'after', side: 'above', heading: `LENGTHS · ${sum.groups.length} run${sum.groups.length === 1 ? '' : 's'}`, rows: sumRows(sum) });
+    const runs = sum.groups.reduce((n, g) => n + g.count, 0);
+    setLw({ step: 'after', side: 'above', heading: `LENGTHS · ${runs} run${runs === 1 ? '' : 's'}`, rows: sumRows(sum) });
     cad.say(LENSUM_AFTER);
   }
   /** A click with LENSUM, LENTXT or LBL: an object to pick (or take off), the point of the table, or a segment. */
