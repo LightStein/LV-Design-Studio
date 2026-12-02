@@ -15,7 +15,7 @@ Mockup: `docs/mockups/cad-lengths-labels-count-mockup.html` (image: `cad-lengths
 | Tray labels | A tray is drawn on `E-TRAY` as one line broken at its middle for a live label `CT 300 POWER` (width, service in capitals, then ` · <route>` once a route is assigned). It shows on screen, on plan sheets (one per shown piece) and in DXF and DWG. | TRAYTAG repeats the label along each run; LBL writes text along a segment. The live label stays. |
 | Route labels | A cable route on `E-CABLE` shows a live label at its middle, the feeder (`MDB → DB-GF1`). Plan sheets write its cable and size along it. A feeder's cable text is e.g. `4C 16mm² Cu XLPE/SWA/PVC`. | LBL puts the cable text along a chosen segment. |
 | Lengths | Quick measure and the right-click header show the length of what is picked. Sheet legends total each tray label in metres. Lengths from the plan set feeder cable lengths: (route + vertical + terminations) × (1 + waste), rounded up to a whole metre. | LENSUM lists lengths by group, with the cable length of each route. LENTXT writes each run's drawn length on the plan. |
-| Counts | COUNT writes one line: `COUNT  Picked: <parts> — 21 in all` (or `In view:`). Sheet legends count each symbol. | COUNT keeps that line, then offers Layer, Table and Copy. |
+| Counts | COUNT writes one line: `COUNT  Picked: <parts> — 21 in all` (or `In view:`), naming device types by their codes (`ltg`, `s13t`). Sheet legends count each symbol, by name. | COUNT names device types as the device library does (`Light`, `Twin socket`), not by their codes `ltg`, `s13t` as today; then offers Layer, Table and Copy. |
 
 ## The five commands
 
@@ -24,8 +24,8 @@ Mockup: `docs/mockups/cad-lengths-labels-count-mockup.html` (image: `cad-lengths
 | C1 **LENSUM** | `Select lines, polylines, trays or routes:` → Enter → results → `[Write at a point/Copy/Done] <Done>:` | One result line per group in the history (tray label with layer and runs, route with drawn and cable length, layer for plain lines), then the total. Write at a point: a drawn table (lines and texts on LV-ANNO). Copy: the same table, tab-separated. | 1 |
 | C2 **LENTXT**, LABELLEN | `Select trays, routes, lines or polylines:` → `[Above/Below] <Above>:` | Each run's drawn length (`24.6 m`, one decimal) at its middle, beside the live label, aligned with the run and readable. | 1 |
 | C3 **LBL**, LINELABEL | `Select a line or a segment:` → `Text <…>:` → `[Above/Below] <Above>:` → `Select the next segment or Enter:` | The text along that segment, centred, readable. Default text: a route's cable text, a tray's label; elsewhere none. | 1 |
-| C4 **TRAYTAG** | `Select trays:` → `Every <6 m>:` | The tray's label repeated along each run at the spacing, above the line, none within 3 m of the live label. Ends with `<n> tags on <k> runs`. | 2 |
-| C6 **COUNT**, BCOUNT (extended) | First line as today → `[Layer/Table/Copy] <Done>:` | Layer: the same count by layer. Table: a drawn table at a clicked point. Copy: tab-separated. Enter keeps today's behaviour. | 2 |
+| C4 **TRAYTAG** | `Select trays:` → `Every <6 m>:` | The tray's label repeated along each run at the spacing, above the line, none within 3 m of the live label, and none that would run past a bend. Ends with `<n> tags on <k> runs`. | 2 |
+| C6 **COUNT**, BCOUNT (extended) | First line as today, but with device names (`Light`, `Twin socket`) instead of codes → `[Layer/Table/Copy] <Done>:` | Layer: the same count by layer. Table: a drawn table at a clicked point. Copy: tab-separated. Enter keeps today's behaviour. | 2 |
 
 ## Right-click
 
@@ -36,16 +36,16 @@ Mockup: `docs/mockups/cad-lengths-labels-count-mockup.html` (image: `cad-lengths
 
 ## What changes, what stays
 
-- **Changes:** the five commands (COUNT extended); the right-click items; drawn texts and tables on LV-ANNO.
+- **Changes:** the five commands (COUNT extended, and it names device types as the device library does, Light, Twin socket, not by their codes ltg, s13t as today); the right-click items; drawn texts and tables on LV-ANNO.
 - **Stays:** the live tray and route labels; sheets and their legends; Quick measure; the ribbon; COUNT's first line. Plots and PDFs stay black-and-white.
-- Texts and tables are plain drawn text and lines: saved to DXF and DWG like any text. They do not follow later changes in the model; linked tags that do are batch 4 (DTAG).
+- Texts and tables are plain drawn text and lines on LV-ANNO: on screen in LV-ANNO's colour (the sketch colour unless set), black on printed sheets, saved to DXF and DWG like any text. They do not follow later changes in the model; linked tags that do are batch 4 (DTAG).
 
 ## How it would be built (after approval)
 
 Two PRs.
 
 1. LENSUM, LENTXT, LBL and a shared drawn-table helper.
-2. TRAYTAG and COUNT's Layer, Table and Copy.
+2. TRAYTAG and COUNT's Layer, Table and Copy, with COUNT naming device types as the device library does (Light, Twin socket) in place of their codes.
 
 Pure functions in a new `src/model/cadLengthTools.ts` with unit tests; commands in `cadCommands.ts`; prompts and steps in `CadPage.tsx`; menu items in `cadDrawnObjectMenu.ts`; a version and a What's new entry per PR.
 
