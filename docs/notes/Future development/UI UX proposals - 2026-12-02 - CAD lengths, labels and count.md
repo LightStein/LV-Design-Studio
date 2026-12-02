@@ -1,6 +1,6 @@
 # UI UX proposal – CAD lengths, labels and count (2026-12-02)
 
-Status: **Proposal, waiting for a decision. Nothing is built.**
+Status: **Approved 2026-12-02** ("Go ahead": D1–D4 as recommended). Being built: PR 1 LENSUM, LENTXT, LBL; PR 2 TRAYTAG and COUNT.
 
 Batch 3 of the drafting commands proposal (9 Nov 2026), redrawn on the app of 2 Dec 2026 (v2.326).
 
@@ -51,7 +51,7 @@ Pure functions in a new `src/model/cadLengthTools.ts` with unit tests; commands 
 
 ## Decisions
 
-- **D1. Build batch 3 as shown**, matched to today's live labels and lengths: yes (recommended), or strike commands (TRAYTAG and COUNT's table are the least needed, since sheets already label each tray piece and count each symbol in the legend).
-- **D2. Where results show:** the command history, with Copy for Sheets or Excel and a drawn table on request (recommended), or a new results window.
-- **D3. Ribbon:** none for now: typed commands and right-click (recommended), or a Lengths button in Measure and view and a Label button in Cables and boards.
-- **D4. LENSUM on routes:** show the cable length the schedule takes from the plan (route + vertical + terminations + waste, rounded up) beside the drawn length (recommended), or the drawn length only. Trays: drawn length only.
+- **D1. Build batch 3 as shown**, matched to today's live labels and lengths: yes (recommended), or strike commands (TRAYTAG and COUNT's table are the least needed, since sheets already label each tray piece and count each symbol in the legend). **Approved.**
+- **D2. Where results show:** the command history, with Copy for Sheets or Excel and a drawn table on request (recommended), or a new results window. **Approved.**
+- **D3. Ribbon:** none for now: typed commands and right-click (recommended), or a Lengths button in Measure and view and a Label button in Cables and boards. **Approved.**
+- **D4. LENSUM on routes:** show the cable length the schedule takes from the plan (route + vertical + terminations + waste, rounded up) beside the drawn length (recommended), or the drawn length only. Trays: drawn length only. **Approved.**
