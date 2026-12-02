@@ -26,7 +26,7 @@ export interface PlanTarget {
 const GROW = 0.25, MIN_HALF_M = 4;
 
 type Pt = [number, number];
-function windowOf(pts: Pt[]): PlanTarget['box'] {
+export function windowOf(pts: Pt[]): PlanTarget['box'] {
   const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
   const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
   const hw = Math.max((x1 - x0) * (1 + GROW) / 2, MIN_HALF_M), hh = Math.max((y1 - y0) * (1 + GROW) / 2, MIN_HALF_M);

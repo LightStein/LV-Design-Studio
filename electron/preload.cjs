@@ -75,6 +75,7 @@ contextBridge.exposeInMainWorld('lvds', {
     openBytes: (opts) => ipcRenderer.invoke('cad:openBytes', opts),
     readBytes: (file) => ipcRenderer.invoke('cad:readBytes', file),
     stat: (file) => ipcRenderer.invoke('cad:stat', file),
+    showInFolder: (file) => ipcRenderer.invoke('cad:showInFolder', file),
     sampleBytes: (name) => ipcRenderer.invoke('cad:sampleBytes', name),
     chooseBlockFolder: () => ipcRenderer.invoke('cad:chooseBlockFolder'),
     listFolder: (folder) => ipcRenderer.invoke('cad:listFolder', folder),
