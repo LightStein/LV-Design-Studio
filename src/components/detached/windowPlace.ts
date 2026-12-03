@@ -3,7 +3,8 @@
 
 export type DetachedKind = 'cad' | 'sld';
 
-/** Screen position and outer size of a window, in whole pixels. */
+/** Screen position and size of a window, in whole pixels: the outer size in the desktop app, the inner size on the web
+ * (each reads window.open's width and height that way, so a reopened window keeps its size). */
 export interface WindowPlace { x: number; y: number; w: number; h: number }
 
 const KEY = 'lvds.detachedPlaces';
@@ -43,15 +44,19 @@ export function featuresFor(kind: DetachedKind, opener: Pick<Window, 'screenX' |
   return p ? `width=${p.w},height=${p.h},left=${p.x},top=${p.y}` : `width=1280,height=820,left=${opener.screenX + 40},top=${opener.screenY + 40}`;
 }
 
-/** The place of window `w` now, or undefined while it is closed or has no size yet. */
-export function placeOf(w: Window): WindowPlace | undefined {
+const isDesktop = () => typeof window !== 'undefined' && !!(window as unknown as { lvds?: unknown }).lvds;
+
+/** The place of window `w` now, or undefined while it is closed or has no size yet. The desktop app opens a window at
+ * its outer size, a browser at its inner size, so that is the size kept. */
+export function placeOf(w: Window, desktop: boolean = isDesktop()): WindowPlace | undefined {
   try {
-    if (w.closed || !(w.outerWidth > 0) || !(w.outerHeight > 0)) return undefined;
-    return { x: w.screenX, y: w.screenY, w: w.outerWidth, h: w.outerHeight };
+    const width = desktop ? w.outerWidth : w.innerWidth, height = desktop ? w.outerHeight : w.innerHeight;
+    if (w.closed || !(width > 0) || !(height > 0)) return undefined;
+    return { x: w.screenX, y: w.screenY, w: width, h: height };
   } catch { return undefined; }
 }
 
 /** The status line when the browser or app refuses the new window; on the web the fix is in the browser's pop-up setting. */
-export function windowRefusedMessage(desktop: boolean = typeof window !== 'undefined' && !!(window as unknown as { lvds?: unknown }).lvds): string {
+export function windowRefusedMessage(desktop: boolean = isDesktop()): string {
   return desktop ? 'The new window did not open.' : 'The new window did not open. Allow pop-ups for this site in the browser, then try again.';
 }

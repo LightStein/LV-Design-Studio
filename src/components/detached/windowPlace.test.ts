@@ -39,9 +39,11 @@ describe('windowPlace', () => {
     expect(featuresFor('sld', opener, s)).toBe('width=1280,height=820,left=140,top=90');
   });
   it('placeOf reads a window, and nothing from a closed or sizeless one', () => {
-    expect(placeOf({ closed: false, screenX: 3, screenY: 4, outerWidth: 800, outerHeight: 600 } as Window)).toEqual({ x: 3, y: 4, w: 800, h: 600 });
-    expect(placeOf({ closed: true, screenX: 3, screenY: 4, outerWidth: 800, outerHeight: 600 } as Window)).toBeUndefined();
-    expect(placeOf({ closed: false, screenX: 0, screenY: 0, outerWidth: 0, outerHeight: 0 } as Window)).toBeUndefined();
+    expect(placeOf({ closed: false, screenX: 3, screenY: 4, outerWidth: 800, outerHeight: 600 } as Window, true)).toEqual({ x: 3, y: 4, w: 800, h: 600 });
+    // A browser opens a window at its inner size, so the inner size is kept there (the outer one would grow each time).
+    expect(placeOf({ closed: false, screenX: 3, screenY: 4, outerWidth: 800, outerHeight: 600, innerWidth: 790, innerHeight: 520 } as Window, false)).toEqual({ x: 3, y: 4, w: 790, h: 520 });
+    expect(placeOf({ closed: true, screenX: 3, screenY: 4, outerWidth: 800, outerHeight: 600 } as Window, true)).toBeUndefined();
+    expect(placeOf({ closed: false, screenX: 0, screenY: 0, outerWidth: 0, outerHeight: 0, innerWidth: 0, innerHeight: 0 } as Window)).toBeUndefined();
   });
   it('the refused message asks for pop-ups on the web only', () => {
     expect(windowRefusedMessage(false)).toBe('The new window did not open. Allow pop-ups for this site in the browser, then try again.');

@@ -111,7 +111,7 @@ describe('DetachedWindow', () => {
     vi.useFakeTimers();
     try {
       const w = otherWindow();
-      const set = (x: number, y: number, ow: number, oh: number) => { for (const [k, v] of Object.entries({ screenX: x, screenY: y, outerWidth: ow, outerHeight: oh })) Object.defineProperty(w, k, { value: v, configurable: true }); };
+      const set = (x: number, y: number, ow: number, oh: number) => { for (const [k, v] of Object.entries({ screenX: x, screenY: y, innerWidth: ow, innerHeight: oh, outerWidth: ow + 10, outerHeight: oh + 80 })) Object.defineProperty(w, k, { value: v, configurable: true }); };
       set(30, 40, 1000, 700);
       const host = document.createElement('div'); document.body.appendChild(host);
       const root = createRoot(host);
