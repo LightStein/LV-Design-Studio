@@ -48,11 +48,18 @@ export const legacyIdFor = (file: string): string => `legacy-${fnv(file.toLowerC
 /** A project saved by a newer version of the app than this one. */
 export const isFutureSchema = (p: Project): boolean => (p.schemaVersion ?? 0) > CURRENT_SCHEMA;
 
+/** Short circuit sketches came from a page that was removed (v2.327); files that still carry them open without them. */
+function withoutScSketches(p: Project): Project {
+  if (!('scSketches' in p)) return p;
+  const { scSketches: _dropped, ...rest } = p as Project & { scSketches?: unknown };
+  return rest as Project;
+}
+
 /** The project with an id, version and creation date (the same object when it already has them). */
 export function migrateProject(p0: Project, file?: string): Project {
   if (isFutureSchema(p0)) return p0; // never rewrite what this version does not understand
   // Revisions as the app uses them, first: a packed revision refers to the design exactly as it is in the file.
-  const p = withFolder(withItemCounts(unpackRevisions(p0)));
+  const p = withoutScSketches(withFolder(withItemCounts(unpackRevisions(p0))));
   if (p.id && p.schemaVersion === CURRENT_SCHEMA && p.createdAt) return withUids(p);
   const firstRevision = p.revisions?.[0]?.date;
   const created = p.createdAt ?? (firstRevision && !Number.isNaN(Date.parse(firstRevision)) ? new Date(firstRevision).toISOString() : p.updatedAt);
