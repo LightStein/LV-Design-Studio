@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import CadMenu from './cad/CadMenu';
+import { useOwnerWindow } from './detached/ownerWindow';
 import type { CtxItem } from './cad/cadContextMenu';
 import { sldAction, type sldMenu, type SldTarget } from '../model/sldMenu';
 import { incomerDeviceOf, type Board, type Project } from '../types';
@@ -108,6 +109,7 @@ export default function SingleLineDiagram({
   const incKind: SwitchKind = dev === 'ISOL' ? 'isolator' : dev === 'ACB' ? 'acb' : dev === 'MCCB-NA' ? 'nonauto' : 'breaker';
 
   const svgRef = useRef<SVGSVGElement>(null);
+  const ow = useOwnerWindow(); // the window this diagram is drawn in
   const [hover, setHover] = useState<string | null>(null);
   // Where along the busbar a new way would go: `x` is the marker, `before` the way it goes in front of.
   const [insertAt, setInsertAt] = useState<{ x: number; before?: string } | null>(null);
@@ -131,7 +133,7 @@ export default function SingleLineDiagram({
   };
   /** The key and target under the pointer that `item` can go on, with the insert position along the busbar. */
   const armedAt = (item: PaletteItem, x: number, y: number) => {
-    const t = dropTargetAt(x, y);
+    const t = dropTargetAt(x, y, ow.document);
     if (!t || !takes(item, t.target)) return null;
     const ins = t.target.type === 'bus' && addsWay(item) ? busInsert(x) ?? null : null;
     return { key: t.key, ins, target: ins?.before && t.target.type === 'bus' ? { ...t.target, before: ins.before } : t.target };
@@ -200,11 +202,11 @@ export default function SingleLineDiagram({
     if (!menu) return;
     const close = () => setMenu(null);
     const away = (e: Event) => { if (!(e.target as Element | null)?.closest?.('.cad-menu')) close(); };
-    window.addEventListener('pointerdown', away, true);
-    window.addEventListener('wheel', away, { capture: true, passive: true });
-    window.addEventListener('blur', close);
-    return () => { window.removeEventListener('pointerdown', away, true); window.removeEventListener('wheel', away, true); window.removeEventListener('blur', close); };
-  }, [menu]);
+    ow.addEventListener('pointerdown', away, true);
+    ow.addEventListener('wheel', away, { capture: true, passive: true });
+    ow.addEventListener('blur', close);
+    return () => { ow.removeEventListener('pointerdown', away, true); ow.removeEventListener('wheel', away, true); ow.removeEventListener('blur', close); };
+  }, [menu, ow]);
   const wayTarget = (id: string): SldTarget | null => {
     const f = project?.feeders.find((x) => x.id === id);
     return f?.feedsBoardId ? { kind: 'board', id: f.feedsBoardId } : f ? { kind: 'feeder', id } : null;

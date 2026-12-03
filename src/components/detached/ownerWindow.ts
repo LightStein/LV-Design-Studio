@@ -35,3 +35,6 @@ export const docOf = (x: Node | Event | null | undefined): Document => winOf(x).
 
 /** True when the event was aimed at something in window `w`. */
 export const isFromWin = (e: Event, w: Window | null | undefined): boolean => !!w && !w.closed && docOf(e) === w.document;
+
+/** A ResizeObserver of window `w` (it watches elements of that window); the page's own where `w` has none. */
+export const resizeObserverOf = (w: Window): typeof ResizeObserver => (w as unknown as { ResizeObserver?: typeof ResizeObserver }).ResizeObserver ?? ResizeObserver;
