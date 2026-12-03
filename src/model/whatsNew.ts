@@ -18,10 +18,16 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.328', date: '2026-12-02',
+    version: '2.334', date: '2026-12-03',
     items: [
       { title: 'Standby generator: X″d and X′d', text: 'On a board with a standby generator, type its X″d and X′d (%). A set running in parallel, the generator scenario and the changeover breaking capacity use your X″d; blank keeps 15 % and 25 %, so existing projects give the same numbers.' },
       { title: 'Fault points on an RMU and a transformer primary', text: 'Right-click an RMU or a transformer → Fault point to mark the MV side. The short circuit report gives the MV source fault level there, with the RMU checked against its rated short-time current.' }
+    ]
+  },
+  {
+    version: '2.329', date: '2026-12-02',
+    items: [
+      { title: 'Design CAD: the Plans list is now a level tree', text: 'Buildings, levels with elevation and plan file, and each level\'s rooms, boards, devices and sheets. Right-click a level to open, replace, locate or remove its plan.', action: 'cad', actionLabel: 'Open Design CAD' }
     ]
   },
   {
