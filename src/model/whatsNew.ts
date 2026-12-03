@@ -18,6 +18,13 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.338', date: '2026-12-03',
+    items: [
+      { title: 'Design CAD: Tray tags (TRAYTAG)', text: 'Pick trays and TRAYTAG repeats each tray\'s label along it at the spacing you type (6 m first), keeping clear of the label at its middle and of bends. Also in the right-click Tray tools.', action: 'cad', actionLabel: 'Open Design CAD' },
+      { title: 'Design CAD: Count names devices and makes tables', text: 'COUNT now names devices as the device library does (Light, Twin socket), then counts by layer, draws the count as a table on the plan, or copies it for Sheets or Excel.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
     version: '2.337', date: '2026-12-03',
     items: [
       { title: 'Design CAD: Sum lengths (LENSUM)', text: 'Pick trays, cable routes, lines or polylines and LENSUM totals them by tray, route and layer in the command line. Each route also shows the cable length the cable schedule takes from the plan (with the rise, terminations and waste). Write the totals as a table on the plan, or copy them for Sheets or Excel.', action: 'cad', actionLabel: 'Open Design CAD' },

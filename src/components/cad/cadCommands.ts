@@ -160,6 +160,7 @@ export const CAD_COMMANDS: readonly CadCommand[] = [
   { aliases: ['TCOUNT', 'TNUM'], desc: 'Numbered texts: prefix, start, step, suffix, then click to place each, or renumber the texts picked', tool: 'tcount' },
   { aliases: ['LENSUM'], desc: 'Add up the lengths of the trays, cable routes, lines and polylines picked, by tray, route and layer; write them as a table or copy them', tool: 'lensum' },
   { aliases: ['LENTXT', 'LABELLEN'], desc: 'Write each run\'s length beside its label, above or below it', tool: 'lentxt' },
+  { aliases: ['TRAYTAG'], desc: 'Repeat the label of each tray picked along it at the spacing you type, clear of its own label and of bends', tool: 'traytag' },
   { aliases: ['LBL', 'LINELABEL'], desc: 'Write text along a line or segment: a route\'s cable or a tray\'s size is offered first', tool: 'lbl' },
   { aliases: ['KN', 'KEYNOTE'], desc: 'A numbered hexagon keynote with a line in the legend', tool: 'keynote' },
   { aliases: ['DIM'], desc: 'Dimension: click a line, arc or circle (its length, radius or diameter), or two points', tool: 'dim' },

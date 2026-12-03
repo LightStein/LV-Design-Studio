@@ -5815,11 +5815,14 @@ describe('right-click menus, phase 1: the tools behind them', () => {
   const right = (x: number, y: number, shiftKey = false) => { const [sx, sy] = screenOf(x, y); return act(async () => { document.querySelector('canvas.cad-over')!.dispatchEvent(new MouseEvent('contextmenu', { clientX: sx, clientY: sy, button: 2, shiftKey, bubbles: true, cancelable: true })); }); };
   const entry = (label: string) => [...document.querySelectorAll<HTMLButtonElement>('[role="menu"] button')].find((b) => (rowLabel(b)) === label)!;
   const lines = () => sketchOf(project, 'sample-villa-gf.dxf').filter((it) => it.kind === 'line');
+  /** COUNT asks Layer, Table or Copy after its line: Enter ends it. */
+  const count = async () => { await command('COUNT'); await command(''); };
+  const lastCount = () => [...state.history].reverse().find((l) => /^COUNT {2}(Picked|In view|Nothing)/.test(l));
 
   it('COUNT, SELECTALL (and Ctrl+A), ISOLATEOBJECTS, HIDEOBJECTS and UNISOLATEOBJECTS', async () => {
     await start();
-    await command('COUNT');
-    expect(hist()).toMatch(/^COUNT {2}In view: 2 Line/);
+    await count();
+    expect(lastCount()).toMatch(/^COUNT {2}In view: 2 Line/);
     await command('SELECTALL');
     expect(hist()).toMatch(/^SELECTALL {2}\d+ objects selected$/);
     await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
@@ -5827,29 +5830,29 @@ describe('right-click menus, phase 1: the tools behind them', () => {
     expect(hist()).toMatch(/^SELECTALL {2}\d+ objects selected$/);
     await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
     await clickAt(X + 2000, 0); // S1 picked
-    await command('COUNT');
-    expect(hist()).toBe('COUNT  Picked: 1 Line — 1 in all');
+    await count();
+    expect(lastCount()).toBe('COUNT  Picked: 1 Line — 1 in all');
     await command('ISOLATEOBJECTS');
     expect(hist()).toBe('ISOLATEOBJECTS  1 object shown alone · UNISOLATEOBJECTS shows all again');
-    await command('COUNT');
-    expect(hist()).toMatch(/^COUNT {2}In view: 1 Line — 1 in all$/);
+    await count();
+    expect(lastCount()).toMatch(/^COUNT {2}In view: 1 Line — 1 in all$/);
     // What is drawn while isolated shows.
     await command('L'); await clickAt(X, 9000); await clickAt(X + 1000, 9000); await command('');
     await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
-    await command('COUNT');
-    expect(hist()).toMatch(/^COUNT {2}In view: 2 Line — 2 in all$/);
+    await count();
+    expect(lastCount()).toMatch(/^COUNT {2}In view: 2 Line — 2 in all$/);
     await command('UNISOLATEOBJECTS');
     expect(hist()).toBe('UNISOLATEOBJECTS  All objects shown again.');
-    await command('COUNT');
-    expect(hist()).toMatch(/^COUNT {2}In view: 3 Line/);
+    await count();
+    expect(lastCount()).toMatch(/^COUNT {2}In view: 3 Line/);
     await clickAt(X + 6000, 3000); // S2
     await command('HIDEOBJECTS');
     expect(hist()).toBe('HIDEOBJECTS  1 object hidden · UNISOLATEOBJECTS shows all again');
-    await command('COUNT');
-    expect(hist()).toMatch(/^COUNT {2}In view: 2 Line/);
+    await count();
+    expect(lastCount()).toMatch(/^COUNT {2}In view: 2 Line/);
     await command('UNHIDE');
-    await command('COUNT');
-    expect(hist()).toMatch(/^COUNT {2}In view: 3 Line/);
+    await count();
+    expect(lastCount()).toMatch(/^COUNT {2}In view: 3 Line/);
   });
 
   it('QUICKMEASURE, ADDSELECTED, PAN, UNDO and REDO', async () => {
@@ -5903,8 +5906,8 @@ describe('right-click menus, phase 1: the tools behind them', () => {
     await clickAt(X + 6000, 3000);
     await right(X + 6000, 3000);
     await act(async () => { entry('Deselect all').click(); });
-    await command('COUNT');
-    expect(hist()).toMatch(/^COUNT {2}In view: 1 Line/);
+    await count();
+    expect(lastCount()).toMatch(/^COUNT {2}In view: 1 Line/);
   });
 });
 
@@ -6429,7 +6432,7 @@ describe('right-click menus: fixes from the audit of 2026-11-11', () => {
 
   it('drawn objects: Repeat the last command first, Properties and Options last; Cut (Ctrl+X) copies and erases, Paste brings it back', async () => {
     await start({ ...villa, cadSketch: [{ file: F, items: [line] }] });
-    await command('COUNT');
+    await command('COUNT'); await command(''); // Enter ends the Layer / Table / Copy question
     act(() => state.setShowProps(false));
     await clickAt(X + 1000, 0);
     await right(X + 1000, 0);

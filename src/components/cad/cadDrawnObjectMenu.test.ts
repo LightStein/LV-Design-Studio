@@ -88,7 +88,7 @@ describe('right-click menu of drawn objects: one order', () => {
     expect(labels(m)).toEqual(['Repeat LINE', '-', 'Size tray from cables', 'Fill ratio check', 'Cables in this route', 'Width', 'Tray tools', ...tail(['Erase', 'Move', 'Copy selection', 'Draw order'])]);
     expect(['Size tray from cables', 'Fill ratio check', 'Cables in this route', 'Width', 'Tray tools'].map((l) => flat(m).find((x) => x.label === l)!.lv)).toEqual([true, true, true, true, true]);
     expect(subs(m, 'Width').filter((x) => x.now).map((x) => x.arg)).toEqual(['width|300']);
-    expect(subs(m, 'Tray tools').map((x) => x.label)).toEqual(['Offset', 'Break', 'Fillet', 'Reverse direction', 'Quick measure', 'Length labels', 'Label…', 'Sum lengths']);
+    expect(subs(m, 'Tray tools').map((x) => x.label)).toEqual(['Offset', 'Break', 'Fillet', 'Reverse direction', 'Quick measure', 'Length labels', 'Tags along…', 'Label…', 'Sum lengths']);
     expect(drawnHead({ items: [sk({ kind: 'pline', tray: { widthMm: 300 } })], devices: 0 })).toEqual({ icon: 'tray', title: 'Cable tray', detail: '300 mm · A-WALL' });
   });
 
