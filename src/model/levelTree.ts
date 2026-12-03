@@ -64,10 +64,18 @@ export function levelTree(p: Project): LevelTree {
   return { buildings, withPlan: nodes.filter((n) => n.file).length, total: nodes.length };
 }
 
-/** What a level's counts line says: "Rooms 14 · Boards 2 · Lighting 120", zero counts left out. */
+/** Devices on a level: lighting, power and ELV together. */
+export const devicesOf = (c: LevelCounts): number => c.lighting + c.power + c.elv;
+
+/** What a level's counts line says: "Rooms 14 · Boards 2 · Devices 186", zero counts left out (the services are in the Devices list). */
 export function countsLine(c: LevelCounts): string {
-  const names: [keyof LevelCounts, string][] = [['rooms', 'Rooms'], ['boards', 'Boards'], ['lighting', 'Lighting'], ['power', 'Power'], ['elv', 'ELV'], ['routes', 'Routes'], ['trays', 'Trays'], ['sheets', 'Sheets']];
-  return names.filter(([k]) => c[k] > 0).map(([k, n]) => `${n} ${c[k]}`).join(' · ');
+  const all: [string, number][] = [['Rooms', c.rooms], ['Boards', c.boards], ['Devices', devicesOf(c)], ['Routes', c.routes], ['Trays', c.trays], ['Sheets', c.sheets]];
+  return all.filter(([, n]) => n > 0).map(([k, n]) => `${k} ${n}`).join(' · ');
+}
+
+/** The rows of a level's Devices list: one per service, zero left out. */
+export function deviceRows(c: LevelCounts): [string, number][] {
+  return ([['Lighting', c.lighting], ['Power', c.power], ['ELV', c.elv]] as [string, number][]).filter(([, n]) => n > 0);
 }
 
 /** One row of a level's Rooms or Boards list; `target` is what a click shows on the plan (none when it is not placed). */
@@ -84,7 +92,7 @@ export function childRows(p: Project, node: LevelNode): { rooms: ChildRow[]; boa
   }));
   const boards = p.boards.filter((x) => x.level?.building === b && x.level.level === l).map((x): ChildRow => {
     const t = planTarget(p, { board: x.id });
-    return { id: x.id, label: x.id, detail: x.name, ...(typeof t === 'string' ? {} : { target: t }) };
+    return { id: x.id, label: x.id, detail: typeof t === 'string' ? 'not placed' : 'placed', ...(typeof t === 'string' ? {} : { target: t }) };
   });
   return { rooms, boards };
 }

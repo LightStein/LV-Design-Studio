@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { sampleProject } from '../data/sampleProject';
-import { childRows, countsLine, levelTree } from './levelTree';
+import { childRows, countsLine, deviceRows, levelTree } from './levelTree';
 import type { Project, SketchItem } from '../types';
 
 const lv = (id: string, name: string, extra: object = {}) => ({ id, name, kind: 'ground' as const, heightM: 4, ...extra });
@@ -54,7 +54,8 @@ describe('level tree', () => {
     const gf = levelTree(p).buildings[0].levels[0].counts;
     expect(gf).toEqual({ rooms: 2, boards: 0, lighting: 2, power: 1, elv: 1, routes: 2, trays: 1, sheets: 1 });
     expect(levelTree(p).buildings[0].levels[1].counts.boards).toBe(1);
-    expect(countsLine(gf)).toBe('Rooms 2 · Lighting 2 · Power 1 · ELV 1 · Routes 2 · Trays 1 · Sheets 1');
+    expect(countsLine(gf)).toBe('Rooms 2 · Devices 4 · Routes 2 · Trays 1 · Sheets 1');
+    expect(deviceRows(gf)).toEqual([['Lighting', 2], ['Power', 1], ['ELV', 1]]);
   });
 
   it('gives each room with an outline a target to zoom to, and a placed board its own', () => {
@@ -66,5 +67,6 @@ describe('level tree', () => {
     expect(rows.rooms[0].target).toMatchObject({ file: 'gf.dxf', kind: 'devices' });
     expect(rows.boards).toHaveLength(1);
     expect(rows.boards[0].target).toMatchObject({ kind: 'board', keys: [`board:${b.id}`] });
+    expect(rows.boards[0].detail).toBe('placed');
   });
 });
