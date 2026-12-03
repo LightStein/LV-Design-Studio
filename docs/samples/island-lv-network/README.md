@@ -83,11 +83,10 @@ Each cause is marked as method, missing element, or units/input.
 4. **Busduct W0: missing element.** It is left out of the sketch. Effect: +0.35 % at F1.
 5. **Minimum three-phase fault: missing in the board study, method in the sketch.**
    - The board study has no minimum three-phase current for a board fed from a grid source.
-   - The sketch gives one, but it is too high: +33.5 % at F1, +22 to +26 % at F2 and F3, +3 to +8 % at the SDBs. There are three reasons:
-     - It models the generator's sustained current as a pure resistance, where the hand calculation uses a reactance of Zb / 3. This is almost all of the F1 difference.
-     - c min cancels in the app, giving 3 × In instead of 0.95 × 3 × In: +5.3 % at F0.
-     - There is no factor of 1.24 on the cable and transformer resistances.
-   - The error is on the unsafe side for protection sensitivity checks.
+   - The sketch gives one. Since v2.344 it takes the generator's sustained current as a reactance, with c min applied once, as the hand calculation does. F0 to F2 are within tolerance (F1 7.22 kA against 7.21, +0.2 %), and F3 is +0.7 %.
+   - The SDBs are still high: +4 to +16 %, most at F4D. The app has no factor of 1.24 on the cable and transformer resistances. With it, F4D comes to about 2.8 kA.
+   - F0A, the 11 kV bus, is +5.6 %. The app uses c min 1.0 above 1 kV (IEC 60909-0 Table 1), where the hand calculation uses 0.95.
+   - Before v2.344 the sketch modelled the sustained current as a pure resistance and c min cancelled: F1 was 9.62 kA (+33.5 %), on the unsafe side.
 6. **Scenario B at F0: method, on the expected side.**
    - The hand calculation keeps F0 at the value of one set (31.40 kA).
    - The sketch adds the second set's contribution through TU2 and TU1, giving 47.52 kA.

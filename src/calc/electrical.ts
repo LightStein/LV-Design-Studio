@@ -410,22 +410,23 @@ export const GENERATOR_XD_TRANSIENT_DEFAULT_PCT = 25;
 /** The source impedance for the minimum fault current of a generator source (a machine with a typed rating and
  * no typed fault level); undefined for every other source. The sub-transient current has decayed before a
  * protective device clears an earth fault, so the loop is taken on:
- * - the typed sustained fault current, k × rated (excitation support): the resistive impedance
- *   |Z| = c · U ÷ (√3 · k · I_rated) that gives exactly that current at the supply point for the voltage factor
- *   `c` of the study that asks; or
+ * - the typed sustained fault current, k × rated (excitation support): a mostly reactive impedance at the
+ *   source's X/R with |Z| = U ÷ (√3 · k · I_rated), which gives c × k × rated at the supply point for the
+ *   voltage factor c of the study that asks; or
  * - the transient reactance X′d (typed, or 25 % assumed: `assumed`), with the source's X/R. */
-export function generatorMinSource(project: Pick<Project, 'voltageV'>, board: Board, c: number): { z: Impedance; text: string; assumed: boolean } | undefined {
+export function generatorMinSource(project: Pick<Project, 'voltageV'>, board: Board): { z: Impedance; text: string; assumed: boolean } | undefined {
   const s = board.supply;
   if (supplyFaultKa(board) || !lvSupplied(board) || !s || s.fedBy === 'board' || !positiveNum(s.ratedKva)) return undefined;
   if (!(s.kind === 'generator' || (s.kind === 'wind' && !positiveNum(s.faultMultiple)))) return undefined;
-  const v = project.voltageV;
+  const v = project.voltageV, xr = supplyXr(board) ?? GENERATOR_XR;
   if (positiveNum(s.sustainedMultiple)) {
     const iRated = (s.ratedKva * 1000) / (SQRT3 * v);
-    return { z: { r: (c * v) / (SQRT3 * s.sustainedMultiple * iRated), x: 0 }, text: `sustained fault current ${n2(s.sustainedMultiple)} × rated`, assumed: false };
+    const r = v / (SQRT3 * s.sustainedMultiple * iRated) / Math.sqrt(1 + xr * xr);
+    return { z: { r, x: r * xr }, text: `sustained fault current ${n2(s.sustainedMultiple)} × rated`, assumed: false };
   }
   const typed = positiveNum(s.xdTransientPct);
   const xd = typed ? s.xdTransientPct! : GENERATOR_XD_TRANSIENT_DEFAULT_PCT;
-  return { z: transformerImpedance(s.ratedKva, xd, v, supplyXr(board) ?? GENERATOR_XR), text: `transient reactance X′d ${n2(xd)} %`, assumed: !typed };
+  return { z: transformerImpedance(s.ratedKva, xd, v, xr), text: `transient reactance X′d ${n2(xd)} %`, assumed: !typed };
 }
 
 /** The source impedance of a board's standby set running alone, for its minimum fault current: X′d (typed in

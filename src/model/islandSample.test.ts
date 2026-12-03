@@ -180,7 +180,7 @@ function comparison(): string {
   {
     // F0: a generator set alone on its own board, not connected to the network above.
     const level = supplySourceLevel(gen.p, gen.b), kappa = peakFactor(level.z.r, level.z.x);
-    const min = generatorMinSource(gen.p, gen.b, C_MIN)!;
+    const min = generatorMinSource(gen.p, gen.b)!;
     const e = EA.faults.F0;
     bRows.push(
       { item: 'F0 (stand-alone generator board, not connected) sum R max', expected: e.Rmax, app: mohm(level.z.r), dec: 3 }, { item: 'F0 sum X max', expected: e.Xmax, app: mohm(level.z.x), dec: 3 },
