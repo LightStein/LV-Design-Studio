@@ -1,6 +1,7 @@
 import { useEffect, useRef, type KeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import { NOTE_ATTACHES, type NoteAttach, type NotePara, type NoteRun } from '../../model/cadMtext';
 import { emPerCapOf, SCREEN_FONT } from '../../model/cadTextScreen';
+import { isHtmlEl, useOwnerWindow } from '../detached/ownerWindow';
 
 /** The editor over a note's box (MTEXT, a double-click on a note; S6 of the Design CAD 2D gap plan): the words typed
  * in the box at its place, size and angle on the screen, a small bar above it with B, U, the height on paper, the
@@ -29,6 +30,7 @@ export default function CadNoteEdit({ left, top, w, h, lineH, rot, note, heightM
   onCancel: () => void;
 }) {
   const root = useRef<HTMLDivElement>(null), box = useRef<HTMLDivElement>(null);
+  const ow = useOwnerWindow();
   const done = useRef(false);
   const end = (commit: boolean) => { if (done.current) return; done.current = true; if (commit) onCommit(box.current ? parasFromDom(box.current) : []); else onCancel(); };
   useEffect(() => {
@@ -37,14 +39,14 @@ export default function CadNoteEdit({ left, top, w, h, lineH, rot, note, heightM
     fillDom(el, note);
     el.focus();
     // The caret at the end of the words.
-    const sel = window.getSelection?.();
-    if (sel && el.lastChild) { const r = document.createRange(); r.selectNodeContents(el); r.collapse(false); sel.removeAllRanges(); sel.addRange(r); }
+    const sel = ow.getSelection?.();
+    if (sel && el.lastChild) { const r = ow.document.createRange(); r.selectNodeContents(el); r.collapse(false); sel.removeAllRanges(); sel.addRange(r); }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- the words are read once; the box keeps them after
   // A click outside the editor keeps the words.
   useEffect(() => {
     const down = (e: MouseEvent) => { if (root.current && !root.current.contains(e.target as Node)) end(true); };
-    window.addEventListener('mousedown', down, true);
-    return () => window.removeEventListener('mousedown', down, true);
+    ow.addEventListener('mousedown', down, true);
+    return () => ow.removeEventListener('mousedown', down, true);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const key = (e: KeyboardEvent<HTMLDivElement>) => {
     // The page's keys (Esc cancels the tool, letters go to the command line) are not for this box.
@@ -56,15 +58,15 @@ export default function CadNoteEdit({ left, top, w, h, lineH, rot, note, heightM
   const look = (cmd: 'bold' | 'underline') => (e: ReactMouseEvent) => {
     e.preventDefault();
     box.current?.focus();
-    if (typeof document.execCommand === 'function') document.execCommand(cmd);
+    if (typeof ow.document.execCommand === 'function') ow.document.execCommand(cmd);
   };
   /** The grip dragged: the width follows the mouse along the box's top edge. */
   const grip = (e: ReactMouseEvent) => {
     e.preventDefault(); e.stopPropagation();
     const x0 = e.clientX, y0 = e.clientY, w0 = w, ux = Math.cos(rot), uy = -Math.sin(rot);
     const move = (m: MouseEvent) => onWidth(Math.max(2 * h, w0 + (m.clientX - x0) * ux + (m.clientY - y0) * uy) * unitsPerPx);
-    const up = () => { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up); };
-    window.addEventListener('mousemove', move); window.addEventListener('mouseup', up);
+    const up = () => { ow.removeEventListener('mousemove', move); ow.removeEventListener('mouseup', up); };
+    ow.addEventListener('mousemove', move); ow.addEventListener('mouseup', up);
   };
   // The font as the drawing's: its capitals the note's height.
   const px = Math.max(8, Math.min(h * emPerCapOf(SCREEN_FONT), 200)), lh = Math.max(px, Math.min(lineH, 340));
@@ -90,14 +92,14 @@ export default function CadNoteEdit({ left, top, w, h, lineH, rot, note, heightM
 export function fillDom(el: HTMLElement, note: NotePara[]) {
   el.replaceChildren();
   for (const p of note) {
-    const div = document.createElement('div');
+    const doc = el.ownerDocument, div = doc.createElement('div');
     for (const r of p.runs) {
-      let node: Node = document.createTextNode(r.s);
-      if (r.u) { const u = document.createElement('u'); u.appendChild(node); node = u; }
-      if (r.b) { const b = document.createElement('b'); b.appendChild(node); node = b; }
+      let node: Node = doc.createTextNode(r.s);
+      if (r.u) { const u = doc.createElement('u'); u.appendChild(node); node = u; }
+      if (r.b) { const b = doc.createElement('b'); b.appendChild(node); node = b; }
       div.appendChild(node);
     }
-    if (!p.runs.length) div.appendChild(document.createElement('br'));
+    if (!p.runs.length) div.appendChild(doc.createElement('br'));
     el.appendChild(div);
   }
 }
@@ -110,7 +112,7 @@ export function parasFromDom(el: HTMLElement): NotePara[] {
   const endPara = () => { paras.push({ runs: joinRuns(runs) }); runs = []; open = false; };
   const inline = (n: Node, b: boolean, u: boolean, lastBr: boolean) => {
     if (n.nodeType === Node.TEXT_NODE) { const s = (n.textContent ?? '').replace(/\u00a0/g, ' '); if (s) { runs.push({ s, ...(b ? { b: true } : {}), ...(u ? { u: true } : {}) }); open = true; } return; }
-    if (!(n instanceof HTMLElement)) return;
+    if (!(isHtmlEl(n))) return;
     if (n.tagName === 'BR') { if (!lastBr) endPara(); return; }
     const nb = b || n.tagName === 'B' || n.tagName === 'STRONG' || /^(bold|[6-9]00)$/.test(n.style.fontWeight);
     const nu = u || n.tagName === 'U' || /underline/.test(n.style.textDecoration);
@@ -119,7 +121,7 @@ export function parasFromDom(el: HTMLElement): NotePara[] {
   };
   const kids = [...el.childNodes];
   kids.forEach((k, i) => {
-    const block = k instanceof HTMLElement && (k.tagName === 'DIV' || k.tagName === 'P');
+    const block = isHtmlEl(k) && (k.tagName === 'DIV' || k.tagName === 'P');
     if (block) {
       if (open) endPara();
       const inner = [...k.childNodes];

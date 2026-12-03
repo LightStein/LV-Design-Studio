@@ -18,9 +18,29 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.344', date: '2026-12-03',
+    version: '2.348', date: '2026-12-03',
     items: [
       { title: 'Generator minimum fault current', text: 'With a sustained fault current typed for a generator, the minimum fault current downstream of the set is now taken on a reactance, so it is no longer overstated. The set\'s own terminal current is c min × the typed multiple × rated.' },
+    ]
+  },
+  {
+    version: '2.347', date: '2026-12-03',
+    items: [
+      { title: 'Fault point tool on an RMU and a transformer', text: 'The Fault point tool on the SLD ribbon now also marks an RMU, or a transformer\'s MV primary: click the RMU or the transformer. It gives the same mark as the right-click Fault point.' },
+      { title: 'Standby generator alone: minimum fault current', text: 'On a board with a standby set, the Earthing study and its report now also list the circuits on that board and below it with the set running alone, using its X′d (25 % when blank). Projects without a standby set show nothing new.' }
+    ]
+  },
+  {
+    version: '2.346', date: '2026-12-03',
+    items: [
+      { title: 'Short circuit study start', text: 'New project has a seventh start, Short circuit study. Give it a name and press Create: no parties, scope, deliverables or project folder steps. It starts with a Source, an RMU, one transformer and its board.' },
+      { title: 'Only the fault data in a study', text: 'In a short circuit study the board, source and feeder forms show only what a fault level needs (source, transformer, generator X″d and X′d, cable size, length and runs). Ratings, breakers, relays, enclosure, loads and circuits are left out, and so are their to-do lines.' }
+    ]
+  },
+  {
+    version: '2.345', date: '2026-12-03',
+    items: [
+      { title: 'Design CAD in its own window', text: 'Right-click a drawing tab and choose Move to new window, or use the button at the end of the tab row. The window holds the Design CAD tools and the drawing, so it can go on a second screen. Put back in main window, or closing the window, brings it back. Show on plan from the SLD brings the window forward.' },
     ]
   },
   {

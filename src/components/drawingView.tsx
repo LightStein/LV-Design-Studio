@@ -57,16 +57,17 @@ export const isPanPress = (e: Pick<MouseEvent, 'button'>, space: boolean) => e.b
 export const isFitClick = (e: Pick<MouseEvent, 'button' | 'detail'>) => e.button === 1 && e.detail === 2;
 
 /** Whether Space is held (to pan with any tool), not counting Space typed into a field. */
-export function useSpaceHeld() {
+export function useSpaceHeld(win?: Window) {
   const held = useRef(false);
   useEffect(() => {
     const field = (e: KeyboardEvent) => !!(e.target as HTMLElement | null)?.closest?.('input, textarea, select, button, [contenteditable="true"]');
     const down = (e: KeyboardEvent) => { if (e.code === 'Space' && !field(e)) held.current = true; };
     const up = (e: KeyboardEvent) => { if (e.code === 'Space') held.current = false; };
     const blur = () => { held.current = false; };
-    window.addEventListener('keydown', down); window.addEventListener('keyup', up); window.addEventListener('blur', blur);
-    return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', blur); };
-  }, []);
+    const w = win ?? window;
+    w.addEventListener('keydown', down); w.addEventListener('keyup', up); w.addEventListener('blur', blur);
+    return () => { w.removeEventListener('keydown', down); w.removeEventListener('keyup', up); w.removeEventListener('blur', blur); };
+  }, [win]);
   return held;
 }
 

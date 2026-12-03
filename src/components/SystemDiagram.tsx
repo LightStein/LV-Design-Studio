@@ -1492,7 +1492,7 @@ export default function SystemDiagram({
             </g>
           );
         })() : (
-          <g key={`tx-${r.board.id}`} className={`tx${r.board.existing ? ' existing' : ''}`} data-lv-id={`board:${r.board.id}`} onDoubleClick={edit(onEditBoard, r.board.id)}>
+          <g key={`tx-${r.board.id}`} className={`tx${r.board.existing ? ' existing' : ''}`} data-lv-id={`board:${r.board.id}`} data-drop={mvRing ? `tx:${r.board.id}` : undefined} onDoubleClick={edit(onEditBoard, r.board.id)}>
             <title>Double-click to edit the transformer</title>
             {!mvRing && <line x1={r.x} y1="50" x2={r.x} y2="78" className="ln mv" />}
             <Sym id="tx" x={r.x} y={92 + mvDy} s={SYM_SCALE.load} />

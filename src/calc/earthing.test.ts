@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { C_MIN, defaultCpcMm2, disconnectionLabel, earthLoopPath, earthLoopToBoard, evaluateEarthing, instantaneousTripA, requiredDisconnectionS } from './earthing';
+import { C_MIN, defaultCpcMm2, disconnectionLabel, earthLoopPath, earthLoopToBoard, evaluateEarthing, evaluateEarthingAll, evaluateStandbyEarthingAll, instantaneousTripA, requiredDisconnectionS } from './earthing';
 import { generatorMinSource, supplyImpedance, supplySourceLevel, transformerImpedance, zMagnitude } from './electrical';
 import type { Feeder, Project } from '../types';
 
@@ -240,5 +240,42 @@ describe('earth fault disconnection: sub-transient estimate and a current below 
     const [p, f] = lv({ kind: 'utility' }, { lengthM: 20 });
     const r = evaluateEarthing({ ...p, boards: [{ id: 'MDB', name: 'M' }] }, f);
     expect(r.belowRating).toBeUndefined();
+  });
+});
+
+describe('standby set alone: minimum fault current from X′d', () => {
+  const withSet = (standby?: Project['boards'][number]['standby']): Project => {
+    const p = project([feeder({ id: 'A', boardId: 'MDB' }), feeder({ id: 'B', boardId: 'SUB' }), { ...feeder({ id: 'W', boardId: 'MDB', feedsBoardId: 'SUB', cableCsaMm2: 95, breakerRatingA: 200 }) }]);
+    return { ...p, boards: p.boards.map((b) => (b.id === 'MDB' ? { ...b, standby } : b)) };
+  };
+  it('a project with no standby set has no standby results and its supply results are unchanged', () => {
+    const base = project([feeder({ id: 'A' })]);
+    expect(evaluateStandbyEarthingAll(base)).toEqual([]);
+    expect(evaluateEarthingAll(withSet({ kva: 500 })).map((r) => r.faultA)).toEqual(evaluateEarthingAll(withSet(undefined)).map((r) => r.faultA));
+  });
+  it('uses X′d (25 % when blank) with c min, X/R 10, at the board and below it', () => {
+    const rs = evaluateStandbyEarthingAll(withSet({ kva: 500 }));
+    expect(rs.map((r) => r.feeder.id)).toEqual(['A', 'B', 'W']);
+    const zg = transformerImpedance(500, 25, 415, 10);
+    expect(rs[0].zeOhm).toBeCloseTo(zMagnitude(zg), 9);
+    expect(rs[0].standbySet).toBe('standby set 500 kVA, transient reactance X′d 25 %');
+    expect(rs[0].subTransientOnly).toBe(true); // 25 % assumed
+    // below the board the incomer cable is added: Ze is larger, If smaller
+    expect(rs[1].zeOhm).toBeGreaterThan(rs[0].zeOhm);
+    expect(rs[1].faultA).toBeLessThan(rs[0].faultA);
+  });
+  it('a typed X′d changes the result and is not marked assumed; a larger X′d gives less current', () => {
+    const a = evaluateStandbyEarthingAll(withSet({ kva: 500, xdTransientPct: 25 }))[0];
+    const b = evaluateStandbyEarthingAll(withSet({ kva: 500, xdTransientPct: 35 }))[0];
+    expect(a.subTransientOnly).toBeUndefined();
+    expect(a.faultA).toBeCloseTo(evaluateStandbyEarthingAll(withSet({ kva: 500 }))[0].faultA, 9);
+    expect(b.faultA).toBeLessThan(a.faultA);
+    expect(a.faultA).toBeCloseTo((0.95 * U0) / a.zsOhm, 6);
+    expect(a.zeOhm).toBeCloseTo(zMagnitude(transformerImpedance(500, 25, 415, 10)), 9);
+  });
+  it('an assumed X′d that would trip says so in the standby wording', () => {
+    const r = evaluateStandbyEarthingAll(withSet({ kva: 500 }))[0];
+    expect(r.faultA).toBeGreaterThanOrEqual(r.tripA);
+    expect(disconnectionLabel(r)).toBe('Not verified — standby set X′d assumed, type X′d');
   });
 });

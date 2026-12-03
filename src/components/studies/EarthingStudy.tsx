@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import type { Project } from '../../types';
-import { evaluateEarthingAll, breakerTypeOf, C_MIN, disconnectionLabel, K_CPC_XLPE_CU, loopFigures } from '../../calc/earthing';
+import { evaluateEarthingAll, evaluateStandbyEarthingAll, breakerTypeOf, C_MIN, disconnectionLabel, K_CPC_XLPE_CU, loopFigures } from '../../calc/earthing';
 import { FocusChip, Page, ResultCard, ResultCards, StatusCell, StatusCounts } from '../ui';
 import { subtree } from '../../calc/pfc';
 import { txt } from '../../util/format';
@@ -8,11 +8,35 @@ import { txt } from '../../util/format';
 export default function EarthingStudy({ project, onSelectFeeder, focus, onClearFocus }: { project: Project; onSelectFeeder: (id: string) => void; focus?: string | null; onClearFocus?: () => void }) {
   const all = useMemo(() => evaluateEarthingAll(project), [project]);
   const results = useMemo(() => { if (!focus) return all; const ids = subtree(project, focus); return all.filter((r) => ids.has(r.feeder.boardId)); }, [all, project, focus]);
+  const standby = useMemo(() => { const all = evaluateStandbyEarthingAll(project); if (!focus) return all; const ids = subtree(project, focus); return all.filter((r) => ids.has(r.feeder.boardId)); }, [project, focus]);
   // Summary: the circuit whose Zs is closest to (or furthest over) its maximum; circuits without source data; CPCs too small.
   const share = (r: (typeof results)[number]) => (r.maxZsOhm > 0 && Number.isFinite(r.maxZsOhm) ? r.zsOhm / r.maxZsOhm : -1);
   const worst = results.reduce<(typeof results)[number] | undefined>((w, r) => (!w || share(r) > share(w) ? r : w), undefined);
   const missing = results.filter((r) => r.sourceMissing).length;
   const cpcSmall = results.filter((r) => r.adiabatic === 'bad').length;
+  const row = (r: (typeof results)[number]) => {
+    const f = r.feeder;
+    const lf = loopFigures(r);
+    return (
+      <tr key={f.id} onClick={() => onSelectFeeder(f.id)}>
+        <td>{f.id}</td>
+        <td>{f.boardId}</td>
+        <td>{f.breakerRatingA} A {breakerTypeOf(f)}</td>
+        <td>{f.cableCsaMm2} / {r.cpcMm2}</td>
+        <td title={r.sourceMissing ?? r.sourceEstimated}>{lf.ze}</td>
+        <td className={r.zsOhm > r.maxZsOhm ? r.disconnection : ''}>{lf.zs}</td>
+        <td>{r.maxZsOhm.toFixed(4)}</td>
+        <td>{lf.fault}</td>
+        <td>{txt.current(r.tripA)}</td>
+        <td title={r.requiredBasis} className={r.basisSupported ? '' : 'warn'}>{r.requiredS} s</td>
+        <StatusCell status={r.disconnection}>
+          <span title={r.sourceMissing}>{disconnectionLabel(r)}</span>
+        </StatusCell>
+        <StatusCell status={r.adiabatic}><span title={r.adiabaticNote}>{r.adiabaticMinMm2.toFixed(1)}{r.runs > 1 ? <span className="m"> ({r.runs} runs, {txt.current(r.cpcCurrentA)} A each{r.adiabatic === 'warn' ? ', assumed sharing' : ''})</span> : null}</span></StatusCell>
+        <StatusCell status={r.status} />
+      </tr>
+    );
+  };
 
   return (
     <Page
@@ -42,31 +66,26 @@ export default function EarthingStudy({ project, onSelectFeeder, focus, onClearF
           </tr>
         </thead>
         <tbody>
-          {results.map((r) => {
-            const f = r.feeder;
-            const lf = loopFigures(r);
-            return (
-              <tr key={f.id} onClick={() => onSelectFeeder(f.id)}>
-                <td>{f.id}</td>
-                <td>{f.boardId}</td>
-                <td>{f.breakerRatingA} A {breakerTypeOf(f)}</td>
-                <td>{f.cableCsaMm2} / {r.cpcMm2}</td>
-                <td title={r.sourceMissing ?? r.sourceEstimated}>{lf.ze}</td>
-                <td className={r.zsOhm > r.maxZsOhm ? r.disconnection : ''}>{lf.zs}</td>
-                <td>{r.maxZsOhm.toFixed(4)}</td>
-                <td>{lf.fault}</td>
-                <td>{txt.current(r.tripA)}</td>
-                <td title={r.requiredBasis} className={r.basisSupported ? '' : 'warn'}>{r.requiredS} s</td>
-                <StatusCell status={r.disconnection}>
-                  <span title={r.sourceMissing}>{disconnectionLabel(r)}</span>
-                </StatusCell>
-                <StatusCell status={r.adiabatic}><span title={r.adiabaticNote}>{r.adiabaticMinMm2.toFixed(1)}{r.runs > 1 ? <span className="m"> ({r.runs} runs, {txt.current(r.cpcCurrentA)} A each{r.adiabatic === 'warn' ? ', assumed sharing' : ''})</span> : null}</span></StatusCell>
-                <StatusCell status={r.status} />
-              </tr>
-            );
-          })}
+          {results.map(row)}
         </tbody>
       </table>
+      {standby.length > 0 && (
+        <>
+          <h3>Standby generator alone — minimum fault current</h3>
+          <p className="m">With the supply off and the set running on its own: its transient reactance X′d (25 % when not typed), c min {C_MIN}. Circuits on the board with the set and on the boards below it.</p>
+          <table>
+            <thead>
+          <tr>
+            <th>Circuit</th><th>Board</th><th>Breaker</th><th>Cable / CPC (mm²)</th><th>Ze (Ω)</th><th>Zs (Ω)</th>
+            <th>Max Zs (Ω)</th><th>If (A)</th><th>Ia (A)</th><th>Required</th><th>Disconnection</th><th title="Minimum size of each protective conductor for the fault energy, from the current through it">CPC min, each (mm²)</th><th>Status</th>
+          </tr>
+        </thead>
+            <tbody>
+              {standby.map(row)}
+            </tbody>
+          </table>
+        </>
+      )}
       {(() => { const m = [...new Set(results.map((r) => r.sourceMissing).filter(Boolean))]; return m.length ? <p className="bad">Not verified — {m.join('; ')}. Ze isn't assumed to be 0: enter the source data so the loop is complete. Zs shown is a minimum and If a maximum for those circuits.</p> : null; })()}
     </Page>
   );

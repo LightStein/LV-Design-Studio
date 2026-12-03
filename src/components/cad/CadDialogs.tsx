@@ -12,6 +12,7 @@ import { cleanTag } from '../../model/cadAttributes';
 import { EM_PER_CAP, TEXT_JUSTS, textWidth, type TextJust } from '../../model/cadText';
 import { mergeImported, readDxfDimStyles } from '../../model/dxfDimStyles';
 import type { SketchItem } from '../../types';
+import { isButton, isEl, useOwnerWindow } from '../detached/ownerWindow';
 
 /** Design CAD's compact settings dialogs: small, floating near the top-left of the drawing, moved by their title (each
  * remembers its place on this computer), a label and its value on one row, help behind "?". Enter applies and closes;
@@ -20,8 +21,8 @@ import type { SketchItem } from '../../types';
 type Pos = { left: number; top: number };
 const POS = (id: string) => `lvds.cad.dlg.${id}`;
 /** A place in the window: a dialog moved off it, or remembered from a larger window, comes back in view. */
-const inView = (p: Pos): Pos => ({ left: Math.min(Math.max(0, p.left), Math.max(0, window.innerWidth - 240)), top: Math.min(Math.max(0, p.top), Math.max(0, window.innerHeight - 120)) });
-const placeOf = (id: string): Pos => { try { const p = JSON.parse(localStorage.getItem(POS(id)) ?? 'null') as Pos | null; if (p && Number.isFinite(p.left) && Number.isFinite(p.top)) return inView(p); } catch { /* not remembered */ } return { left: 12 + (document.querySelector<HTMLElement>('.cad-work > .cad-dock.left')?.offsetWidth ?? 0), top: 12 }; };
+const inView = (p: Pos, ow: Window): Pos => ({ left: Math.min(Math.max(0, p.left), Math.max(0, ow.innerWidth - 240)), top: Math.min(Math.max(0, p.top), Math.max(0, ow.innerHeight - 120)) });
+const placeOf = (id: string, ow: Window): Pos => { try { const p = JSON.parse(localStorage.getItem(POS(id)) ?? 'null') as Pos | null; if (p && Number.isFinite(p.left) && Number.isFinite(p.top)) return inView(p, ow); } catch { /* not remembered */ } return { left: 12 + (ow.document.querySelector<HTMLElement>('.cad-work > .cad-dock.left')?.offsetWidth ?? 0), top: 12 }; };
 
 /** The dialog's frame: title (dragged to move it), body rows, and ? / Cancel / OK. */
 export function CadDialog({ id, title, alias, help, onOk, onClose, okLabel = 'OK', okDisabled, okTitle, wide, pages, form, cls, extra, onKeyDown, children }: {
@@ -38,7 +39,8 @@ export function CadDialog({ id, title, alias, help, onOk, onClose, okLabel = 'OK
   /** Called first with each key; a key it has used (`preventDefault`) is not handled further. */
   onKeyDown?: (e: React.KeyboardEvent) => void;
 }) {
-  const [pos, setPos] = useState<Pos>(() => placeOf(id));
+  const ow = useOwnerWindow();
+  const [pos, setPos] = useState<Pos>(() => placeOf(id, ow));
   const [showHelp, setShowHelp] = useState(false);
   const drag = useRef<{ x: number; y: number; at: Pos; to: Pos } | null>(null);
   const keep = (p: Pos) => { try { localStorage.setItem(POS(id), JSON.stringify(p)); } catch { /* not remembered */ } };
@@ -48,12 +50,12 @@ export function CadDialog({ id, title, alias, help, onOk, onClose, okLabel = 'OK
         onKeyDown?.(e);
         if (e.defaultPrevented) return;
         if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose(); }
-        else if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); e.stopPropagation(); onOk(); }
+        else if (e.key === 'Enter' && !(isButton(e.target))) { e.preventDefault(); e.stopPropagation(); onOk(); }
       }}
       onMouseDown={(e) => e.stopPropagation()} onContextMenu={(e) => e.stopPropagation()}>
       <div className="cad-dlg-t"
-        onPointerDown={(e) => { if (e.target instanceof HTMLButtonElement) return; drag.current = { x: e.clientX, y: e.clientY, at: pos, to: pos }; e.currentTarget.setPointerCapture?.(e.pointerId); }}
-        onPointerMove={(e) => { const d = drag.current; if (d) { d.to = inView({ left: d.at.left + e.clientX - d.x, top: d.at.top + e.clientY - d.y }); setPos(d.to); } }}
+        onPointerDown={(e) => { if (isButton(e.target)) return; drag.current = { x: e.clientX, y: e.clientY, at: pos, to: pos }; e.currentTarget.setPointerCapture?.(e.pointerId); }}
+        onPointerMove={(e) => { const d = drag.current; if (d) { d.to = inView({ left: d.at.left + e.clientX - d.x, top: d.at.top + e.clientY - d.y }, ow); setPos(d.to); } }}
         onPointerUp={() => { const d = drag.current; if (d) { drag.current = null; keep(d.to); } }}>
         <b>{title}</b>{alias && <span>{alias}</span>}<i className="sp" />
         <button type="button" aria-label="Close" onClick={onClose}>×</button>
@@ -233,7 +235,7 @@ function useMarks<P extends string>() {
   const [hover, setHover] = useState<{ part: P; label: string }>();
   const [focus, setFocus] = useState<{ part: P; label: string }>();
   const of = (t: EventTarget | null) => {
-    const el = t instanceof Element ? t.closest('[data-part]') : null;
+    const el = isEl(t) ? t.closest('[data-part]') : null;
     return el ? { part: el.getAttribute('data-part') as P, label: el.querySelector('.cad-dlg-r > span')?.textContent ?? '' } : undefined;
   };
   return {

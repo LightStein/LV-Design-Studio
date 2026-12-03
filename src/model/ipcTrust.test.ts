@@ -15,6 +15,7 @@ interface Trust {
   permissionRequestOk: (o: { wc: unknown; win: Win | undefined; permission: string; requestingUrl: string; allowed: Set<string>; isAppUrl: (u: string) => boolean }) => boolean;
   permissionCheckOk: (o: { wc: unknown; win: Win | undefined; permission: string; requestingOrigin: string; allowed: Set<string>; isAppOrigin: (o: unknown) => boolean }) => boolean;
   externalUrl: (url: string) => string | undefined;
+  detachedWindowOk: (o: { url: string; frameName?: string }) => boolean;
 }
 const require = createRequire(import.meta.url);
 const trust = require('../../electron/trust.cjs') as Trust;
@@ -140,5 +141,26 @@ describe('main process wiring', () => {
     expect(main).not.toMatch(/show(Open|Save)Dialog\(win,/);
     expect(main.match(/webSecurity: true/g)?.length).toBeGreaterThanOrEqual(2);
     expect(main).not.toMatch(/localhost:5173/);
+  });
+});
+
+describe('detachedWindowOk', () => {
+  it('allows only the blank page of Design CAD or the SLD window', () => {
+    expect(trust.detachedWindowOk({ url: 'about:blank', frameName: 'lvds-detached-cad' })).toBe(true);
+    expect(trust.detachedWindowOk({ url: 'about:blank', frameName: 'lvds-detached-sld' })).toBe(true);
+  });
+  it('refuses other names, other pages and a missing name', () => {
+    expect(trust.detachedWindowOk({ url: 'about:blank', frameName: 'lvds-detached-x' })).toBe(false);
+    expect(trust.detachedWindowOk({ url: 'about:blank', frameName: 'other' })).toBe(false);
+    expect(trust.detachedWindowOk({ url: 'about:blank', frameName: 'lvds-detached-cad2' })).toBe(false);
+    expect(trust.detachedWindowOk({ url: 'about:blank' })).toBe(false);
+    expect(trust.detachedWindowOk({ url: 'https://example.com/', frameName: 'lvds-detached-cad' })).toBe(false);
+  });
+  it('opens it without the app bridge and with web security on', () => {
+    const main = readFileSync(new URL('../../electron/main.cjs', import.meta.url), 'utf8');
+    const block = main.slice(main.indexOf('trust.detachedWindowOk'), main.indexOf("did-create-window"));
+    expect(block).toContain('sandbox: true');
+    expect(block).toContain('nodeIntegration: false');
+    expect(block).not.toContain('preload');
   });
 });

@@ -6,7 +6,7 @@ import {
   Gauge, Hand, LayoutGrid, ListTree, MousePointer2, Pencil, Receipt, Scale, Settings2, ShieldCheck, Sun,
   ChevronDown, ChevronUp, Waypoints, Lock, CircleArrowRight, MessageCircleQuestion, Route, Database, BookOpen, GitCompare, History, Percent, BadgePercent, Play, AlignVerticalSpaceAround, LayoutDashboard, LifeBuoy, Braces, PanelBottom, Files, FilePlus2, FolderOpen, Save, SaveAll, UserRound, FolderCog, Clock, Network, House, Redo2, Rows3, Table2, Trash2, TrendingDown, Undo2, Zap, type LucideIcon, BatteryFull, Box, ChartColumnBig, Cctv } from 'lucide-react';
 import { BringToFront, Frame, LayoutTemplate, Printer, Crop, Plus, ChevronRight, LightbulbOff, Snowflake, LockOpen, Focus, CircleCheck, Layers3, ArrowDownRight, Cloud, FileSearch, ListOrdered } from 'lucide-react';
-import { PlugZap, ListFilter, PenTool, FileCog, PaintBucket, MessageSquareText, Tag, Navigation, Layers2, PaintRoller, BoxSelect, Paintbrush, Scissors, FlipHorizontal2, Scaling, StretchHorizontal, CornerUpRight, Unlink2, Link2, Paperclip, Ungroup, Grid2x2, Rows2, CirclePlus, Move, Slash, Spline, RectangleHorizontal, Circle, Rainbow, RotateCw, Eraser, MoveHorizontal, Layers, MousePointerClick, PenLine, Type, Ruler, Maximize, Grid3x3, Copy, CircleDashed, ListChecks, Palette, ZoomIn, ZoomOut, Columns2, FileCode, BookImage, ALargeSmall, Plug, Tags, Workflow, Lightbulb, DoorOpen , SquareScissors } from 'lucide-react';
+import { PlugZap, ListFilter, PenTool, FileCog, PaintBucket, MessageSquareText, Tag, Navigation, Layers2, PaintRoller, BoxSelect, Paintbrush, Scissors, FlipHorizontal2, Scaling, StretchHorizontal, CornerUpRight, Unlink2, Link2, Paperclip, Ungroup, Grid2x2, Rows2, CirclePlus, Move, Slash, Spline, RectangleHorizontal, Circle, Rainbow, RotateCw, Eraser, MoveHorizontal, Layers, MousePointerClick, PenLine, Type, Ruler, Maximize, Grid3x3, Copy, CircleDashed, ListChecks, Palette, ZoomIn, ZoomOut, Columns2, FileCode, BookImage, ALargeSmall, Plug, Tags, Workflow, Lightbulb, DoorOpen , SquareScissors, SquareArrowOutUpRight } from 'lucide-react';
 import { ClipboardList, Package, Dot, Divide, Target, Pentagon, ArrowRightToLine, TriangleRight, Hexagon, CaseSensitive, LandPlot, ScanSearch, Expand, SlidersHorizontal, DraftingCompass, RefreshCw, Search, StickyNote } from 'lucide-react';
 import { VP_ARRANGEMENTS, VP_SCALES } from '../model/planViewports';
 import { FileJson, LayoutPanelLeft, Maximize2, Square, AlignStartVertical } from 'lucide-react';
@@ -33,6 +33,7 @@ import type { ElvSystem } from '../elv/defaults';
 import type { ElvDeviceType } from '../elv/devices';
 import { coverageSystems, fillChoices } from './elv/elvLabels';
 import CadDeviceGallery from './cad/CadDeviceGallery';
+import { isNode, useOwnerWindow } from './detached/ownerWindow';
 
 export type BomCommand = 'boq' | 'scope' | 'changes' | 'variations' | 'circuits' | 'excel' | 'pdf' | 'summary-pdf' | 'rates-sheet' | 'import' | 'save-list' | 'add-item' | 'add-section' | 'extras' | 'wastage' | 'markup' | 'document' | 'issue-rev';
 export type RibbonTab = 'schedule' | 'sld' | 'home' | 'concept' | 'schematic' | 'detailed' | 'cad' | 'sheets' | 'spec' | 'reports' | 'issue' | 'cost' | 'standards';
@@ -186,6 +187,8 @@ export interface RibbonActions {
   /** Design CAD's tools (src/components/cad); `file`: the File menu's Plans, Level and Units (cadFileMenu.ts). */
   cad?: {
     tool: CadTool; onTool: (t: CadTool) => void; onOpen: () => void;
+    /** Design CAD runs in its own window: the main ribbon marks the tab and shows no tools for it; `onFocusWindow` brings the window forward. */
+    out?: boolean; onFocusWindow?: () => void;
     /** File → New: a blank drawing (NEW). */
     onNew?: () => void; onSave: () => void; onSaveDwg: () => void; onClose: () => void;
     /** File: Save As, Close all but this one, Export, Publish; and the Drafting settings (DS). */
@@ -493,7 +496,8 @@ export function tabForView(v: MainView, current?: RibbonTab): RibbonTab {
   return HOME_TAB[v] ?? (Object.keys(TAB_VIEWS) as RibbonTab[]).find((t) => TAB_VIEWS[t].includes(v)) ?? 'reports';
 }
 
-export default function Ribbon({ tab, onTab, a }: { tab: RibbonTab; onTab: (t: RibbonTab) => void; a: RibbonActions }) {
+export default function Ribbon({ tab, onTab, a, only }: { tab: RibbonTab; onTab: (t: RibbonTab) => void; a: RibbonActions; only?: 'cad' }) {
+  const ow = useOwnerWindow();
   const [moreOpen, setMoreOpen] = useState(false);
   const [menuLeft, setMenuLeft] = useState(0);
   const [splitOpen, setSplitOpen] = useState<string | null>(null);
@@ -565,7 +569,7 @@ export default function Ribbon({ tab, onTab, a }: { tab: RibbonTab; onTab: (t: R
     const el = toolsRef.current;
     if (el && tab === 'cad' && el.scrollWidth > el.clientWidth + 1 && shut < shown.length) setShut(shut + 1);
   }, [tab, sub.id, shut, shown.length, resized]);
-  useEffect(() => { const open = () => { setShut(0); setOver(0); setResized((n) => n + 1); }; window.addEventListener('resize', open); return () => window.removeEventListener('resize', open); }, []);
+  useEffect(() => { const open = () => { setShut(0); setOver(0); setResized((n) => n + 1); }; ow.addEventListener('resize', open); return () => ow.removeEventListener('resize', open); }, [ow]);
   useEffect(() => setShut(0), [tab, sub.id, onSheets, labels, panelOrderKey]);
   const cadToolNow = a.cad?.tool;
   useEffect(() => {
@@ -591,10 +595,10 @@ export default function Ribbon({ tab, onTab, a }: { tab: RibbonTab; onTab: (t: R
     const away = (e: MouseEvent) => !fileRef.current?.contains(e.target as Node) && setFileOpen(false);
     // Esc closes the menu only, not the command running on the drawing.
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); setFileOpen(false); } };
-    document.addEventListener('mousedown', away);
-    document.addEventListener('keydown', esc);
-    return () => { document.removeEventListener('mousedown', away); document.removeEventListener('keydown', esc); };
-  }, [fileOpen]);
+    ow.document.addEventListener('mousedown', away);
+    ow.document.addEventListener('keydown', esc);
+    return () => { ow.document.removeEventListener('mousedown', away); ow.document.removeEventListener('keydown', esc); };
+  }, [fileOpen, ow]);
   // Icon-only tools: the name, typed command and what it does, under the tool after a short rest (at once on focus
   // from the keyboard).
   const [tip, setTip] = useState<{ x: number; y: number; head: string; text: string; of: string } | null>(null);
@@ -602,28 +606,29 @@ export default function Ribbon({ tab, onTab, a }: { tab: RibbonTab; onTab: (t: R
   const tipEl = useRef<HTMLElement | null>(null);
   // A tooltip shown a moment ago: the next tool's shows at once (the cursor running along the icons).
   const tipOn = useRef(false), tipGone = useRef(0);
-  const hideTip = () => { window.clearTimeout(tipTimer.current); tipEl.current = null; if (tipOn.current) tipGone.current = Date.now(); tipOn.current = false; setTip(null); };
-  useEffect(() => () => window.clearTimeout(tipTimer.current), []);
-  useEffect(() => { window.clearTimeout(tipTimer.current); setTip(null); }, [tab, sub, labels]);
+  const hideTip = () => { ow.clearTimeout(tipTimer.current); tipEl.current = null; if (tipOn.current) tipGone.current = Date.now(); tipOn.current = false; setTip(null); };
+  useEffect(() => () => ow.clearTimeout(tipTimer.current), [ow]);
+  useEffect(() => { ow.clearTimeout(tipTimer.current); setTip(null); }, [tab, sub, labels, ow]);
   const [splitAt, setSplitAt] = useState({ x: 0, y: 0 });
   // Collapsed: only the tabs show; a tab click drops its tools over the page until a tool is used or you click elsewhere.
-  const [collapsed, setCollapsed] = useState(() => { try { return localStorage.getItem('lvds.ribbonCollapsed') === '1'; } catch { return false; } });
+  const [collapsedSaved, setCollapsed] = useState(() => { try { return localStorage.getItem('lvds.ribbonCollapsed') === '1'; } catch { return false; } });
+  const collapsed = !only && collapsedSaved;
   const [peek, setPeek] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const toggleCollapsed = () => setCollapsed((c) => { try { localStorage.setItem('lvds.ribbonCollapsed', c ? '0' : '1'); } catch { /* ignore */ } setPeek(false); return !c; });
   useEffect(() => {
-    const key = (e: KeyboardEvent) => { if (e.key === 'F1' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); toggleCollapsed(); } };
-    window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
-  }, []);
+    const key = (e: KeyboardEvent) => { if (!only && e.key === 'F1' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); toggleCollapsed(); } };
+    ow.addEventListener('keydown', key);
+    return () => ow.removeEventListener('keydown', key);
+  }, [ow, only]);
   useEffect(() => {
     if (!peek) return;
     const away = (e: MouseEvent) => !rootRef.current?.contains(e.target as Node) && setPeek(false);
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && setPeek(false);
-    document.addEventListener('mousedown', away);
-    document.addEventListener('keydown', esc);
-    return () => { document.removeEventListener('mousedown', away); document.removeEventListener('keydown', esc); };
-  }, [peek]);
+    ow.document.addEventListener('mousedown', away);
+    ow.document.addEventListener('keydown', esc);
+    return () => { ow.document.removeEventListener('mousedown', away); ow.document.removeEventListener('keydown', esc); };
+  }, [peek, ow]);
   // SLD and Load schedule tabs: while the row is wider than the window, one more of its last groups moves under More.
   // Measured again when the window is resized, the tools drop down from a collapsed ribbon, or what is written on the
   // row changes: the board and selection named on it, the settings beside the result lists, the imbalance, an export.
@@ -637,20 +642,20 @@ export default function Ribbon({ tab, onTab, a }: { tab: RibbonTab; onTab: (t: R
   useEffect(() => {
     if (!splitOpen) return;
     const close = () => setSplitOpen(null);
-    window.addEventListener('mousedown', close);
+    ow.addEventListener('mousedown', close);
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && close();
-    window.addEventListener('keydown', esc);
-    return () => { window.removeEventListener('mousedown', close); window.removeEventListener('keydown', esc); };
-  }, [splitOpen]);
+    ow.addEventListener('keydown', esc);
+    return () => { ow.removeEventListener('mousedown', close); ow.removeEventListener('keydown', esc); };
+  }, [splitOpen, ow]);
   const moreRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!moreOpen) return;
     const close = (e: MouseEvent) => !moreRef.current?.contains(e.target as Node) && setMoreOpen(false);
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && setMoreOpen(false);
-    document.addEventListener('mousedown', close);
-    document.addEventListener('keydown', esc);
-    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc); };
-  }, [moreOpen]);
+    ow.document.addEventListener('mousedown', close);
+    ow.document.addEventListener('keydown', esc);
+    return () => { ow.document.removeEventListener('mousedown', close); ow.document.removeEventListener('keydown', esc); };
+  }, [moreOpen, ow]);
 
   const go = (v: MainView) => () => a.onView(v);
   const addTo = `to ${a.boardId}`;
@@ -777,7 +782,7 @@ export default function Ribbon({ tab, onTab, a }: { tab: RibbonTab; onTab: (t: R
     [
       sm({ label: 'Values', icon: Tags, sub: s ? `${LAYER_LABELS.filter(([k]) => s.layers[k]).length} shown` : undefined, title: offSystem ? onSystemOnly : 'The result values shown on the drawing', onClick: () => {}, menuOnly: true, disabled: offSystem,
         menu: LAYER_LABELS.map(([k, label]) => ({ label, title: `${label} on the drawing`, checked: !!s?.layers[k], keep: true, onClick: () => s?.onLayers({ ...s.layers, [k]: !s.layers[k] }) })) }),
-      sm({ label: 'Fault point', icon: Zap, title: offSystem ? onSystemOnly : 'Mark a fault point (F1, F2…): then click a busbar, or a cable for its far end. The short circuit report lists each one; right-click the board or circuit to move or remove it', onClick: () => s?.onArm({ kind: 'faultPoint' }, 'Fault point'), disabled: offSystem }),
+      sm({ label: 'Fault point', icon: Zap, title: offSystem ? onSystemOnly : 'Mark a fault point (F1, F2…): then click a busbar, an RMU, a transformer (its MV primary), or a cable for its far end. The short circuit report lists each one; right-click the board or circuit to move or remove it', onClick: () => s?.onArm({ kind: 'faultPoint' }, 'Fault point'), disabled: offSystem }),
       sm({ label: 'Colour by', icon: Palette, sub: COLOR_BY.find((c) => c.value === s?.colorBy)?.label, title: offSystem ? onSystemOnly : 'Colour the drawing by how close each circuit is to a limit', onClick: () => {}, menuOnly: true, disabled: offSystem,
         menu: COLOR_BY.map((c) => ({ label: c.label, title: c.legend || 'No colouring', checked: s?.colorBy === c.value, onClick: () => s?.onColorBy(c.value) })) }),
       sm({ label: 'Scenario', icon: ArrowLeftRight, sub: s ? supplyNow : undefined, title: offSystem ? onSystemOnly : 'Operating scenario: normal, mains lost (standby generators), or one transformer out with the bus tie closed', onClick: () => {}, menuOnly: true, disabled: offSystem,
@@ -1308,30 +1313,31 @@ export default function Ribbon({ tab, onTab, a }: { tab: RibbonTab; onTab: (t: R
   /** Stages shows the stage the project is at, or stays on the stage already showing. */
   const tabOf = (id: typeof TABS[number]['id']): RibbonTab => (id !== 'stages' ? id : onStage ? tab : tabForStage(a.stage));
   /** A Design CAD sub-tab chosen: on the sheets pages one with sheet tools stays there; the others show the drawing. */
-  const pickSub = (t: CadTab) => { setCadSub(t.id); if (!(onSheets && t.sheet?.length) && a.view !== 'cad') a.onView('cad'); };
+  const pickSub = (t: CadTab) => { setCadSub(t.id); if (!(onSheets && t.sheet?.length) && a.view !== 'cad' && !only) a.onView('cad'); };
   /** The tooltip of the tool `el` (its name and command in data-tip-head, what it does in data-tip-text). */
   const showTip = (el: HTMLElement) => {
     const r = el.getBoundingClientRect();
     tipOn.current = true;
-    setTip({ x: Math.max(4, Math.min(r.left, window.innerWidth - 264)), y: r.bottom + 6, of: el.getAttribute('aria-label') ?? '', head: el.dataset.tipHead ?? '', text: el.dataset.tipText ?? '' });
+    setTip({ x: Math.max(4, Math.min(r.left, ow.innerWidth - 264)), y: r.bottom + 6, of: el.getAttribute('aria-label') ?? '', head: el.dataset.tipHead ?? '', text: el.dataset.tipText ?? '' });
   };
   // The cursor rests on a tool, greyed ones too (a disabled button gets no mouse events of its own, so the toolbar
   // watches for them).
   // Hatch (H) or Edit hatch (HE) running on the Design CAD page: the Hatch strip (CadPage) takes the tools row.
-  const hatching = a.view === 'cad' && tab === 'cad' && (a.cad?.tool === 'hatch' || a.cad?.tool === 'hatchedit');
-  const cadNamed = tab === 'cad' && !labels;
+  const cadOut = !only && tab === 'cad' && !!a.cad?.out && !onSheets; // the sheets pages keep their tools here
+  const hatching = !cadOut && a.view === 'cad' && tab === 'cad' && (a.cad?.tool === 'hatch' || a.cad?.tool === 'hatchedit');
+  const cadNamed = tab === 'cad' && !labels && !cadOut;
   const smallNamed = cadNamed && !!sub.smallNamed;
   const overTool = (e: React.MouseEvent<HTMLElement>) => {
     const b = (e.target as Element).closest<HTMLElement>('[data-tip-head]');
     if (!b || b === tipEl.current) return;
-    window.clearTimeout(tipTimer.current);
+    ow.clearTimeout(tipTimer.current);
     tipEl.current = b;
     if (Date.now() - tipGone.current < 500) showTip(b);
-    else tipTimer.current = window.setTimeout(() => showTip(b), 400);
+    else tipTimer.current = ow.setTimeout(() => showTip(b), 400);
   };
   const offTool = (e: React.MouseEvent<HTMLElement>) => {
     const b = (e.target as Element).closest('[data-tip-head]');
-    if (b && !(e.relatedTarget instanceof Node && b.contains(e.relatedTarget))) hideTip();
+    if (b && !(isNode(e.relatedTarget) && b.contains(e.relatedTarget))) hideTip();
   };
   const fromKeyboard = (el: HTMLElement) => { try { return el.matches(':focus-visible'); } catch { return false; } };
   /** An icon-only button: its name for screen readers, and the app's tooltip (`head` in bold, then `text`) on a rest of
@@ -1599,7 +1605,7 @@ export default function Ribbon({ tab, onTab, a }: { tab: RibbonTab; onTab: (t: R
 
   return (
     <div className={`ribbon${collapsed ? ' collapsed' : ''}${cadNamed ? ' cad-named' : ''}${smallNamed ? ' small-named' : ''}`} ref={rootRef} data-doc-id="main-ribbon">
-      <div className="ribbon-tabs" role="tablist" aria-label="Ribbon">
+      {!only && <div className="ribbon-tabs" role="tablist" aria-label="Ribbon">
         {TABS.map(({ id, label, icon: I, sep }, ti) => {
           const on = id === 'stages' ? onStage : tab === id;
           return (
@@ -1608,11 +1614,12 @@ export default function Ribbon({ tab, onTab, a }: { tab: RibbonTab; onTab: (t: R
               {id === 'standards' && <span className="sp" />}
               <button id={`ribbon-tab-${id}`} role="tab" aria-selected={on} aria-controls="ribbon-tools" tabIndex={on ? 0 : -1} className={on ? 'on' : ''}
                 onClick={() => { if (collapsed) setPeek(on ? !peek : true); onTab(tabOf(id)); }}
-                onDoubleClick={toggleCollapsed} title={collapsed ? 'Click to show its tools · double-click to keep the ribbon open' : 'Double-click to collapse the ribbon (Ctrl+F1)'}
+                onDoubleClick={toggleCollapsed} title={id === 'cad' && a.cad?.out ? 'Design CAD is in its own window. Click to bring it forward.' : collapsed ? 'Click to show its tools · double-click to keep the ribbon open' : 'Double-click to collapse the ribbon (Ctrl+F1)'}
                 onKeyDown={(e) => tabKeys(e, ti, TABS.length, (k) => onTab(tabOf(TABS[k].id)))}>
                 <I size={16} strokeWidth={1.8} />
                 {label}
                 {id === 'stages' && now}
+                {id === 'cad' && a.cad?.out && <SquareArrowOutUpRight size={12} strokeWidth={1.8} aria-hidden />}
               </button>
             </Fragment>
           );
@@ -1621,13 +1628,13 @@ export default function Ribbon({ tab, onTab, a }: { tab: RibbonTab; onTab: (t: R
           title={collapsed ? 'Keep the ribbon open (Ctrl+F1)' : 'Collapse the ribbon to its tabs (Ctrl+F1)'}>
           {collapsed ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
         </button>
-      </div>
+      </div>}
       {hatching && (
         <div className="ribbon-subtabs">
           <button type="button" role="tab" aria-selected="true" tabIndex={-1} className="on hatch-strip-tab" title="The Hatch strip is shown while Hatch or Edit hatch runs; Done leaves it">Hatch</button>
         </div>
       )}
-      {tab === 'cad' && !hatching && (!collapsed || peek) && (
+      {tab === 'cad' && !hatching && !cadOut && (!collapsed || peek) && (
         <div className="ribbon-subtabs">
           <div className="ribbon-file" ref={fileRef}>
             <button type="button" className={fileOpen ? 'on' : ''} aria-haspopup="menu" aria-expanded={fileOpen} title="Open, save and close drawings; the level and units of the drawing"
@@ -1660,7 +1667,7 @@ export default function Ribbon({ tab, onTab, a }: { tab: RibbonTab; onTab: (t: R
         </div>
       )}
       {hatching && <div id="cad-hatch-strip-host" className="ribbon-tools hatch-strip-host" />}
-      {!hatching && (!collapsed || peek) && tab !== 'sheets' && tab !== 'spec' && <div id="ribbon-tools" ref={toolsRef} className={`ribbon-tools${collapsed ? ' peek' : ''}`} onMouseOver={cadNamed ? overTool : undefined} onMouseOut={cadNamed ? offTool : undefined} onClick={(e) => {
+      {!hatching && !cadOut && (!collapsed || peek) && tab !== 'sheets' && tab !== 'spec' && <div id="ribbon-tools" ref={toolsRef} className={`ribbon-tools${collapsed ? ' peek' : ''}`} onMouseOver={cadNamed ? overTool : undefined} onMouseOut={cadNamed ? offTool : undefined} onClick={(e) => {
         // A tool was used: put the dropped-down tools away (not for buttons that open a menu of their own).
         const b = (e.target as HTMLElement).closest('button');
         if (collapsed && b && !b.hasAttribute('aria-haspopup') && !b.hasAttribute('aria-expanded')) setPeek(false);
@@ -1736,7 +1743,7 @@ export default function Ribbon({ tab, onTab, a }: { tab: RibbonTab; onTab: (t: R
                 {btn}
                 <button className="ribbon-split-arrow" title={`${label}: more options`} aria-haspopup="dialog" aria-expanded={splitOpen === label} disabled={disabled}
                   onClick={openList}><ChevronDown size={small ? 12 : 14} strokeWidth={1.8} aria-hidden /></button>
-                {splitOpen === label && <div className="ribbon-split-pop" style={{ left: Math.max(4, Math.min(splitAt.x, window.innerWidth - 400)), top: splitAt.y }} onMouseDown={(e) => e.stopPropagation()}>{pop(() => setSplitOpen(null))}</div>}
+                {splitOpen === label && <div className="ribbon-split-pop" style={{ left: Math.max(4, Math.min(splitAt.x, ow.innerWidth - 400)), top: splitAt.y }} onMouseDown={(e) => e.stopPropagation()}>{pop(() => setSplitOpen(null))}</div>}
               </span>
             );
             if (!menu) return btn;

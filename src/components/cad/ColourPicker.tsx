@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { colourIndex, colourLabel, INDEX_COLOURS, indexColour, NAMED_COLOURS, parseColour, colourCss } from '../../model/cadColours';
+import { useOwnerWindow } from '../detached/ownerWindow';
 
 type PickerTab = 'index' | 'true';
 type RgbFields = { r: string; g: string; b: string };
@@ -31,6 +32,7 @@ export function ColourPicker({ label, value, blank = 'ByLayer', varies, onChange
   const [position, setPosition] = useState({ left: 8, top: 8, ready: false });
   const trigger = useRef<HTMLButtonElement>(null);
   const pop = useRef<HTMLDivElement>(null);
+  const ow = useOwnerWindow();
 
   const openPicker = () => {
     if (open) { setOpen(false); return; }
@@ -49,10 +51,10 @@ export function ColourPicker({ label, value, blank = 'ByLayer', varies, onChange
       if (!trigger.current?.contains(node) && !pop.current?.contains(node)) setOpen(false);
     };
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); setOpen(false); } };
-    document.addEventListener('mousedown', away);
-    document.addEventListener('keydown', key);
-    return () => { document.removeEventListener('mousedown', away); document.removeEventListener('keydown', key); };
-  }, [open]);
+    ow.document.addEventListener('mousedown', away);
+    ow.document.addEventListener('keydown', key);
+    return () => { ow.document.removeEventListener('mousedown', away); ow.document.removeEventListener('keydown', key); };
+  }, [open, ow]);
 
   useLayoutEffect(() => {
     if (!open) return;
@@ -60,16 +62,16 @@ export function ColourPicker({ label, value, blank = 'ByLayer', varies, onChange
       const t = trigger.current?.getBoundingClientRect(), p = pop.current?.getBoundingClientRect();
       if (!t || !p) return;
       const pad = 8, gap = 4;
-      const left = within(t.left, pad, Math.max(pad, window.innerWidth - p.width - pad));
+      const left = within(t.left, pad, Math.max(pad, ow.innerWidth - p.width - pad));
       const below = t.bottom + gap;
-      const top = below + p.height <= window.innerHeight - pad ? below : Math.max(pad, t.top - p.height - gap);
+      const top = below + p.height <= ow.innerHeight - pad ? below : Math.max(pad, t.top - p.height - gap);
       setPosition({ left, top, ready: true });
       pop.current?.focus({ preventScroll: true });
     };
     place();
-    window.addEventListener('resize', place);
-    return () => window.removeEventListener('resize', place);
-  }, [open, tab]);
+    ow.addEventListener('resize', place);
+    return () => ow.removeEventListener('resize', place);
+  }, [open, tab, ow]);
 
   const chooseIndex = (n: number | undefined) => { setIndexChoice(n); setIndexText(n?.toString() ?? ''); setIndexValid(true); };
   const changeIndex = (text: string) => {
@@ -164,7 +166,7 @@ export function ColourPicker({ label, value, blank = 'ByLayer', varies, onChange
       <button ref={trigger} type="button" className="cad-colour-btn" aria-label={label} aria-haspopup="dialog" aria-expanded={open} onClick={openPicker}>
         <i style={{ background: colourCss(value) ?? 'transparent' }} className={colourCss(value) ? undefined : 'none'} />{varies ? 'varies' : colourLabel(value, blank)}
       </button>
-      {dialog && createPortal(dialog, document.body)}
+      {dialog && createPortal(dialog, ow.document.body)}
     </span>
   );
 }

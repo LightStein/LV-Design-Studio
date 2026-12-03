@@ -80,7 +80,7 @@ describe('placing a mark from the SLD', () => {
   it('a click on a busbar or a cable adds the next mark; the empty drawing takes none', async () => {
     const { applyDrop, canDrop, dropsOn } = await import('../model/sldEdit');
     const p = project();
-    expect(dropsOn({ kind: 'faultPoint' })).toEqual(['bus', 'feeder']);
+    expect(dropsOn({ kind: 'faultPoint' })).toEqual(['bus', 'feeder', 'rmu', 'tx']);
     expect(canDrop(p, { kind: 'faultPoint' }, { type: 'canvas' })).toBe(false);
     const a = applyDrop(p, { kind: 'faultPoint' }, { type: 'bus', boardId: 'SMDB' });
     expect(a.project.faultPoints).toEqual([{ id: 'F1', boardId: 'SMDB' }]);
@@ -88,6 +88,20 @@ describe('placing a mark from the SLD', () => {
     const b = applyDrop(a.project, { kind: 'faultPoint' }, { type: 'feeder', feederId: 'F1' });
     expect(b.project.faultPoints![1]).toEqual({ id: 'F2', feederId: 'F1' });
     expect(applyDrop(p, { kind: 'faultPoint' }, { type: 'bus', boardId: 'GONE' }).project).toBe(p);
+  });
+  it('a click on an RMU or a transformer primary adds the same mark as the right-click path', async () => {
+    const { applyDrop, canDrop } = await import('../model/sldEdit');
+    const p = project({ rmus: [{ name: 'RMU-1', ikKa: 20 }], boards: [{ id: 'MDB', name: 'M', sourceKva: 1000, sourceImpedancePct: 5, rmu: 'RMU-1' }, { id: 'SMDB', name: 'S', upstreamId: 'MDB' }] });
+    const item = { kind: 'faultPoint' as const };
+    expect(canDrop(p, item, { type: 'rmu', name: 'RMU-1' })).toBe(true);
+    expect(canDrop(p, item, { type: 'tx', boardId: 'MDB' })).toBe(true);
+    expect(canDrop(p, item, { type: 'tx', boardId: 'SMDB' })).toBe(false); // no transformer on it
+    const a = applyDrop(p, item, { type: 'rmu', name: 'RMU-1' });
+    expect(a.project.faultPoints).toEqual([addFaultPoint(p, { rmuName: 'RMU-1' }).faultPoints![0]]);
+    expect(a.project.faultPoints).toEqual([{ id: 'F1', rmuName: 'RMU-1' }]);
+    const b = applyDrop(a.project, item, { type: 'tx', boardId: 'MDB' });
+    expect(b.project.faultPoints![1]).toEqual({ id: 'F2', txBoardId: 'MDB' });
+    expect(applyDrop(p, item, { type: 'tx', boardId: 'SMDB' }).project).toBe(p);
   });
   it('a mark left by a deleted circuit is dropped when the next one is added, and its number is free again', () => {
     const p = project({ faultPoints: [{ id: 'F1', feederId: 'DELETED' }] });

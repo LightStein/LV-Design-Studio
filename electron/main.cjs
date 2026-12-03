@@ -91,10 +91,40 @@ function createWindow() {
 
   // The app never navigates away or opens windows of its own: links to the
   // web open in the system browser, anything else is refused.
-  win.webContents.setWindowOpenHandler(({ url }) => {
+  win.webContents.setWindowOpenHandler(({ url, frameName }) => {
+    // The one window the app opens itself: a blank page the app fills (Design CAD in its own window). It gets no
+    // preload, so it has no access to the app's bridge.
+    if (trust.detachedWindowOk({ url, frameName })) {
+      return {
+        action: 'allow',
+        overrideBrowserWindowOptions: {
+          minWidth: 1000,
+          minHeight: 640,
+          backgroundColor: '#15171A',
+          webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true, webviewTag: false }
+        }
+      };
+    }
     const external = trust.externalUrl(url);
     if (external) shell.openExternal(external);
     return { action: 'deny' };
+  });
+  // A detached window opens no windows and goes nowhere else; while one is open the main window keeps painting
+  // (a hidden or covered window would otherwise slow its timers).
+  let detachedOpen = 0;
+  win.webContents.on('did-create-window', (child) => {
+    detachedOpen += 1;
+    win.webContents.setBackgroundThrottling(false);
+    child.webContents.setWindowOpenHandler(({ url }) => {
+      const external = trust.externalUrl(url);
+      if (external) shell.openExternal(external);
+      return { action: 'deny' };
+    });
+    child.webContents.on('will-navigate', (e) => e.preventDefault());
+    child.once('closed', () => {
+      detachedOpen -= 1;
+      if (detachedOpen <= 0 && !win.isDestroyed()) win.webContents.setBackgroundThrottling(true);
+    });
   });
   win.webContents.on('will-navigate', (e, url) => {
     if (url !== win.webContents.getURL()) e.preventDefault();
