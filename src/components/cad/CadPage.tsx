@@ -3240,17 +3240,18 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
       return;
     }
     if (e === 'blkreset') {
-      if (!it.attrs) { cad.say(`ATTRIBUTES  "${name}" already shows its block's default values.`); return; }
-      const { attrs: _attrs, ...rest } = it;
+      if (!it.attrs && !it.attrAt) { cad.say(`ATTRIBUTES  "${name}" already shows its block's default values.`); return; }
+      const { attrs: _attrs, attrAt: _attrAt, ...rest } = it;
       change(updateSketch(project, fileOf(), rest as SketchItem), `ATTRIBUTES  "${name}": back to the block's default values · ⌘Z to undo`); return;
     }
     const def = arg ? blockByName(arg) : undefined;
     if (!def) { cad.say('REPLACE  That block is not in this drawing.'); return; }
     const tags = new Set(attdefsOf(def).map((a) => a.tag!.toUpperCase()));
     const kept = Object.fromEntries(Object.entries(it.attrs ?? {}).filter(([t]) => tags.has(t.toUpperCase())));
-    const { attrs: _old, ...rest } = it;
+    const keptAt = Object.fromEntries(Object.entries(it.attrAt ?? {}).filter(([t]) => tags.has(t.toUpperCase())));
+    const { attrs: _old, attrAt: _oldAt, ...rest } = it;
     let next = blockDefOf(defs, def.name) ? project : withBlockDef(project, fileOf(), def);
-    next = updateSketch(next, fileOf(), { ...rest, block: def.name, ...(Object.keys(kept).length ? { attrs: kept } : {}) } as SketchItem);
+    next = updateSketch(next, fileOf(), { ...rest, block: def.name, ...(Object.keys(kept).length ? { attrs: kept } : {}), ...(Object.keys(keptAt).length ? { attrAt: keptAt } : {}) } as SketchItem);
     change(next, `REPLACE  "${name}" → "${def.name}"${Object.keys(kept).length ? `, ${Object.keys(kept).length} attribute value${Object.keys(kept).length === 1 ? '' : 's'} kept` : ''} · ⌘Z to undo`);
   }
   /** A text, dimension, hatch, polyline or line picked, from its right-click menu (phase 4): one undo step each. */

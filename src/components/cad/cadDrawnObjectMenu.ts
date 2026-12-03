@@ -108,7 +108,7 @@ function kindTools(s: DrawnMenuState, it: SketchItem): CtxEntry[] {
         choice('Precision', 'dimprec', [0, 1, 2, 3].map((d) => ({ id: String(d), label: d ? `0.${'0'.repeat(d)}` : '0' })), String(it.look?.decimals ?? 2)),
         ...(it.dimKind === 'angular' ? [] : [choice('Text position', 'dimpos', DIM_TEXT_POS, it.look?.textPos ?? 'outside')]), ...tail(addSel(), mkBlock())]);
     case 'insert':
-      return list('Block tools', [...(it.attrs || s.withAtts?.(it) ? [sk('Edit attributes', 'edatt'), sk('Reset attributes', 'blkreset')] : []), sk('Open block editor', 'bedit', undefined, 'BE'), sk('Edit block in place', 'refedit', undefined, 'REFEDIT'),
+      return list('Block tools', [...(it.attrs || it.attrAt || s.withAtts?.(it) ? [sk('Edit attributes', 'edatt'), sk('Reset attributes', 'blkreset')] : []), sk('Open block editor', 'bedit', undefined, 'BE'), sk('Edit block in place', 'refedit', undefined, 'REFEDIT'),
         sk('Select all of this block', 'selblock'), sk('Count instances', 'blkcount'), ...(s.blocks.some((b) => b !== it.block) ? [choice('Replace with another block', 'blkreplace', s.blocks.filter((b) => b !== it.block).map((b) => ({ id: b, label: b })))] : []),
         sk('Explode', 'blkexplode', undefined, 'X', { icon: 'explode' }), ...tail(addSel())]);
     default: return [];
