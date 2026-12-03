@@ -110,8 +110,25 @@ describe('minimum fault with a generator', () => {
     // 500 kVA at 0.415 kV: rated 696 A; X′d 25 % -> 0.95 · 696 / 0.25 = 2.64 kA ; X″d 15 % -> 1.05 · 696 / 0.15 = 4.87 kA
     expect(a.ikMinKa).toBeCloseTo(2.6, 1);
     expect(a.ikMaxKa).toBeCloseTo(4.9, 1);
-    expect(b.ikMinKa).toBeCloseTo(3 * 0.6956, 1); // 3 × rated current 0.696 kA = 2.09 kA
+    expect(b.ikMinKa).toBeCloseTo(0.95 * 3 * 0.6956, 2); // c min × 3 × rated current 0.696 kA = 1.98 kA at the terminals
     expect(b.ikMaxKa).toBeCloseTo(a.ikMaxKa, 6);
+  });
+});
+
+describe('island network: sustained generator current through two transformers', () => {
+  it('3000 kVA set, k 3, X/R 15 → 3150 kVA 6 % → 11 kV → 1000 kVA 6 % → LV: minimum about 7.2 kA (hand 7.21 kA)', () => {
+    const s = solveSketch({
+      id: 'S', name: 'Island', buses: [{ id: 'GB', name: 'Gen' }, { id: 'HV', name: '11 kV' }, { id: 'LV', name: 'LV' }],
+      sources: [{ id: 'REF', busId: 'HV', kv: 11, faultMva: 0.000001 }], // 1 VA: gives the bus its voltage only
+      generators: [{ id: 'G', name: 'G', busId: 'GB', kva: 3000, sustainedMultiple: 3, xr: 15 }],
+      transformers: [
+        { id: 'T1', name: 'T1', fromBusId: 'GB', toBusId: 'HV', kva: 3150, primaryKv: 0.4, secondaryKv: 11, zPct: 6, xr: 6.676 },
+        { id: 'T2', name: 'T2', fromBusId: 'HV', toBusId: 'LV', kva: 1000, primaryKv: 11, secondaryKv: 0.4, zPct: 6, xr: 5.362 },
+      ],
+      cables: [], motors: [], faultPoints: [],
+    });
+    expect(bus(s, 'GB').ikMinKa).toBeCloseTo(0.95 * 3 * 4.3301, 2); // 12.34 kA at the generator terminals
+    expect(bus(s, 'LV').ikMinKa).toBeCloseTo(7.22, 2); // hand 7.21 kA; the solver has no 1.24 resistance factor
   });
 });
 
