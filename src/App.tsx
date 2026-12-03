@@ -106,6 +106,7 @@ import { StaleBanner } from './components/ui';
 import { generatorScenario, transformerOutage, type SupplyMode } from './calc/scenario';
 import { removeTie, TIE_OPERATION, tieRatings, updateTie } from './model/sldEdit';
 import type { ColorBy } from './diagram/heatmap';
+import { isShortCircuit, SC_FALLBACK_VIEW, SC_TABS, scViewOk } from './model/shortCircuitMode';
 import { applyStartLevel, DEFAULT_START, startOpensMv, type StartChoice } from './model/startLevel';
 import { applyMove, armHint, boardTakes, dropMany, libraryEntries, stayOnBoard, type DropResult, type DropTarget, type MoveItem, type PaletteItem } from './model/sldEdit';
 import { sldMenu, type SldMenuState, type SldTarget } from './model/sldMenu';
@@ -499,10 +500,18 @@ export default function App() {
   // Navigating (left menu or ribbon) keeps the ribbon on the matching tab.
   const setView = (v: MainView) => {
     if (v === 'cad' && cadWinRef.current) { cadWinRef.current.focus(); return; } // Design CAD is in its own window
+    if (isShortCircuit(project) && !scViewOk(v)) v = SC_FALLBACK_VIEW; // a short circuit study has no page for it
     setViewState(v);
     setRibbonTab((t) => tabForView(v, t));
   };
   setViewRef.current = setView;
+  // A short circuit study (a project opened, or one just set) never rests on a page or ribbon tab it hides.
+  const scNow = isShortCircuit(project);
+  useEffect(() => {
+    if (!scNow) return;
+    if (!scViewOk(view)) setViewState(SC_FALLBACK_VIEW);
+    setRibbonTab((t) => (SC_TABS.includes(t) ? t : tabForView(scViewOk(view) ? view : SC_FALLBACK_VIEW)));
+  }, [scNow, view, ribbonTab]);
   // A project opens on the ribbon tab of its design stage (a manual picture keeps the tab of the page it shows).
   const stageNow = stageOf(project);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- only when another project is opened, not on every stage change
@@ -1543,7 +1552,7 @@ export default function App() {
   // The panel tree where clicking a board does something; not on Projects, Overview, Help or settings pages.
   const boardAccepts = useMemo(() => (view === 'design' && diagramMode === 'board' && board ? (item: PaletteItem) => boardTakes(project, item, board.id) : undefined), [view, diagramMode, board, project]);
   const equipment = (accepts?: (item: PaletteItem) => boolean) => (
-    <EquipmentPalette accepts={accepts} onHint={setStatus} library={libraryEntries(db.loads)} presets={userPresets} qty={dropQty} onQty={setDropQty}
+    <EquipmentPalette shortCircuit={isShortCircuit(project)} accepts={accepts} onHint={setStatus} library={libraryEntries(db.loads)} presets={userPresets} qty={dropQty} onQty={setDropQty}
                     onDeletePreset={(id) => savePresets(userPresets.filter((p) => p.id !== id), 'Deleted the preset')}
                     onEditPreset={openPresetEditor} onExportPresets={exportPresets} onImportPresets={importPresets}
                     components={componentPresets}
@@ -1639,6 +1648,7 @@ export default function App() {
           onOpenRecent: openProject,
           dbIssues: db.issues.length,
           inboxCount: inboxHere.length,
+          shortCircuit: isShortCircuit(project),
           stage: stageOf(project),
           nextStage: nextStage(project),
           ifcIssued: ifcIssued(project),
@@ -1710,7 +1720,7 @@ export default function App() {
           setRibbonTab(t);
           // Design CAD in its own window: its tab brings the window forward; this window shows the notice.
           if (t === 'cad' && cadWinRef.current) { cadWinRef.current.focus(); setViewState('cad'); return; }
-          const v = viewForTab(t, view); if (v !== view) setViewState(v);
+          const v = viewForTab(t, view, isShortCircuit(project)); if (v !== view) setViewState(v);
         }}
         a={cadWin ? { ...ribbonA(view), cad: { ...ribbonA(view).cad!, out: true, onFocusWindow: () => cadWin.focus() } } : ribbonA(view)}
       />}

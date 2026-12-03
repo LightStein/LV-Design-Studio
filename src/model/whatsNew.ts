@@ -18,6 +18,13 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.349', date: '2026-12-03',
+    items: [
+      { title: 'Short circuit study: fewer tabs and tools', text: 'In a short circuit study the ribbon shows only Project, SLD and Short circuit (the study reports and the report), and the equipment strip lists only the transformer, generator, board, cable and motor.' },
+      { title: 'Turn into a full project', text: 'In Project settings, a short circuit study can be turned into a full project. Everything drawn stays and the hidden tabs, fields and tools come back. It works for one voltage level.' }
+    ]
+  },
+  {
     version: '2.348', date: '2026-12-03',
     items: [
       { title: 'Generator minimum fault current', text: 'With a sustained fault current typed for a generator, the minimum fault current downstream of the set is now taken on a reactance, so it is no longer overstated. The set\'s own terminal current is c min × the typed multiple × rated.' },
