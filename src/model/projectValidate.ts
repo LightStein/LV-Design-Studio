@@ -58,6 +58,13 @@ export function projectInputIssues(p: Project): InputIssue[] {
     pos(b.sourceXr, 'transformer X/R', '');
     pos(b.sourcePrimaryKv, 'transformer primary voltage', ' kV');
     if (b.sourceTapPct !== undefined && b.sourceTapPct !== null && (!fin(b.sourceTapPct) || Math.abs(b.sourceTapPct) > 10)) bad.push(`transformer tap ${show(b.sourceTapPct)} % (must be between -10 and 10)`);
+    const sb = b.standby;
+    if (sb) {
+      pos(sb.xdPct, 'standby generator X″d', ' %');
+      if (fin(sb.xdPct) && sb.xdPct >= 100) bad.push(`standby generator X″d ${sb.xdPct} % (must be below 100 %)`);
+      pos(sb.xdTransientPct, 'standby generator X′d', ' %');
+      if (fin(sb.xdTransientPct) && sb.xdTransientPct >= 100) bad.push(`standby generator X′d ${sb.xdTransientPct} % (must be below 100 %)`);
+    }
     const sup = b.supply;
     if (sup) {
       if (sup.kind !== undefined && !SOURCE_KINDS.some((k) => k.value === sup.kind)) bad.push(`supply kind ${show(sup.kind)} (must be one of ${SOURCE_KINDS.map((k) => k.value).join(', ')})`);

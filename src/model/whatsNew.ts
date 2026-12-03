@@ -18,17 +18,24 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.338', date: '2026-12-03',
+    version: '2.339', date: '2026-12-03',
     items: [
       { title: 'Design CAD: Tray tags (TRAYTAG)', text: 'Pick trays and TRAYTAG repeats each tray\'s label along it at the spacing you type (6 m first), keeping clear of the label at its middle and of bends. Also in the right-click Tray tools.', action: 'cad', actionLabel: 'Open Design CAD' },
       { title: 'Design CAD: Count names devices and makes tables', text: 'COUNT now names devices as the device library does (Light, Twin socket), then counts by layer, draws the count as a table on the plan, or copies it for Sheets or Excel.', action: 'cad', actionLabel: 'Open Design CAD' }
     ]
   },
   {
-    version: '2.337', date: '2026-12-03',
+    version: '2.338', date: '2026-12-03',
     items: [
       { title: 'Design CAD: Sum lengths (LENSUM)', text: 'Pick trays, cable routes, lines or polylines and LENSUM totals them by tray, route and layer in the command line. Each route also shows the cable length the cable schedule takes from the plan (with the rise, terminations and waste). Write the totals as a table on the plan, or copy them for Sheets or Excel.', action: 'cad', actionLabel: 'Open Design CAD' },
       { title: 'Design CAD: Length labels and line labels', text: 'LENTXT writes each run\'s length beside its label; LBL writes text along a line, with the cable of a route or the size of a tray offered first. Both are also in the right-click menu of trays, routes, lines and polylines.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
+    version: '2.337', date: '2026-12-03',
+    items: [
+      { title: 'Standby generator: X″d and X′d', text: 'On a board with a standby generator, type its X″d and X′d (%). A set running in parallel, the generator scenario and the changeover breaking capacity use your X″d; blank keeps 15 % and 25 %, so existing projects give the same numbers.' },
+      { title: 'Fault points on an RMU and a transformer primary', text: 'Right-click an RMU or a transformer → Fault point to mark the MV side. The short circuit report gives the MV source fault level there, with the RMU checked against its rated short-time current.' }
     ]
   },
   {

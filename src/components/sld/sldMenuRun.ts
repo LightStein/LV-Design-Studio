@@ -5,7 +5,7 @@ import type { ResultLayers } from '../../diagram/annotations';
 import { renamePanels, renameProblems } from '../../model/renamePanels';
 import type { DropResult, DropTarget, MoveItem, PaletteItem } from '../../model/sldEdit';
 import { applyDrop } from '../../model/sldEdit';
-import { faultPointResult, removeFaultPoint, updateFaultPoint } from '../../calc/faultPoints';
+import { addFaultPoint, faultPointResult, removeFaultPoint, updateFaultPoint } from '../../calc/faultPoints';
 import type { SldTarget } from '../../model/sldMenu';
 import { changeFeeder, changeFeeders, duplicateBoard, duplicateFeeder, duplicateMany, moveMany, orderTarget, pasteFeeders, type PickItem } from '../../model/sldMenuEdit';
 import { addRmu, removeRmu } from '../../model/mvGrow';
@@ -174,6 +174,13 @@ export function runSldMenu(ctx: SldMenuCtx, t: SldTarget, action: string, value?
     }
     case 'delete': if (t.kind === 'board') ctx.deleteBoard(t.id); else if (feederId) ctx.deleteLoad(feederId); return;
     case 'faultadd': if (picked) ctx.apply(applyDrop(project, { kind: 'faultPoint' }, picked.kind === 'board' ? { type: 'bus', boardId: picked.id } : { type: 'feeder', feederId: picked.id })); return;
+    case 'faultmv': {
+      if (t.kind !== 'rmu' && t.kind !== 'supply') return;
+      const next = addFaultPoint(project, t.kind === 'rmu' ? { rmuName: t.name } : { txBoardId: t.boardId });
+      const made = next.faultPoints![next.faultPoints!.length - 1];
+      ctx.apply({ project: next, message: `Fault point ${made.id} on ${faultPointResult(next, made).place} — its values are in the short circuit report (undo with ⌘Z)` });
+      return;
+    }
     case 'faultremove': if (value) ctx.apply({ project: removeFaultPoint(project, value), message: `Fault point ${value} removed (undo with ⌘Z)` }); return;
     case 'faultat': {
       // value: "F1:0.5" — the mark and how far along the circuit's cable (0 = at the board, 1 = the far end).

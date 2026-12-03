@@ -188,7 +188,7 @@ authority's drawing standards): general notes 2.5; room and device tags 2.5; dim
 Batch 1 can start now, in parallel with Steps 1–4 of the gap plan (new files, no overlap). Batches 3, 5 and 7 wait
 for the steps named.
 
-Batch 3 redrawn on the app of 2 Dec 2026, with what already works today: `UI UX proposals - 2026-12-02 - CAD lengths, labels and count.md`. LENSUM, LENTXT, LBL built in v2.332. TRAYTAG and COUNT built in v2.338.
+Batch 3 redrawn on the app of 2 Dec 2026, with what already works today: `UI UX proposals - 2026-12-02 - CAD lengths, labels and count.md`. LENSUM, LENTXT, LBL built in v2.332. TRAYTAG and COUNT built in v2.339.
 
 ## Optional ribbon entries (approval needed; the commands work without them)
 
