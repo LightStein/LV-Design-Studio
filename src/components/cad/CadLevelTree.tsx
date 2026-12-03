@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { Project } from '../../types';
-import { childRows, countsLine, type ChildRow, type LevelNode, type LevelTree } from '../../model/levelTree';
+import { childRows, countsLine, deviceRows, devicesOf, type ChildRow, type LevelNode, type LevelTree } from '../../model/levelTree';
 import type { PlanTarget } from '../../model/planTarget';
 
 /** Design CAD's Plans list as a tree: buildings (when there are several), levels with elevation, plan file and
@@ -8,7 +8,7 @@ import type { PlanTarget } from '../../model/planTarget';
  * and Check level. The page does the opening and showing; the tree keeps only what is folded, on this computer. */
 
 const KEY = 'lvds.cad.levelTree';
-/** What is open: levels and their lists ("l:<level>", "r:<level>", "b:<level>") are open when listed; a building
+/** What is open: levels and their lists ("l:<level>", "r:<level>", "b:<level>", "d:<level>") are open when listed; a building
  * ("c:<building>") is folded when listed. */
 const load = (): string[] => { try { const v = JSON.parse(localStorage.getItem(KEY) ?? '[]') as unknown; return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []; } catch { return []; } };
 const save = (list: string[]) => { try { localStorage.setItem(KEY, JSON.stringify(list)); } catch { /* not kept */ } };
@@ -86,6 +86,12 @@ export default function CadLevelTree(p: LevelTreeProps) {
         {line ? <div className="m cad-lt-counts">{line}</div> : <div className="m cad-lt-counts">Nothing on this level yet</div>}
         {list(n, 'r', 'Rooms', rows.rooms)}
         {list(n, 'b', 'Boards', rows.boards)}
+        {devicesOf(n.counts) > 0 && (
+          <div className="cad-lt-sub">
+            <button className="cad-lt-fold cad-lt-title" aria-expanded={open.includes(`d:${n.key}`)} onClick={() => flip(`d:${n.key}`)}>{open.includes(`d:${n.key}`) ? '▾' : '▸'} Devices ({devicesOf(n.counts)})</button>
+            {open.includes(`d:${n.key}`) && deviceRows(n.counts).map(([k, c]) => <div key={k} className="cad-lyr cad-lt-item">{k}<span className="m">{c}</span></div>)}
+          </div>
+        )}
         {here && p.layouts.length > 0 && (
           <div className="cad-lt-sub">
             <span className="m cad-lt-title">Sheets ({p.layouts.length})</span>

@@ -24,6 +24,12 @@ export const RELEASES: Release[] = [
     ]
   },
   {
+    version: '2.350', date: '2026-12-03',
+    items: [
+      { title: 'Design CAD level tree: devices and boards', text: 'Under a level, the counts line now gives one Devices total, and a Devices list splits it into Lighting, Power and ELV. Each board says whether it is placed on the plan.' }
+    ]
+  },
+  {
     version: '2.349', date: '2026-12-03',
     items: [
       { title: 'Short circuit study: fewer tabs and tools', text: 'In a short circuit study the ribbon shows only Project, SLD and Short circuit (the study reports and the report), and the equipment strip lists only the transformer, generator, board, cable and motor.' },
