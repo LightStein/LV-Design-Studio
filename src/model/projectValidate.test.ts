@@ -143,6 +143,15 @@ describe('supply kind', () => {
   });
 });
 
+describe('standby generator reactances', () => {
+  const text = (standby: NonNullable<Project['boards'][number]['standby']>) => projectInputIssues(proj([{ id: 'MDB', name: 'M', standby }], [fd({})])).map((i) => i.text);
+  it('sound values raise nothing; an impossible X″d or X′d names the panel', () => {
+    expect(text({ kva: 500, xdPct: 15, xdTransientPct: 25 })).toEqual([]);
+    expect(text({ kva: 500, xdPct: 100 })).toEqual(['Panel MDB: standby generator X″d 100 % (must be below 100 %)']);
+    expect(text({ kva: 500, xdTransientPct: -2 })[0]).toMatch(/standby generator X′d -2 %/);
+  });
+});
+
 describe('source rating values on the supply', () => {
   const lv = (supply: NonNullable<Project['boards'][number]['supply']>) => proj([{ id: 'MDB', name: 'M', supply }], [fd({})]);
   const text = (supply: NonNullable<Project['boards'][number]['supply']>) => projectInputIssues(lv(supply)).map((i) => i.text);

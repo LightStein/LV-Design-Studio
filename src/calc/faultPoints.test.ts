@@ -94,3 +94,40 @@ describe('placing a mark from the SLD', () => {
     expect(addFaultPoint(p, { boardId: 'MDB' }).faultPoints).toEqual([{ id: 'F1', boardId: 'MDB' }]);
   });
 });
+
+describe('fault points on an RMU and on a transformer primary (MV)', () => {
+  const withRmu = (): Project => project({ rmus: [{ name: 'RMU-1', ikKa: 20 }], boards: [{ id: 'MDB', name: 'M', sourceKva: 1000, sourceImpedancePct: 5, rmu: 'RMU-1' }, { id: 'SMDB', name: 'S', upstreamId: 'MDB' }] });
+  it('adds, prunes and removes them like the other marks', () => {
+    let p = addFaultPoint(withRmu(), { rmuName: 'RMU-1' });
+    p = addFaultPoint(p, { txBoardId: 'MDB' });
+    expect(p.faultPoints).toEqual([{ id: 'F1', rmuName: 'RMU-1' }, { id: 'F2', txBoardId: 'MDB' }]);
+    expect(pruneFaultPoints(p)).toBe(p);
+    expect(pruneFaultPoints({ ...p, boards: [p.boards[1]], rmus: [] }).faultPoints).toBeUndefined();
+  });
+  it('is the MV source fault level: 500 MVA at 11 kV is 26.2 kA', () => {
+    const p = withRmu();
+    for (const point of [{ id: 'F1', rmuName: 'RMU-1' }, { id: 'F2', txBoardId: 'MDB' }]) {
+      const r = faultPointResult(p, point);
+      expect(r.problem).toBeUndefined();
+      expect(r.kv).toBe(11);
+      expect(r.ikKa).toBeCloseTo(500 / (Math.sqrt(3) * 11), 6);
+      expect(r.ipKa).toBeGreaterThan(r.ikKa);
+      expect(r.earthKa).toBeUndefined();
+    }
+    expect(faultPointResult(p, { id: 'F1', rmuName: 'RMU-1' }).place).toBe('RMU-1 busbar (MV)');
+    expect(faultPointResult(p, { id: 'F2', txBoardId: 'MDB' }).place).toBe('TX-1 primary (MV), MDB');
+  });
+  it('checks the RMU against its rated short-time current', () => {
+    const p = withRmu(), r = faultPointResult(p, { id: 'F1', rmuName: 'RMU-1' });
+    expect(r.icuKa).toBe(20);
+    expect(r.icuOk).toBe(false);
+  });
+  it('says why there is no result without an MV fault level or a transformer', () => {
+    expect(faultPointResult({ ...withRmu(), gridSources: undefined }, { id: 'F1', rmuName: 'RMU-1' }).problem).toMatch(/MV supply/);
+    expect(faultPointResult(withRmu(), { id: 'F1', txBoardId: 'SMDB' }).problem).toMatch(/no transformer/);
+  });
+  it('leaves the LV marks unchanged', () => {
+    const p = project(), r = faultPointResult(p, { id: 'F1', boardId: 'MDB' });
+    expect(r.ikKa).toBeCloseTo(puFaultAt(p, p.boards[0]).ikKa, 9);
+  });
+});

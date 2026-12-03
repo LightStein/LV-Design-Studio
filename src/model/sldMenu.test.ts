@@ -146,7 +146,7 @@ describe('supply menu', () => {
   it('a transformer', () => {
     const m = menu({ kind: 'supply', boardId: 'MDB-1' });
     expect(m.head).toEqual({ icon: 'transformer', title: 'TX-1', detail: '1000 kVA · 5 % · feeds MDB-1' });
-    expect(labels(m.items)).toEqual(['Edit transformer…', 'Transformer & generator sizing', 'Scenario', 'Add', 'MV supply and RMUs…', '-', 'Substation', 'RMU', '-', 'Zoom to MDB-1', 'Show TX-1 only', '-', 'Properties']);
+    expect(labels(m.items)).toEqual(['Edit transformer…', 'Transformer & generator sizing', 'Scenario', 'Fault point', 'Add', 'MV supply and RMUs…', '-', 'Substation', 'RMU', '-', 'Zoom to MDB-1', 'Show TX-1 only', '-', 'Properties']);
     expect(labels(sub(m.items, 'Add'))).toEqual(['Generator + ATS', 'Generator + interlocked ACBs']);
   });
   it('Bus coupler is offered when there is another main board to tie to', () => {
@@ -363,13 +363,13 @@ describe('Show (a part of the network)', () => {
   it('an RMU and a substation frame: Show it only, and where they are entered', () => {
     const r = menu({ kind: 'rmu', name: 'RMU-1' }, state(ringed));
     expect(r.head).toEqual({ icon: 'hv', title: 'RMU-1', detail: 'RRTT · SS-1 · 2 transformers · 6 boards' });
-    expect(labels(r.items)).toEqual(['Show RMU-1 only', '-', 'Add transformer and main board', 'Configuration', 'Normally open', '-', 'MV supply and RMUs…']);
+    expect(labels(r.items)).toEqual(['Show RMU-1 only', '-', 'Add transformer and main board', 'Fault point', 'Configuration', 'Normally open', '-', 'MV supply and RMUs…']);
     expect(find(r.items, 'Show RMU-1 only')).toMatchObject({ arg: 'part|rmu:RMU-1', icon: 'isolate' });
     const f = menu({ kind: 'substation', name: 'SS-1' }, state(ringed));
     expect(f.head.title).toBe('Substation SS-1');
     expect(find(f.items, 'Show SS-1 only')).toMatchObject({ arg: 'part|ss:SS-1' });
     // While a part is shown they offer Show all too; an RMU that is no longer named has no menu.
-    expect(labels(menu({ kind: 'rmu', name: 'RMU-1' }, state(ringed, { part: 'ss:SS-1' })).items)).toEqual(['Show RMU-1 only', 'Show all', '-', 'Add transformer and main board', 'Configuration', 'Normally open', '-', 'MV supply and RMUs…']);
+    expect(labels(menu({ kind: 'rmu', name: 'RMU-1' }, state(ringed, { part: 'ss:SS-1' })).items)).toEqual(['Show RMU-1 only', 'Show all', '-', 'Add transformer and main board', 'Fault point', 'Configuration', 'Normally open', '-', 'MV supply and RMUs…']);
     expect(sldMenu(state(), { kind: 'rmu', name: 'RMU-1' })).toBeNull();
   });
   it('a transformer offers Show it only, marked while it is the part shown', () => {
@@ -416,13 +416,13 @@ describe('Entering the arrangement (proposal 2026-11-18 part 4)', () => {
     expect(find(menu({ kind: 'rmu', name: 'RMU-1' }, state(open)).items, 'Normally open')?.key).toBe('R2');
     // An RT unit has one ring switch: no normally open point.
     const rt: Project = { ...p, boards: p.boards.filter((b) => b.id !== 'MDB-2'), rmus: [{ name: 'RMU-1', config: 'RT' }] };
-    expect(labels(menu({ kind: 'rmu', name: 'RMU-1' }, state(rt)).items)).toEqual(['Show RMU-1 only', '-', 'Add transformer and main board', 'Configuration', '-', 'MV supply and RMUs…']);
+    expect(labels(menu({ kind: 'rmu', name: 'RMU-1' }, state(rt)).items)).toEqual(['Show RMU-1 only', '-', 'Add transformer and main board', 'Fault point', 'Configuration', '-', 'MV supply and RMUs…']);
     for (const a of ['txsubstation', 'txrmu', 'rmuconfig', 'rmunop', 'addtx', 'rmuremove']) expect(SLD_MENU_ACTIONS).toContain(a);
   });
   it('an RMU feeding nothing yet has a menu: no Show, Add transformer and main board first, its substation from the record', () => {
     const m = menu({ kind: 'rmu', name: 'RMU-2' }, state(p));
     expect(m.head).toEqual({ icon: 'hv', title: 'RMU-2', detail: 'RRT · SS-2 · no transformer yet' });
-    expect(labels(m.items)).toEqual(['Add transformer and main board', 'Configuration', 'Normally open', 'Remove RMU-2', '-', 'MV supply and RMUs…']);
+    expect(labels(m.items)).toEqual(['Add transformer and main board', 'Fault point', 'Configuration', 'Normally open', 'Remove RMU-2', '-', 'MV supply and RMUs…']);
     expect(find(m.items, 'Remove RMU-2')).toMatchObject({ arg: 'rmuremove', icon: 'delete', bad: true });
     // An RMU that feeds a board has no Remove row.
     expect(labels(menu({ kind: 'rmu', name: 'RMU-1' }, state(p)).items)).not.toContain('Remove RMU-1');
@@ -462,6 +462,14 @@ describe('supply menu head by supply mode', () => {
 });
 
 describe('Fault point ▸', () => {
+  it('an RMU and a transformer offer Mark here (MV), and Remove for each mark on them', () => {
+    const base = state({ ...project, rmus: [{ name: 'RMU-1' }], faultPoints: [{ id: 'F1', rmuName: 'RMU-1' }, { id: 'F2', txBoardId: 'MDB-1' }] });
+    const tx = sub(menu({ kind: 'supply', boardId: 'MDB-1' }, base).items, 'Fault point');
+    expect(labels(tx)).toEqual(['Mark on the primary (MV)', '-', 'Remove F2']);
+    const rmu = sub(menu({ kind: 'rmu', name: 'RMU-1' }, base).items, 'Fault point');
+    expect(labels(rmu)).toEqual(['Mark on this RMU (MV)', '-', 'Remove F1']);
+    expect(rmu.filter((x): x is CtxItem => x !== '-').map((x) => x.arg)).toEqual(['faultmv', 'faultremove|F1']);
+  });
   const args = (list: CtxEntry[]) => list.filter((x): x is CtxItem => x !== '-').map((x) => x.arg);
   it('a board offers Mark on this busbar, and Remove for each mark on it', () => {
     const p: Project = { ...project, faultPoints: [{ id: 'F1', boardId: 'SMDB-FF' }, { id: 'F2', feederId: 'FF-LAB', distanceM: 0 }] };

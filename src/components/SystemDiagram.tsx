@@ -1414,7 +1414,7 @@ export default function SystemDiagram({
 
         {/* Utility and transformers: the ring arrangement once RMUs or substations are named, else one 11 kV
             line over the transformers (a main board on an authority LV supply has its own source). */}
-        {main && mvRing && <MvRing geom={mvRing} rmuTitle={rmuTitle} sourceTitle={(g) => (g ? gridTitle(g) : undefined)}
+        {main && mvRing && <MvRing geom={mvRing} faultPoints={project.faultPoints} rmuTitle={rmuTitle} sourceTitle={(g) => (g ? gridTitle(g) : undefined)}
           onFrameOpen={shown?.overview && onMenu ? (name) => onMenu({ kind: 'substation', name }, 'part', partKey({ kind: 'substation', name })) : undefined} />}
         {main && !mvRing && mvRoots.some((r) => r.board.sourceKva) && (
           <g>
