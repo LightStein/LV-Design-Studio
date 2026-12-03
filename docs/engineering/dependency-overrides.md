@@ -13,6 +13,8 @@ date until the entries below are reviewed and the date moved).
 | --- | --- | --- | --- |
 | `exceljs` → `uuid` **11.1.1** | GHSA-w5hq-g745-h8pq: uuid < 11.1.1 misses a buffer bounds check in v3 / v5 / v6 when the caller passes `buf`. exceljs 4.4.0 (latest stable) pins `uuid ^8.3.0`. | Not reachable: exceljs only calls `uuid.v4()` with no arguments (`lib/xlsx/xform/sheet/cf-ext/cf-rule-ext-xform.js`). | exceljs releases a version depending on uuid ≥ 11.1.1. |
 | `@electron/get` → `global-agent` **4.1.3** | GHSA-hp3w-g68c-fv3c: every `sprintf-js` version is open to a denial of service through unbounded precision specifiers. It came in through electron-builder → app-builder-lib → @electron/get 3 → global-agent 3 → roarr 2 → sprintf-js. global-agent 4 no longer uses roarr. | Build time only (packaging; nothing in the shipped app). Reached only with `ELECTRON_GET_USE_PROXY` set, and the format strings are the libraries' own log messages. | app-builder-lib depends on an @electron/get without global-agent 3 (electron-builder 26.17.0 still uses @electron/get ^3). |
+| `tar` **8.0.5** (for `tar@^7.5.4`, `tar@^7.5.7`) | About 18 node-tar advisories (GHSA-25mm-r35j-6hgm, GHSA-mhqm-9wj8-w7r4 and others, symlink escapes and PAX header parsing) affect tar up to 8.0.1. node-gyp 12 and app-builder-lib 26 depend on `tar ^7`. | Build time only (rebuilding native modules and packaging); tar reads archives that tooling downloads, never project files, and is not in the shipped app. | electron-builder and node-gyp depend on tar 8.0.2 or later. |
+| `minimatch` **11.0.10** (for `minimatch@^10.2.5`, `minimatch@^9.0.3`) | GHSA-c859-jr93-m5j4: `minimatch.escape()` output does not match the literal input (versions 7.0.0 to 11.0.7). app-builder-lib and @electron/universal use 10.x and 9.x. | Build time only; they match the repository's own packaging globs. | app-builder-lib and @electron/universal depend on minimatch 11.0.8 or later. |
 | `shell-quote` **1.11.0** | Earlier override, kept as it was. | — | — |
 
 uuid 11 is the last major that still ships CommonJS (`require('uuid')`, which exceljs uses); 12 and
@@ -28,15 +30,7 @@ later are ESM only, so do not raise the override past 11.x while exceljs is Comm
 
 ## Temporarily allowlisted
 
-- **minimatch before 11.0.1 (GHSA-g3hv-75wg-m249).** ExcelJS 4.4.0 brings minimatch 3 and 5 through
-  its archive glob helpers. Workbook export uses library-owned patterns; project data supplies workbook
-  values and filenames, not the glob pattern needed for the reported amplification. The patched
-  minimatch major is incompatible with the existing `glob` dependency, so the advisory is accepted
-  until the review date while waiting for compatible upstream releases.
-- **picomatch 4.0.7 and earlier (GHSA-fc5q-39xc-vjpf).** Build and test tooling only: Vite, Vitest,
-  tinyglobby and fdir match glob patterns that this repository writes in its own config files and
-  scripts; no user input becomes a pattern, and picomatch is not in the shipped app. No patched
-  release exists yet, so the advisory is accepted until the review date while waiting for one.
+None. `security/audit-allowlist.json` is empty.
 
 ## Checked with the overrides and allowlist (2026-10-31)
 
