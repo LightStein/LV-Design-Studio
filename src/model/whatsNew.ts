@@ -18,6 +18,13 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.342', date: '2026-12-03',
+    items: [
+      { title: 'Fault point tool on an RMU and a transformer', text: 'The Fault point tool on the SLD ribbon now also marks an RMU, or a transformer\'s MV primary: click the RMU or the transformer. It gives the same mark as the right-click Fault point.' },
+      { title: 'Standby generator alone: minimum fault current', text: 'On a board with a standby set, the Earthing study and its report now also list the circuits on that board and below it with the set running alone, using its X′d (25 % when blank). Projects without a standby set show nothing new.' }
+    ]
+  },
+  {
     version: '2.337', date: '2026-12-03',
     items: [
       { title: 'Standby generator: X″d and X′d', text: 'On a board with a standby generator, type its X″d and X′d (%). A set running in parallel, the generator scenario and the changeover breaking capacity use your X″d; blank keeps 15 % and 25 %, so existing projects give the same numbers.' },
