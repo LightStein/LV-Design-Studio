@@ -43,4 +43,16 @@ describe('New project: the SLD start step', () => {
     click(button('Create project'));
     expect(onCreate.mock.calls[0][7]).toEqual({ level: 'db' });
   });
+  it('Short circuit study: Create at once, with no parties, scope, deliverables or folder, and the scope SLD and studies', () => {
+    show();
+    click(tile('Short circuit study'));
+    expect(button('Next')).toBeUndefined();
+    expect([...document.querySelectorAll<HTMLButtonElement>('[role=tab]')].filter((t) => t.disabled).map((t) => t.textContent)).toEqual(['3. Parties', '4. Scope', '5. Deliverables', '6. Project folder', '7. Review']);
+    click(button('Create project'));
+    const a = onCreate.mock.calls[0];
+    expect(a[0]).toBe('Villa');
+    expect(a[1].scope).toEqual(['sld', 'studies']);
+    expect(a[5]).toBeUndefined();
+    expect(a[7]).toEqual({ level: 'shortCircuit' });
+  });
 });

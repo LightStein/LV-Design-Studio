@@ -159,9 +159,11 @@ export function buildDashboard(project: Project, run?: CalcRun, stale: StudyKey[
   stale = [...new Set([...stale, ...staleStudies(run, project)])];
   // To do.
   const todo: TodoItem[] = [];
-  todo.push(...proposalOutstanding(project, run).todo);
+  // A short circuit study has no ratings, devices, loads or circuits to check: only the fault-study lines stay.
+  const full = project.purpose !== 'shortCircuit';
+  if (full) todo.push(...proposalOutstanding(project, run).todo);
   if (stale.length) todo.push({ status: 'warn', text: `Results out of date (${stale.map((k) => STUDY_LABEL[k]).join(', ')}) — press Run (F5)` });
-  if (run) {
+  if (run && full) {
     const fails = run.results.filter((r) => r.status === 'bad');
     if (fails.length) todo.push({ status: 'bad', text: `${fails.length} circuit${fails.length > 1 ? 's' : ''} fail cable / breaker / voltage drop (${fails.slice(0, 3).map((r) => r.feeder.id).join(', ')}${fails.length > 3 ? '…' : ''})`, go: { view: 'selection' } });
     const ef = run.earthing.filter((r) => r.status === 'bad');
@@ -182,27 +184,27 @@ export function buildDashboard(project: Project, run?: CalcRun, stale: StudyKey[
       if (pairs.length) todo.push({ status: 'warn', text: `${b.id}: ${failed ? `${ways(failed)} not selective with the supply device, ` : ''}discrimination with the supply device (${pairs[0].upstream.ratingA} A) not verified for ${ways(pairs.length)}`, go: { view: 'coordination' } });
     }
   }
-  for (const b of project.boards) {
+  if (full) for (const b of project.boards) {
     const s = supplyAllowedA(project, b) !== undefined ? boardSummary(project, b) : undefined;
     if (s?.allowedLoadingPct !== undefined && s.allowedLoadingPct > 100) todo.push({ status: 'bad', text: `${b.id}: demand ${fig.current(s.currentA)} A is above the ${fig.current(s.allowedA)} A the supply can give (${fig.loading(s.allowedLoadingPct)} %)`, go: { view: 'design', boardId: b.id } });
   }
-  for (const f of fireRatingIssues(project)) todo.push({ status: 'bad', text: `${f.id} (${f.name}) is life safety but not on fire-rated cable`, go: { view: 'design', feederId: f.id } });
-  for (const t of transformers) if (t.status !== 'ok') todo.push({ status: t.status, text: `${t.boardId} transformer ${fig.loading(t.loadingPct)} % loaded (limit ${t.limitPct} %)`, go: { view: 'sizing' } });
-  for (const r of sizeTransformers(project)) if (r.checks?.icuOk === false) todo.push({ status: 'bad', text: `${r.board.id}: a breaker's Icu (${r.checks.minIcuKa} kA) is below the ${fig.fault(r.checks.faultKa)} kA fault level`, go: { view: 'sizing' } });
-  if (gen && gen.demandKw > 0 && gen.recommendedKva === undefined) todo.push({ status: 'bad', text: `Standby generator: ${fig.power(Math.max(gen.runningDesignKva, gen.startDesignKva))} kVA needed (${gen.governing}) — above the largest standard set`, go: { view: 'sizing' } });
-  if (gen?.recommendedKva && genKva && gen.installedOk === false) todo.push({ status: 'bad', text: `Standby generator ${genKva} kVA — ${gen.recommendedKva} kVA / ${Math.round(gen.recommendedKw ?? 0)} kW needed`, go: { view: 'sizing' } });
+  if (full) for (const f of fireRatingIssues(project)) todo.push({ status: 'bad', text: `${f.id} (${f.name}) is life safety but not on fire-rated cable`, go: { view: 'design', feederId: f.id } });
+  if (full) for (const t of transformers) if (t.status !== 'ok') todo.push({ status: t.status, text: `${t.boardId} transformer ${fig.loading(t.loadingPct)} % loaded (limit ${t.limitPct} %)`, go: { view: 'sizing' } });
+  if (full) for (const r of sizeTransformers(project)) if (r.checks?.icuOk === false) todo.push({ status: 'bad', text: `${r.board.id}: a breaker's Icu (${r.checks.minIcuKa} kA) is below the ${fig.fault(r.checks.faultKa)} kA fault level`, go: { view: 'sizing' } });
+  if (full && gen && gen.demandKw > 0 && gen.recommendedKva === undefined) todo.push({ status: 'bad', text: `Standby generator: ${fig.power(Math.max(gen.runningDesignKva, gen.startDesignKva))} kVA needed (${gen.governing}) — above the largest standard set`, go: { view: 'sizing' } });
+  if (full && gen?.recommendedKva && genKva && gen.installedOk === false) todo.push({ status: 'bad', text: `Standby generator ${genKva} kVA — ${gen.recommendedKva} kVA / ${Math.round(gen.recommendedKw ?? 0)} kW needed`, go: { view: 'sizing' } });
   const pfc = planPfc(project);
-  for (const m of pfc.mains) if (m.pfBefore < pfc.pfTarget - 1e-6 && m.existingKvar === 0) todo.push({ status: 'warn', text: `${m.boardId} PF ${m.pfBefore.toFixed(2)} — no capacitor bank yet (${fig.power(m.plannedKvar)} kvar planned)`, go: { view: 'pfc' } });
-  for (const c of dbChecks(project)) if (c.status === 'warn' && c.ratio !== undefined) todo.push({ status: 'warn', text: `${c.boardId} designed for ${fig.loading(c.ratio * 100)} % of its rooms’ expected load`, go: { view: 'load-schedule', boardId: c.boardId } });
-  for (const c of busbarIcwChecks(project)) {
+  if (full) for (const m of pfc.mains) if (m.pfBefore < pfc.pfTarget - 1e-6 && m.existingKvar === 0) todo.push({ status: 'warn', text: `${m.boardId} PF ${m.pfBefore.toFixed(2)} — no capacitor bank yet (${fig.power(m.plannedKvar)} kvar planned)`, go: { view: 'pfc' } });
+  if (full) for (const c of dbChecks(project)) if (c.status === 'warn' && c.ratio !== undefined) todo.push({ status: 'warn', text: `${c.boardId} designed for ${fig.loading(c.ratio * 100)} % of its rooms’ expected load`, go: { view: 'load-schedule', boardId: c.boardId } });
+  if (full) for (const c of busbarIcwChecks(project)) {
     if (c.assumed) todo.push({ status: 'warn', text: `${c.board.id}: busbar Icw ${fig.fault(c.icwKa)} kA (1 s) not verified: source fault level assumed`, go: { view: 'design', boardId: c.board.id } });
     else if (!c.ok) todo.push({ status: 'bad', text: `${c.board.id}: busbar Icw ${fig.fault(c.icwKa)} kA (1 s) is below the ${fig.fault(c.faultKa)} kA fault level`, go: { view: 'design', boardId: c.board.id } });
   }
-  for (const r of risers) {
+  if (full) for (const r of risers) {
     if (!r.type || r.icwOk === false) todo.push({ status: 'bad', text: `${r.riser.name}: ${!r.type ? 'above the busway data' : 'Icw below the fault level'}`, go: { view: 'busbar' } });
     else if (r.icwAssumed) todo.push({ status: 'warn', text: `${r.riser.name}: Icw not verified: source fault level assumed`, go: { view: 'busbar' } });
   }
-  for (const u of project.upsSystems ?? []) {
+  if (full) for (const u of project.upsSystems ?? []) {
     const r = sizeUps(project, u);
     const add = (status: Status, message: string) => todo.push({ status, text: `${u.name}: ${message}`, go: { view: 'ups' } });
     if (u.boardId && !project.boards.some(b => b.id === u.boardId)) add('bad', 'linked UPS board is missing');
@@ -228,13 +230,13 @@ export function buildDashboard(project: Project, run?: CalcRun, stale: StudyKey[
   for (const b of project.boards) if (!b.upstreamId && !(b.sourceKva && b.sourceImpedancePct) && supplySourceLevel(project, b).basis === 'assumed') todo.push({ status: 'warn', text: `${b.id}: no transformer kVA / %Z or supply fault level${sourceRatingHint(b)} — fault levels below it use a placeholder source impedance (0.01 Ω), not a real fault level`, go: { view: 'sizing' } });
   // References to panels and circuits that no longer exist (a deleted panel that a riser, plan or selection still names).
   for (const i of checkReferences(project)) if (i.view !== 'ups') todo.push({ status: 'bad', text: `${i.where}: ${i.problem} (“${i.ref}”) — reassign or remove it`, go: i.view ? { view: i.view } : undefined });
-  if (project.pv) {
+  if (full && project.pv) {
     const r = sizePv(project.pv);
     if (r.status !== 'ok') todo.push({ status: r.status, text: `Solar PV: ${r.notes.join(' · ') || 'solar design needs review'}`, go: { view: 'solar' } });
   }
-  if (project.drawingSet) for (const c of sheetChecks(project, project.drawingSet)) todo.push({ status: c.level, text: `Drawings: ${c.text}`, go: { view: 'drawings' } });
+  if (full && project.drawingSet) for (const c of sheetChecks(project, project.drawingSet)) todo.push({ status: c.level, text: `Drawings: ${c.text}`, go: { view: 'drawings' } });
   const missing = [['owner', info.owner], ['plot no.', info.plotNo], ['consultant', info.consultant], ['area', info.area]].filter(([, v]) => !v).map(([k]) => k);
-  if (missing.length) todo.push({ status: 'warn', text: `Submission forms: ${missing.join(', ')} not filled in (Project settings)` });
+  if (full && missing.length) todo.push({ status: 'warn', text: `Submission forms: ${missing.join(', ')} not filled in (Project settings)` });
 
   return {
     info: {

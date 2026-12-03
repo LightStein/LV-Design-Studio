@@ -11,7 +11,7 @@ import { cleanFolderName, folderFlags, joinPath } from '../model/projectFolderPl
 import { resolveReference, startChoices, type DesignReference } from '../model/designReference';
 import { defaultFormatIds, formatMatchRank, loadFormats, PANEL_CATEGORIES, type PanelCategory, type ScheduleFormat } from '../model/scheduleFormats';
 import { STUDY_DEFAULTS } from '../types';
-import { DEFAULT_START, startLevelText, type StartChoice } from '../model/startLevel';
+import { DEFAULT_START, startIsShortCircuit, startLevelText, type StartChoice } from '../model/startLevel';
 import { StartLevelPicker } from './StartLevelPicker';
 import {
   deliverableCatalog, newBrief, PARTY_LABEL, resetToRole, ROLE_LABEL, SCOPE_ITEMS, withRole, withScope,
@@ -215,7 +215,10 @@ export function NewProjectWizard({ initialName, company, taken, templates = [], 
   const folderFlagsNow = useMemo(() => folderFlags({ brief: brief ?? undefined }), [brief]);
   /** Until the user changes something on the Project folder step, the choice follows the name and the scope. */
   const folderChoice = picked ?? firstChoice(folderTemplates, folderVarsNow, folderFlagsNow, folderParent);
-  const folderOk = skipFolder || choiceReady(folderChoice, disk);
+  /** The short circuit study start: name, then Create. Parties, scope, deliverables and the project folder are skipped. */
+  const scOnly = startIsShortCircuit(start);
+  const folderOk = skipFolder || scOnly || choiceReady(folderChoice, disk);
+  const atCreate = step === STEPS.length - 1 || (scOnly && step === 1);
   const duplicate = taken?.some((t) => t.trim().toLowerCase() === name.trim().toLowerCase());
   const [refs] = useState(() => references ?? undefined);
   const [choices] = useState(() => startChoices(refs));
@@ -244,10 +247,10 @@ export function NewProjectWizard({ initialName, company, taken, templates = [], 
   const chosen = Object.fromEntries(PANEL_CATEGORIES.flatMap((c) => { const f = formats.find((x) => x.id === formatIds[c.key]); return f ? [[c.key, f]] : []; })) as Partial<Record<PanelCategory, ScheduleFormat>>;
   const canNext = step === 0 ? !!name.trim() && !!brief : true;
   return (
-    <Modal onClose={onCancel} style={{ maxWidth: 780 }} onSubmit={(e) => { e.preventDefault(); if (step < STEPS.length - 1) { if (canNext) setStep(step + 1); } else if (brief && name.trim() && folderOk) onCreate(name.trim(), brief, tpl, ruleSet, chosen, skipFolder ? undefined : folderChoice, projectNo.trim() || undefined, start); }}>
+    <Modal onClose={onCancel} style={{ maxWidth: 780 }} onSubmit={(e) => { e.preventDefault(); if (!atCreate) { if (canNext) setStep(step + 1); } else if (brief && name.trim() && folderOk) onCreate(name.trim(), scOnly ? withScope(brief, ['sld', 'studies']) : brief, tpl, ruleSet, chosen, skipFolder || scOnly ? undefined : folderChoice, projectNo.trim() || undefined, start); }}>
       <h3>New project <span className="m">— step {step + 1} of {STEPS.length}: {STEPS[step]}</span></h3>
       <div className="tabs feeder-tabs" role="tablist">
-        {STEPS.map((s, i) => <button key={s} type="button" role="tab" aria-selected={step === i} className={step === i ? 'on' : ''} disabled={i > 0 && !brief} onClick={() => (i === 0 || brief) && setStep(i)}>{i + 1}. {s}</button>)}
+        {STEPS.map((s, i) => <button key={s} type="button" role="tab" aria-selected={step === i} className={step === i ? 'on' : ''} disabled={(i > 0 && !brief) || (scOnly && i > 1)} onClick={() => (i === 0 || brief) && setStep(i)}>{i + 1}. {s}</button>)}
       </div>
       <div className="feeder-tab-body" style={{ minHeight: 260 }}>
         {step === 0 && (
@@ -311,7 +314,7 @@ export function NewProjectWizard({ initialName, company, taken, templates = [], 
         <button type="button" className="chip" onClick={onCancel}>Cancel</button>
         {step > 0 && <button type="button" className="chip" onClick={() => setStep(step - 1)}>Back</button>}
         {step === 5 && !skipFolder && <button type="button" className="chip" onClick={() => { setSkipFolder(true); setStep(6); }}>Skip folders</button>}
-        {step < STEPS.length - 1
+        {!atCreate
           ? <button type="submit" className="chip primary" disabled={!canNext}>Next</button>
           : <button type="submit" className="chip primary" disabled={!brief || !name.trim() || !folderOk}>Create project</button>}
       </div>

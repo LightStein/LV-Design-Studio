@@ -22,6 +22,11 @@ const FromBoard = ({ top }: { top: number }) => <><path d={`M69,${top} L179,${to
 /** A transformer (two circles) at x, the upper one centred on y. */
 const Tx = ({ x, y, r, gap, dash }: { x: number; y: number; r: number; gap: number; dash?: boolean }) => <g {...(dash ? DASH : {})}><circle cx={x} cy={y} r={r} /><circle cx={x} cy={y + gap} r={r} /></g>;
 
+/** A fault point mark: a flag line and a small box with its name. */
+const FaultFlag = ({ x, y, bx, by, n }: { x: number; y: number; bx: number; by: number; n: string }) => (
+  <><path d={`M${x} ${y} l12 -9 l-3 -1`} /><rect x={bx} y={by} width={22} height={13} rx={1} /><text x={bx + 11} y={by + 10} textAnchor="middle" fill="currentColor" stroke="none" fontSize={9} fontWeight={600}>{n}</text></>
+);
+
 function Drawing({ level, two }: { level: StartLevel; two: boolean }) {
   switch (level) {
     case 'db':
@@ -52,6 +57,16 @@ function Drawing({ level, two }: { level: StartLevel; two: boolean }) {
         </>
       );
     }
+    case 'shortCircuit': {
+      return (
+        <>
+          <circle cx={124} cy={10} r={8} /><Ln x1={124} y1={18} x2={124} y2={24} /><rect x={108} y={24} width={32} height={12} fill="var(--bg)" /><rect x={108} y={24} width={32} height={12} />
+          <text x={124} y={34} textAnchor="middle" fill="currentColor" stroke="none" fontSize={9}>RMU</text>
+          <Ln x1={124} y1={36} x2={124} y2={42} /><Tx x={124} y={50} r={7} gap={9} /><Ln x1={124} y1={66} x2={124} y2={72} /><Ln x1={50} y1={76} x2={200} y2={76} {...BUS} />
+          <FaultFlag x={150} y={36} bx={163} by={16} n="F1" /><FaultFlag x={160} y={76} bx={173} by={56} n="F2" /><Ln x1={70} y1={76} x2={70} y2={94} /><FaultFlag x={70} y={94} bx={111} by={74} n="F3" />
+        </>
+      );
+    }
     case 'ring':
       return (
         <>
@@ -64,7 +79,7 @@ function Drawing({ level, two }: { level: StartLevel; two: boolean }) {
   }
 }
 
-/** New project: where the SLD starts, as six picture tiles (one radio group), and for an RMU how many transformers. */
+/** New project: where the SLD starts, as picture tiles (one radio group), and for an RMU how many transformers. */
 export function StartLevelPicker({ value, onChange }: { value: StartChoice; onChange: (c: StartChoice) => void }) {
   const two = value.transformers === 2;
   return (
