@@ -4,6 +4,7 @@ import {
   Activity, CircleDot, Link2, ShieldAlert, ToggleLeft, ZapOff, BatteryCharging, BatteryFull, Star, Cable, Car, Cog, Cpu, Database, Fan, Flame, Gauge, Lightbulb, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Power, ShieldCheck, Snowflake, Sun, Waves, Zap,
   Bookmark, Box, Layers, Pencil, Copy, Download, Upload, Plus, Plug, Heater, PanelTop, Info, X, Search, ArrowLeftRight, Pin, PinOff, type LucideIcon
 } from 'lucide-react';
+import { scStripItem } from '../model/shortCircuitMode';
 import { armHint, dropHint, dropsOn, itemKey, PALETTE, type DropTarget, type PaletteEntry, type PaletteItem } from '../model/sldEdit';
 import { BUILT_IN_PRESETS, presetCard, presetParts, type FeederPreset } from '../model/presets';
 import { getArmedItem, getDragItem, setArmedItem, setDragItem, subscribeArmedItem } from '../diagram/dragItem';
@@ -62,7 +63,9 @@ const STRIP = 8;
  * how it connects, and along a busbar, where the new way goes. × qty on the
  * armed item; the user's own presets can be edited, duplicated, exported
  * and imported. */
-export default function EquipmentPalette({ accepts, onHint, library = [], presets = [], components = [], onEditComponent, onDeleteComponent, qty = 1, onQty, onDeletePreset, onEditPreset, onExportPresets, onImportPresets }: {
+export default function EquipmentPalette({ shortCircuit, accepts, onHint, library = [], presets = [], components = [], onEditComponent, onDeleteComponent, qty = 1, onQty, onDeletePreset, onEditPreset, onExportPresets, onImportPresets }: {
+  /** A short circuit study: only the supply, board, cable and motor items (see shortCircuitMode.ts). */
+  shortCircuit?: boolean;
   /** The Board tab: only items that board can take are listed; a category with none leaves the strip,
    * except My presets and Components, which keep their + buttons. */
   accepts?: (item: PaletteItem) => boolean;
@@ -125,7 +128,9 @@ export default function EquipmentPalette({ accepts, onHint, library = [], preset
     { group: 'My components', entries: components.map((p) => ({ item: { kind: 'preset' as const, preset: p }, label: p.name, title: `${p.name} — your component: drop on a busbar; breaker and cable are sized` })) },
     ...PALETTE,
     ...(library.length ? [{ group: 'My equipment', entries: library }] : [])
-  ].map((g) => (accepts ? { ...g, entries: g.entries.filter((e) => accepts(e.item)) } : g)), [presets, library, components, accepts]);
+  ].map((g) => (accepts ? { ...g, entries: g.entries.filter((e) => accepts(e.item)) } : g))
+    .map((g) => (shortCircuit ? { ...g, entries: g.entries.filter((e) => scStripItem(e.item)) } : g))
+    .filter((g) => !shortCircuit || g.entries.length > 0), [presets, library, components, accepts, shortCircuit]);
   const cats = CATS.filter((c) => c.groups.some((g) => groups.some((x) => x.group === g && (!accepts || x.entries.length > 0 || c.id === 'mine' || c.id === 'components'))));
   // A list whose category left the strip (another board) is closed.
   const openList = list === 'search' || cats.some((c) => c.id === list) ? list : null;

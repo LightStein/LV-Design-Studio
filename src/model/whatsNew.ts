@@ -18,6 +18,13 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.349', date: '2026-12-03',
+    items: [
+      { title: 'Short circuit study: fewer tabs and tools', text: 'In a short circuit study the ribbon shows only Project, SLD and Short circuit (the study reports and the report), and the equipment strip lists only the transformer, generator, board, cable and motor.' },
+      { title: 'Turn into a full project', text: 'In Project settings, a short circuit study can be turned into a full project. Everything drawn stays and the hidden tabs, fields and tools come back. It works for one voltage level.' }
+    ]
+  },
+  {
     version: '2.347', date: '2026-12-03',
     items: [
       { title: 'Fault point tool on an RMU and a transformer', text: 'The Fault point tool on the SLD ribbon now also marks an RMU, or a transformer\'s MV primary: click the RMU or the transformer. It gives the same mark as the right-click Fault point.' },

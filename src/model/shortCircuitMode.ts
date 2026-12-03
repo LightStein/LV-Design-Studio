@@ -1,0 +1,37 @@
+import type { Project } from '../types';
+import type { MainView } from '../views';
+import type { PaletteItem } from './sldEdit';
+import { itemKey } from './sldEdit';
+
+/** A short circuit study project: the SLD, its fault results and report only (see `project.purpose`). */
+export const isShortCircuit = (p: Pick<Project, 'purpose'>): boolean => p.purpose === 'shortCircuit';
+
+/** Pages a short circuit study can show: Project, SLD (with the MV supply page) and the study with its report.
+ * Everything else is hidden, not deleted, until the project is turned into a full project. */
+export const SC_VIEWS: MainView[] = ['projects', 'dashboard', 'help', 'parameters', 'titleblock', 'design', 'panels', 'study-reports', 'report'];
+export const scViewOk = (v: MainView): boolean => SC_VIEWS.includes(v);
+/** The page to show when a hidden one is asked for. */
+/** Ribbon tabs a short circuit study shows: Project, SLD and Short circuit (the study and its report; the Documents tab, narrowed). */
+export const SC_TABS = ['home', 'sld', 'reports'];
+export const SC_FALLBACK_VIEW: MainView = 'design';
+
+/** Equipment strip items of a short circuit study: transformer, generator, board, cable and motor (the Source is
+ * placed by the start and the MV supply; the fault point has its own ribbon tool). */
+const SC_STRIP_KEYS = ['transformer', 'generator', 'board:MDB', 'board:SMDB', 'cable', 'load:motor'];
+export const scStripItem = (i: PaletteItem): boolean => SC_STRIP_KEYS.includes(itemKey(i));
+
+/** Distinct LV voltage levels of the drawing, V: the project voltage and any board's own voltage (a per-board voltage
+ * comes with the in-line transformer, a later step). */
+export function voltageLevelsV(p: Project): number[] {
+  const own = p.boards.map((b) => (b as { voltageV?: number }).voltageV).filter((v): v is number => typeof v === 'number' && v > 0);
+  return [...new Set([p.voltageV, ...own])];
+}
+/** Turn into a full project is allowed for one voltage level; several wait for the voltage-per-board step. */
+export const canTurnIntoFull = (p: Project): boolean => voltageLevelsV(p).length <= 1;
+export const SEVERAL_VOLTAGES_NOTE = 'This drawing has more than one voltage level. It can turn into a full project once a voltage per board is supported in every study.';
+
+/** The same project with the purpose cleared: everything drawn stays, the hidden parts come back. */
+export function turnIntoFull(p: Project): Project {
+  const { purpose: _purpose, ...rest } = p;
+  return rest;
+}

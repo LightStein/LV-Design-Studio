@@ -25,6 +25,7 @@ import { markupSize, type MarkupColor, type SheetMarkup } from '../model/sheetMa
 import { ALL_TOOLS, MARKUP_SIZES } from './sld/markupTools';
 import type { SheetUi } from './sld/sheetUi';
 import { STAGE_INFO, type DesignStage, type TenderRoute } from '../model/designStage';
+import { SC_TABS } from '../model/shortCircuitMode';
 import { PALETTE, type PaletteEntry, type PaletteItem } from '../model/sldEdit';
 import { LAYER_LABELS, type ResultLayers } from '../diagram/annotations';
 import { COLOR_BY, type ColorBy } from '../diagram/heatmap';
@@ -84,6 +85,8 @@ interface Tool {
 }
 
 export interface RibbonActions {
+  /** A short circuit study: only the Project, SLD and Short circuit tabs, and the tools of those that a fault level needs. */
+  shortCircuit?: boolean;
   view: MainView;
   onView: (v: MainView) => void;
   /** The sheets pages of Design CAD: the register tab shown when no sheet is open, and choosing one; with a sheet open, its tools
@@ -487,7 +490,11 @@ const TAB_PAGE: Record<RibbonTab, MainView> = {
 };
 /** The page to show when a tab is chosen: the page on screen when it is on that tab (the SLD stays on Schematic), else
  * the tab's own page, which for Detailed design is the SLD too; Design CAD shows the drawing. */
-export const viewForTab = (t: RibbonTab, current: MainView): MainView => (TAB_VIEWS[t].includes(current) ? current : TAB_PAGE[t]);
+export const viewForTab = (t: RibbonTab, current: MainView, shortCircuit = false): MainView => {
+  if (shortCircuit && t === 'reports') return SC_REPORT_VIEWS.includes(current) ? current : SC_REPORT_VIEWS[0]; // the Short circuit tab
+  return TAB_VIEWS[t].includes(current) ? current : TAB_PAGE[t];
+};
+const SC_REPORT_VIEWS: MainView[] = ['study-reports', 'report'];
 
 /** The ribbon tab that owns a screen, so the ribbon follows navigation
  * (the current tab is kept when the screen is on it too). */
@@ -1294,11 +1301,18 @@ export default function Ribbon({ tab, onTab, a, only }: { tab: RibbonTab; onTab:
       ]
     ]
   };
+  const sc = !!a.shortCircuit;
+  // A short circuit study: the SLD tab leaves out the tools that open pages of the hidden tabs (the groups keep their places,
+  // so each caption stays with its group), and the Short circuit tab is the Documents tab with the study and its report.
+  const SC_OFF_SLD = ['Sheets', 'Schedule', 'Enclosure', 'Add load'];
+  const scTools = (g: Tool[]) => (sc ? g.filter((t) => !SC_OFF_SLD.includes(t.label)) : g);
   const groups: Record<RibbonTab, Tool[][]> = {
     ...stageGroups,
+    ...(sc ? { reports: [stageGroups.reports.flat().filter((t) => t.label === 'Study reports' || t.label === 'Calc report')] } : {}),
     schedule: [lsRun, lsSchedule, lsCircuits, lsRows, lsBalance, lsCopyUndo, lsOutput],
-    sld: [sldRun, canvas, boards, sldEquipment, selection, results, copyUndo, sldView, output]
+    sld: [sldRun, canvas, boards, sldEquipment, selection, results, copyUndo, sldView, output].map(scTools)
   };
+  const tabs = sc ? TABS.filter((t) => SC_TABS.includes(t.id)).map((t) => (t.id === 'reports' ? { ...t, label: 'Short circuit', icon: Zap } : t)) : TABS;
   const onStage = isStageTab(tab);
   const now = <span className="stage-now" title={`The project is at ${STAGE_INFO[a.stage].label}`}>Now</span>;
   /** Arrow keys move between the tabs of a row; Home / End to the first / last. */
@@ -1606,7 +1620,7 @@ export default function Ribbon({ tab, onTab, a, only }: { tab: RibbonTab; onTab:
   return (
     <div className={`ribbon${collapsed ? ' collapsed' : ''}${cadNamed ? ' cad-named' : ''}${smallNamed ? ' small-named' : ''}`} ref={rootRef} data-doc-id="main-ribbon">
       {!only && <div className="ribbon-tabs" role="tablist" aria-label="Ribbon">
-        {TABS.map(({ id, label, icon: I, sep }, ti) => {
+        {tabs.map(({ id, label, icon: I, sep }, ti) => {
           const on = id === 'stages' ? onStage : tab === id;
           return (
             <Fragment key={id}>
@@ -1615,7 +1629,7 @@ export default function Ribbon({ tab, onTab, a, only }: { tab: RibbonTab; onTab:
               <button id={`ribbon-tab-${id}`} role="tab" aria-selected={on} aria-controls="ribbon-tools" tabIndex={on ? 0 : -1} className={on ? 'on' : ''}
                 onClick={() => { if (collapsed) setPeek(on ? !peek : true); onTab(tabOf(id)); }}
                 onDoubleClick={toggleCollapsed} title={id === 'cad' && a.cad?.out ? 'Design CAD is in its own window. Click to bring it forward.' : collapsed ? 'Click to show its tools · double-click to keep the ribbon open' : 'Double-click to collapse the ribbon (Ctrl+F1)'}
-                onKeyDown={(e) => tabKeys(e, ti, TABS.length, (k) => onTab(tabOf(TABS[k].id)))}>
+                onKeyDown={(e) => tabKeys(e, ti, tabs.length, (k) => onTab(tabOf(tabs[k].id)))}>
                 <I size={16} strokeWidth={1.8} />
                 {label}
                 {id === 'stages' && now}
@@ -1671,10 +1685,11 @@ export default function Ribbon({ tab, onTab, a, only }: { tab: RibbonTab; onTab:
         // A tool was used: put the dropped-down tools away (not for buttons that open a menu of their own).
         const b = (e.target as HTMLElement).closest('button');
         if (collapsed && b && !b.hasAttribute('aria-haspopup') && !b.hasAttribute('aria-expanded')) setPeek(false);
-      }} role="toolbar" aria-label={`${[...TABS, ...STAGE_TABS].find((t) => t.id === tab)?.label} tools`}>
+      }} role="toolbar" aria-label={`${[...tabs, ...STAGE_TABS].find((t) => t.id === tab)?.label} tools`}>
         {groups[tab].map((group, gi) => {
           if (tab === 'cad' && !shown.includes(gi)) return null;
-          const caption = CAPTIONS[tab]?.[gi];
+          if (sc && !group.length) return null;
+          const caption = sc && tab === 'reports' ? 'Study' : CAPTIONS[tab]?.[gi];
           const order = tab === 'cad' ? { order: shown.indexOf(gi) + 1 } : undefined;
           const canReorder = tab === 'cad' && shown.length > 1 && !!a.cad?.onPanelOrder;
           const shownAt = shown.indexOf(gi);
