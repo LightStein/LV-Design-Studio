@@ -65,7 +65,7 @@ export interface SldMenuState {
 export const SLD_MENU_ACTIONS: readonly string[] = [
   'edit', 'schedule', 'diagram', 'add', 'copy', 'paste', 'duplicate', 'repeat', 'move', 'supplyfrom', 'addupstream', 'connectto', 'moveto', 'order', 'rename', 'cabletype', 'lengthchecked', 'delete', 'plan', 'zoom', 'properties',
   'quickfix', 'editcable', 'change', 'together', 'similar', 'below', 'select', 'deselect', 'txsizing', 'hv', 'addsupply', 'scenario', 'tieop', 'tierating', 'tieremove',
-  'undo', 'redo', 'branch', 'showall', 'fit', 'grid', 'text', 'values', 'colour', 'export', 'part', 'txsubstation', 'txrmu', 'rmuconfig', 'rmunop', 'addtx', 'rmuremove', 'faultadd', 'faultat', 'faultremove'
+  'undo', 'redo', 'branch', 'showall', 'fit', 'grid', 'text', 'values', 'colour', 'export', 'part', 'txsubstation', 'txrmu', 'rmuconfig', 'rmunop', 'addtx', 'rmuremove', 'faultadd', 'faultmv', 'faultat', 'faultremove'
 ];
 
 /** Actions the drawing does itself (its view, its cable editor); the page is not told of them. */
@@ -85,6 +85,15 @@ const row = (label: string, arg: string, more: Partial<CtxItem> = {}): CtxItem =
 /** Fault point ▸ on a board or a circuit: mark one here, and for each mark already here where along the cable it
  * sits (a circuit only) and Remove. */
 const FAULT_AT: [string, number][] = [['At the board', 0], ['Quarter way', 0.25], ['Half way', 0.5], ['Three quarters', 0.75], ['Far end', 1]];
+/** Fault point ▸ on an RMU or a transformer's primary (MV side): mark one here, and Remove for each already here. */
+function mvFaultPointList(project: Project, at: { rmuName: string } | { txBoardId: string }): CtxItem {
+  const here = (project.faultPoints ?? []).filter((p) => ('rmuName' in at ? p.rmuName === at.rmuName : p.txBoardId === at.txBoardId));
+  return {
+    label: 'Fault point', icon: 'status',
+    sub: [row('rmuName' in at ? 'Mark on this RMU (MV)' : 'Mark on the primary (MV)', 'faultmv', { icon: 'plus' }),
+      ...here.flatMap((p): (CtxItem | '-')[] => ['-', row(`Remove ${p.id}`, `faultremove|${p.id}`, { icon: 'delete' })])]
+  };
+}
 function faultPointList(project: Project, at: { boardId: string } | { feeder: Feeder }): CtxItem {
   const f = 'feeder' in at ? at.feeder : undefined;
   const here = (project.faultPoints ?? []).filter((p) => (f ? p.feederId === f.id : !p.feederId && p.boardId === (at as { boardId: string }).boardId));
@@ -330,7 +339,7 @@ function supplyMenu(s: SldMenuState, boardId: string) {
     const add = drops.filter(([, , item]) => canDrop(project, item, { type: 'bus', boardId })).map(([l, v]) => row(l, `addsupply|${v}`));
     const detail = [`${b.sourceKva} kVA`, b.sourceImpedancePct !== undefined ? `${b.sourceImpedancePct} %` : undefined, `feeds ${boardId}`].filter(Boolean).join(' · ');
     const items = groups(
-      [row('Edit transformer…', 'edit', { icon: 'edtext' }), row('Transformer & generator sizing', 'txsizing', { icon: 'txsizing' }), scenarioList(s), ...(add.length ? [{ label: 'Add', icon: 'plus' as const, sub: add }] : []), row('MV supply and RMUs…', 'hv', { icon: 'hv' })],
+      [row('Edit transformer…', 'edit', { icon: 'edtext' }), row('Transformer & generator sizing', 'txsizing', { icon: 'txsizing' }), scenarioList(s), mvFaultPointList(project, { txBoardId: boardId }), ...(add.length ? [{ label: 'Add', icon: 'plus' as const, sub: add }] : []), row('MV supply and RMUs…', 'hv', { icon: 'hv' })],
       arrangementRows(project, b),
       [zoom, row(`Show ${txTag(project, boardId) ?? boardId} only`, `part|${partKey({ kind: 'tx', id: boardId })}`, { icon: 'isolate', now: s.part === partKey({ kind: 'tx', id: boardId }) })], props()
     );
@@ -373,7 +382,7 @@ function mvMenu(s: SldMenuState, t: { kind: 'rmu' | 'substation'; name: string }
   const info = partInfo(s.project, part), key = partKey(part);
   const items = groups(
     feeds ? [row(`Show ${t.name} only`, `part|${key}`, { icon: 'isolate', now: s.part === key }), ...(s.part ? [row('Show all', 'part|all', { icon: 'isolate' })] : [])] : [],
-    t.kind === 'rmu' ? [addTxRow(s.project, t.name), ...rmuRows(s.project, t.name), ...(feeds ? [] : [row(`Remove ${t.name}`, 'rmuremove', { icon: 'delete', bad: true })])] : [],
+    t.kind === 'rmu' ? [addTxRow(s.project, t.name), mvFaultPointList(s.project, { rmuName: t.name }), ...rmuRows(s.project, t.name), ...(feeds ? [] : [row(`Remove ${t.name}`, 'rmuremove', { icon: 'delete', bad: true })])] : [],
     [row('MV supply and RMUs…', 'hv', { icon: 'hv' })]
   );
   const detail = [info.detail, feeds ? info.counts : 'no transformer yet'].filter(Boolean).join(' · ');

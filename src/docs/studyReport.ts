@@ -202,7 +202,7 @@ function baseSection(key: StudyReportKind, data: CalcData, scope: Scope): Sectio
     const puFaults = scope.boards.map((b) => puFaultAt(p, b));
     // Fault points marked on the SLD: those on a board or circuit in scope.
     const inFeeders = new Set([...circuits, ...scope.finals].map((f) => f.id));
-    const marks = faultPointResults(p).filter((r) => (r.point.feederId ? inFeeders.has(r.point.feederId) : !!r.point.boardId && inScope.has(r.point.boardId)));
+    const marks = faultPointResults(p).filter((r) => (r.point.rmuName ? scope.boards.some((b) => b.rmu?.trim() === r.point.rmuName!.trim()) : r.point.txBoardId ? inScope.has(r.point.txBoardId) : r.point.feederId ? inFeeders.has(r.point.feederId) : !!r.point.boardId && inScope.has(r.point.boardId)));
     return {
       key, title: info.title, statuses,
       method: [
