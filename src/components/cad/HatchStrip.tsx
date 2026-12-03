@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { HATCH_IDS, HATCH_PATTERNS, type HatchPattern, type HatchSpec } from '../../model/cadAnnotate';
 import { customLabel, defOf, specWith, type CustomPattern } from '../../model/cadHatch';
 import { HatchSwatch } from './AnnotatePanel';
+import { useOwnerDocument, useOwnerWindow } from '../detached/ownerWindow';
 
 /** Design CAD → the Hatch strip: while Hatch (H) or Edit hatch (HE) runs it takes the ribbon's place. Boundary, Pattern,
  * Properties, Origin, Options and Finish, as plain controls (props in, callbacks out; CadPage keeps the state). */
@@ -61,16 +62,17 @@ function Typed({ label, value, step, min, disabled, title, onValue }: { label: s
 /** A small box under a button (fixed, so the strip's own scrolling does not clip it); closes on a click elsewhere or Esc. */
 function Pop({ at, label, role, className, onClose, children }: { at: { x: number; y: number }; label: string; role: 'menu' | 'dialog'; className?: string; onClose: () => void; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
+  const doc = useOwnerDocument();
   useEffect(() => {
     const down = (e: MouseEvent) => { const t = e.target as Element; if (!box.current?.contains(t) && !t.closest?.('[data-hatch-pop]')) onClose(); };
-    document.addEventListener('mousedown', down);
+    doc.addEventListener('mousedown', down);
     box.current?.querySelector<HTMLElement>('button:not(:disabled), input:not(:disabled)')?.focus();
-    return () => document.removeEventListener('mousedown', down);
-  }, [onClose]);
+    return () => doc.removeEventListener('mousedown', down);
+  }, [onClose, doc]);
   return createPortal(
     <div ref={box} className={`hatch-strip-pop${className ? ` ${className}` : ''}`} role={role} aria-label={label} style={{ left: at.x, top: at.y }}
       onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } }}>{children}</div>,
-    document.body);
+    doc.body);
 }
 
 interface Entry { key: string; label: string; title: string; spec: HatchSpec; group: 'built' | 'project' | 'computer'; id?: HatchPattern; custom?: CustomPattern }
@@ -143,10 +145,11 @@ export function HatchStrip(p: HatchStripProps) {
 
   // The boxes under the arrows.
   const [pop, setPop] = useState<null | { id: 'remove' | 'origin' | 'all'; x: number; y: number }>(null);
+  const ow = useOwnerWindow();
   const closePop = useMemo(() => () => setPop(null), []);
   const open = (id: 'remove' | 'origin' | 'all') => (ev: React.MouseEvent<HTMLElement>) => {
     const r = ev.currentTarget.getBoundingClientRect();
-    setPop(pop?.id === id ? null : { id, x: Math.max(4, Math.min(r.left, window.innerWidth - 560)), y: r.bottom + 2 });
+    setPop(pop?.id === id ? null : { id, x: Math.max(4, Math.min(r.left, ow.innerWidth - 560)), y: r.bottom + 2 });
   };
   const file = useRef<HTMLInputElement>(null);
 

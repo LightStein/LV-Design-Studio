@@ -1,0 +1,1224 @@
+{
+  "schema": "lv-sample-sc/1",
+  "inputs": {
+    "project": {
+      "name": "Sample Project – Island LV Network (Diesel Generation)",
+      "revision": "S01",
+      "note": "Anonymised demonstration data. Equipment, lengths and loads are illustrative."
+    },
+    "system": {
+      "Un_V": 400,
+      "f_Hz": 50,
+      "UnHV_kV": 11,
+      "c_max": 1.05,
+      "c_min": 0.95,
+      "theta_min_C": 80,
+      "alpha_per_K": 0.004,
+      "k_adiabatic_Cu_XLPE": 143,
+      "trip_margin": 1.2,
+      "diversity_MP01": 0.9
+    },
+    "scenarios": [
+      {
+        "id": "A",
+        "name": "Base – one generator set",
+        "n_max": 1,
+        "n_min": 1
+      },
+      {
+        "id": "B",
+        "name": "Two generator sets in parallel (maximum only)",
+        "n_max": 2,
+        "n_min": 1
+      }
+    ],
+    "generator": {
+      "id": "G1",
+      "description": "Diesel generator set, island mode",
+      "P_kW": 2400,
+      "S_kVA": 3000,
+      "U_V": 400,
+      "pf": 0.8,
+      "xd2_pu": 0.15,
+      "xd1_pu": 0.25,
+      "xd_pu": 2,
+      "ra_pu": 0.01,
+      "x2_pu": 0.18,
+      "x0_pu": 0.08,
+      "k_sust": 3,
+      "t_sust_s": 10,
+      "excitation": "PMG with AVR short-circuit support"
+    },
+    "genLink": {
+      "id": "W0",
+      "description": "G1 terminals → TU1 LV terminals",
+      "type": "Copper busduct 5000 A",
+      "L_m": 6,
+      "r20_mOhm_per_m": 0.008,
+      "x_mOhm_per_m": 0.011
+    },
+    "stepUp": {
+      "id": "TU1",
+      "description": "Generator step-up transformer",
+      "S_kVA": 3150,
+      "U_HV_kV": 11,
+      "U_LV_kV": 0.4,
+      "uk_pct": 6,
+      "Pk75_kW": 28,
+      "vector": "Dyn11"
+    },
+    "hvCable": {
+      "id": "C1",
+      "description": "TU1 HV → T1 HV (11 kV link)",
+      "L_m": 6,
+      "S_mm2": 240,
+      "r20_mOhm_per_m": 0.0754,
+      "x_mOhm_per_m": 0.1
+    },
+    "transformer": {
+      "id": "T1",
+      "description": "Distribution transformer 11/0.4 kV",
+      "S_kVA": 1000,
+      "U_HV_kV": 11,
+      "U_LV_kV": 0.4,
+      "uk_pct": 6,
+      "Pk75_kW": 11,
+      "P0_kW": 1.5,
+      "vector": "Dyn11"
+    },
+    "boards": [
+      {
+        "id": "LVB-01",
+        "description": "Substation LV board (T1 LV terminals)",
+        "fault": "F1"
+      },
+      {
+        "id": "DB-01",
+        "description": "LV distribution board / feeder pillar, 4-pole busbar",
+        "fault": "F2"
+      },
+      {
+        "id": "MP-01",
+        "description": "Main LV panel",
+        "fault": "F3"
+      },
+      {
+        "id": "SDB-A",
+        "description": "Sub-distribution board – Building A",
+        "fault": "F4A"
+      },
+      {
+        "id": "SDB-B",
+        "description": "Sub-distribution board – outdoor HVAC unit",
+        "fault": "F4B"
+      },
+      {
+        "id": "SDB-C",
+        "description": "Sub-distribution board – pump station",
+        "fault": "F4C"
+      },
+      {
+        "id": "SDB-D",
+        "description": "Sub-distribution board – remote building (worst case)",
+        "fault": "F4D"
+      },
+      {
+        "id": "OUT-A1",
+        "description": "Furthest single-phase outlet on SDB-A",
+        "fault": "F5"
+      }
+    ],
+    "cables": [
+      {
+        "id": "C2",
+        "from": "LVB-01",
+        "to": "DB-01",
+        "L_m": 37,
+        "cores": "4 × 1C",
+        "S_mm2": 240,
+        "SN_mm2": 240,
+        "runs": 1,
+        "r20_mOhm_per_m": 0.0754,
+        "x_mOhm_per_m": 0.08,
+        "protectedBy": "Q2"
+      },
+      {
+        "id": "C3",
+        "from": "DB-01",
+        "to": "MP-01",
+        "L_m": 16,
+        "cores": "4C",
+        "S_mm2": 150,
+        "SN_mm2": 150,
+        "runs": 1,
+        "r20_mOhm_per_m": 0.124,
+        "x_mOhm_per_m": 0.08,
+        "protectedBy": "Q3"
+      },
+      {
+        "id": "C4A",
+        "from": "MP-01",
+        "to": "SDB-A",
+        "L_m": 17,
+        "cores": "4C",
+        "S_mm2": 10,
+        "SN_mm2": 10,
+        "runs": 1,
+        "r20_mOhm_per_m": 1.83,
+        "x_mOhm_per_m": 0.09,
+        "protectedBy": "Q4A"
+      },
+      {
+        "id": "C4B",
+        "from": "MP-01",
+        "to": "SDB-B",
+        "L_m": 9.5,
+        "cores": "4C",
+        "S_mm2": 10,
+        "SN_mm2": 10,
+        "runs": 1,
+        "r20_mOhm_per_m": 1.83,
+        "x_mOhm_per_m": 0.09,
+        "protectedBy": "Q4B"
+      },
+      {
+        "id": "C4C",
+        "from": "MP-01",
+        "to": "SDB-C",
+        "L_m": 5.5,
+        "cores": "4C",
+        "S_mm2": 10,
+        "SN_mm2": 10,
+        "runs": 1,
+        "r20_mOhm_per_m": 1.83,
+        "x_mOhm_per_m": 0.09,
+        "protectedBy": "Q4C"
+      },
+      {
+        "id": "C4D",
+        "from": "MP-01",
+        "to": "SDB-D",
+        "L_m": 26,
+        "cores": "4C",
+        "S_mm2": 10,
+        "SN_mm2": 10,
+        "runs": 1,
+        "r20_mOhm_per_m": 1.83,
+        "x_mOhm_per_m": 0.09,
+        "protectedBy": "Q4D"
+      },
+      {
+        "id": "C5",
+        "from": "SDB-A",
+        "to": "OUT-A1",
+        "L_m": 26,
+        "cores": "2C + E",
+        "S_mm2": 2.5,
+        "SN_mm2": 2.5,
+        "runs": 1,
+        "r20_mOhm_per_m": 7.41,
+        "x_mOhm_per_m": 0.1,
+        "protectedBy": "Q5",
+        "singlePhase": true
+      }
+    ],
+    "devices": [
+      {
+        "id": "Q1",
+        "location": "LVB-01",
+        "role": "T1 LV incomer",
+        "type": "ACB, electronic LSI",
+        "In_A": 1600,
+        "Icu_kA": 50,
+        "Icm_kA": 105,
+        "pickup_A": 4800,
+        "pickupType": "Isd = 3 × In, tsd 0.3 s, Ii OFF",
+        "t_clear_s": 0.3,
+        "protects": "LVB-01 busbar",
+        "minFaultAt": "F1"
+      },
+      {
+        "id": "Q2",
+        "location": "LVB-01",
+        "role": "Outgoing feeder to DB-01",
+        "type": "MCCB, thermal-magnetic",
+        "In_A": 250,
+        "Icu_kA": 36,
+        "Icm_kA": 75.6,
+        "pickup_A": 2500,
+        "pickupType": "Ii = 10 × In",
+        "t_clear_s": 0.01,
+        "protects": "C2 and DB-01",
+        "minFaultAt": "F2"
+      },
+      {
+        "id": "Q3",
+        "location": "DB-01",
+        "role": "Outgoing feeder to MP-01",
+        "type": "MCCB, thermal-magnetic",
+        "In_A": 200,
+        "Icu_kA": 25,
+        "Icm_kA": 52.5,
+        "pickup_A": 2000,
+        "pickupType": "Ii = 10 × In",
+        "t_clear_s": 0.01,
+        "protects": "C3 and MP-01",
+        "minFaultAt": "F3"
+      },
+      {
+        "id": "Q4A",
+        "location": "MP-01",
+        "role": "Feeder to SDB-A",
+        "type": "MCCB",
+        "In_A": 50,
+        "Icu_kA": 20,
+        "Icm_kA": 40,
+        "pickup_A": 500,
+        "pickupType": "Ii = 10 × In",
+        "t_clear_s": 0.01,
+        "protects": "C4A and SDB-A",
+        "minFaultAt": "F4A"
+      },
+      {
+        "id": "Q4B",
+        "location": "MP-01",
+        "role": "Feeder to SDB-B",
+        "type": "MCCB",
+        "In_A": 32,
+        "Icu_kA": 20,
+        "Icm_kA": 40,
+        "pickup_A": 320,
+        "pickupType": "Ii = 10 × In",
+        "t_clear_s": 0.01,
+        "protects": "C4B and SDB-B",
+        "minFaultAt": "F4B"
+      },
+      {
+        "id": "Q4C",
+        "location": "MP-01",
+        "role": "Feeder to SDB-C",
+        "type": "MCCB",
+        "In_A": 40,
+        "Icu_kA": 20,
+        "Icm_kA": 40,
+        "pickup_A": 400,
+        "pickupType": "Ii = 10 × In",
+        "t_clear_s": 0.01,
+        "protects": "C4C and SDB-C",
+        "minFaultAt": "F4C"
+      },
+      {
+        "id": "Q4D",
+        "location": "MP-01",
+        "role": "Feeder to SDB-D",
+        "type": "MCCB",
+        "In_A": 50,
+        "Icu_kA": 20,
+        "Icm_kA": 40,
+        "pickup_A": 500,
+        "pickupType": "Ii = 10 × In",
+        "t_clear_s": 0.01,
+        "protects": "C4D and SDB-D",
+        "minFaultAt": "F4D"
+      },
+      {
+        "id": "Q5",
+        "location": "SDB-A",
+        "role": "Final circuit to OUT-A1",
+        "type": "RCBO type B, 30 mA",
+        "In_A": 20,
+        "Icu_kA": 10,
+        "Icm_kA": null,
+        "pickup_A": 100,
+        "pickupType": "B curve, 5 × In upper limit",
+        "t_clear_s": 0.01,
+        "letThroughI2t_A2s": 25000,
+        "protects": "C5 and OUT-A1 (L-N)",
+        "minFaultAt": "F5",
+        "ratingNote": "Icu column = Icn per IEC 61009-1"
+      }
+    ],
+    "loads": [
+      {
+        "board": "SDB-A",
+        "P_kW": 28.5,
+        "pf": 0.9,
+        "phases": 3
+      },
+      {
+        "board": "SDB-B",
+        "P_kW": 17.5,
+        "pf": 0.85,
+        "phases": 3
+      },
+      {
+        "board": "SDB-C",
+        "P_kW": 21,
+        "pf": 0.85,
+        "phases": 3
+      },
+      {
+        "board": "SDB-D",
+        "P_kW": 27.5,
+        "pf": 0.9,
+        "phases": 3
+      },
+      {
+        "board": "OUT-A1",
+        "P_kW": 3.2,
+        "pf": 0.95,
+        "phases": 1
+      }
+    ]
+  },
+  "method": [
+    "IEC 60909-0 impedance method; every impedance referred to Un = 400 V; units V, kVA, mΩ, kA.",
+    "Maximum case: c max = 1.05; generator Z = KG (ra + j x\"d) Zb with KG = c max / (1 + x\"d sin φ); passive resistances at 20 °C; transformer correction KT not applied.",
+    "Minimum case: c min = 0.95; generator R = ra Zb, X = Zb / k_sust (AVR sustained current); every passive resistance (busduct, transformers, cables) = R20 × kθ, kθ = 1 + α (80 – 20) = 1.24.",
+    "Transformers: Z = uk Un² / Sr; R75 = Pk75 Un² / Sr²; X = √(Z² – R75²); R20 = R75 × (234.5 + 20) / (234.5 + 75).",
+    "HV cable referred to LV: R = L r20 (Un / UnHV)², X = L x (Un / UnHV)².  n sets in parallel: source branch (G1 + W0 + TU1) ÷ n.",
+    "I\"k = c Un / (√3 |Z|); κ = 1.02 + 0.98 e^(–3 R/X) with the maximum-case R and X; ip = κ √2 I\"k.",
+    "Phase-neutral (simplified loop): Z = three-phase source impedance at the board + neutral conductors of all LV cables from T1 + final circuit (L + N); I = c (Un/√3) / |Z|; minimum with kθ on the cable resistances.",
+    "Device checks: Icu ≥ I\"k max and Icm ≥ ip at the board where the device is installed; minimum fault at the far end of the protected zone ≥ 1.2 × pickup.",
+    "Cable adiabatic check (IEC 60364-4-43): S_min = I\"k max at the cable origin × √t / k, k = 143; if S_min > S, compare k²S² with the device let-through I²t.",
+    "Load current: Ib = P / (√3 Un cos φ) three-phase, P / (U0 cos φ) single-phase; MP-01 total = Σ SDB loads × 0.9 diversity."
+  ],
+  "expectedResults": {
+    "A": {
+      "k_theta": 1.24,
+      "f20": 0.82229,
+      "gen": {
+        "Zb_mOhm": 53.333,
+        "KG": 0.9633,
+        "IrG_A": 4330.1,
+        "Ik_sust_kA": 12.99
+      },
+      "elements": {
+        "G1": {
+          "Rmax": 0.51376,
+          "Xmax": 7.7064,
+          "Rmin": 0.53333,
+          "Xmin": 17.778
+        },
+        "W0": {
+          "R20": 0.048,
+          "X": 0.066
+        },
+        "TU1": {
+          "Z": 3.0476,
+          "R75": 0.4515,
+          "R20": 0.37127,
+          "X": 3.014
+        },
+        "T1": {
+          "Z": 9.6,
+          "R75": 1.76,
+          "R20": 1.4472,
+          "X": 9.4373
+        },
+        "C1": {
+          "R20": 0.00059821,
+          "X": 0.00079339
+        }
+      },
+      "cables": {
+        "C2": {
+          "R20": 2.7898,
+          "RN20": 2.7898,
+          "X": 2.96
+        },
+        "C3": {
+          "R20": 1.984,
+          "RN20": 1.984,
+          "X": 1.28
+        },
+        "C4A": {
+          "R20": 31.11,
+          "RN20": 31.11,
+          "X": 1.53
+        },
+        "C4B": {
+          "R20": 17.385,
+          "RN20": 17.385,
+          "X": 0.855
+        },
+        "C4C": {
+          "R20": 10.065,
+          "RN20": 10.065,
+          "X": 0.495
+        },
+        "C4D": {
+          "R20": 47.58,
+          "RN20": 47.58,
+          "X": 2.34
+        },
+        "C5": {
+          "R20": 192.66,
+          "RN20": 192.66,
+          "X": 2.6
+        }
+      },
+      "faults": {
+        "F0": {
+          "Rmax": 0.51376,
+          "Xmax": 7.7064,
+          "Zmax": 7.7235,
+          "Ik_max_kA": 31.396,
+          "R_X": 0.066667,
+          "kappa": 1.8224,
+          "ip_kA": 80.914,
+          "Rmin": 0.53333,
+          "Xmin": 17.778,
+          "Zmin": 17.786,
+          "Ik_min_kA": 12.335
+        },
+        "F0A": {
+          "Rmax": 0.93303,
+          "Xmax": 10.786,
+          "Zmax": 10.827,
+          "Ik_max_kA": 22.397,
+          "R_X": 0.0865,
+          "kappa": 1.776,
+          "ip_kA": 56.254,
+          "Rmin": 1.0532,
+          "Xmin": 20.858,
+          "Zmin": 20.884,
+          "Ik_min_kA": 10.505
+        },
+        "F1": {
+          "Rmax": 2.3809,
+          "Xmax": 20.224,
+          "Zmax": 20.364,
+          "Ik_max_kA": 11.908,
+          "R_X": 0.11772,
+          "kappa": 1.7084,
+          "ip_kA": 28.769,
+          "Rmin": 2.8485,
+          "Xmin": 30.296,
+          "Zmin": 30.429,
+          "Ik_min_kA": 7.2099
+        },
+        "F2": {
+          "Rmax": 5.1707,
+          "Xmax": 23.184,
+          "Zmax": 23.754,
+          "Ik_max_kA": 10.208,
+          "R_X": 0.22302,
+          "kappa": 1.5219,
+          "ip_kA": 21.972,
+          "Rmin": 6.3079,
+          "Xmin": 33.256,
+          "Zmin": 33.849,
+          "Ik_min_kA": 6.4816
+        },
+        "F3": {
+          "Rmax": 7.1547,
+          "Xmax": 24.464,
+          "Zmax": 25.489,
+          "Ik_max_kA": 9.5133,
+          "R_X": 0.29245,
+          "kappa": 1.4276,
+          "ip_kA": 19.206,
+          "Rmin": 8.7681,
+          "Xmin": 34.536,
+          "Zmin": 35.631,
+          "Ik_min_kA": 6.1573
+        },
+        "F4A": {
+          "Rmax": 38.265,
+          "Xmax": 25.994,
+          "Zmax": 46.259,
+          "Ik_max_kA": 5.2419,
+          "R_X": 1.472,
+          "kappa": 1.0318,
+          "ip_kA": 7.6493,
+          "Rmin": 47.344,
+          "Xmin": 36.066,
+          "Zmin": 59.517,
+          "Ik_min_kA": 3.6862
+        },
+        "F4B": {
+          "Rmax": 24.54,
+          "Xmax": 25.319,
+          "Zmax": 35.26,
+          "Ik_max_kA": 6.8771,
+          "R_X": 0.9692,
+          "kappa": 1.0735,
+          "ip_kA": 10.441,
+          "Rmin": 30.325,
+          "Xmin": 35.391,
+          "Zmin": 46.606,
+          "Ik_min_kA": 4.7074
+        },
+        "F4C": {
+          "Rmax": 17.22,
+          "Xmax": 24.959,
+          "Zmax": 30.323,
+          "Ik_max_kA": 7.9968,
+          "R_X": 0.6899,
+          "kappa": 1.1437,
+          "ip_kA": 12.934,
+          "Rmin": 21.249,
+          "Xmin": 35.031,
+          "Zmin": 40.972,
+          "Ik_min_kA": 5.3548
+        },
+        "F4D": {
+          "Rmax": 54.735,
+          "Xmax": 26.804,
+          "Zmax": 60.946,
+          "Ik_max_kA": 3.9787,
+          "R_X": 2.042,
+          "kappa": 1.0221,
+          "ip_kA": 5.7514,
+          "Rmin": 67.767,
+          "Xmin": 36.876,
+          "Zmin": 77.151,
+          "Ik_min_kA": 2.8437
+        }
+      },
+      "phaseNeutral": {
+        "F4A": {
+          "Ik1_max_kA": 3.0061,
+          "Ik1_min_kA": 2.1739
+        },
+        "F4B": {
+          "Ik1_max_kA": 4.3511,
+          "Ik1_min_kA": 3.1088
+        },
+        "F4C": {
+          "Ik1_max_kA": 5.5492,
+          "Ik1_min_kA": 3.9069
+        },
+        "F4D": {
+          "Ik1_max_kA": 2.1618,
+          "Ik1_min_kA": 1.5713
+        },
+        "F5": {
+          "Ik1_max_kA": 0.52606,
+          "Ik1_min_kA": 0.38384
+        }
+      },
+      "devices": [
+        {
+          "id": "Q1",
+          "duty_Ik_kA": 11.908,
+          "duty_ip_kA": 28.769,
+          "breaking": "OK",
+          "making": "OK",
+          "Ik_min_protected_kA": 7.2099,
+          "sensitivity_ratio": 1.5021,
+          "sensitivity": "OK"
+        },
+        {
+          "id": "Q2",
+          "duty_Ik_kA": 11.908,
+          "duty_ip_kA": 28.769,
+          "breaking": "OK",
+          "making": "OK",
+          "Ik_min_protected_kA": 6.4816,
+          "sensitivity_ratio": 2.5926,
+          "sensitivity": "OK"
+        },
+        {
+          "id": "Q3",
+          "duty_Ik_kA": 10.208,
+          "duty_ip_kA": 21.972,
+          "breaking": "OK",
+          "making": "OK",
+          "Ik_min_protected_kA": 6.1573,
+          "sensitivity_ratio": 3.0786,
+          "sensitivity": "OK"
+        },
+        {
+          "id": "Q4A",
+          "duty_Ik_kA": 9.5133,
+          "duty_ip_kA": 19.206,
+          "breaking": "OK",
+          "making": "OK",
+          "Ik_min_protected_kA": 3.6862,
+          "sensitivity_ratio": 7.3725,
+          "sensitivity": "OK"
+        },
+        {
+          "id": "Q4B",
+          "duty_Ik_kA": 9.5133,
+          "duty_ip_kA": 19.206,
+          "breaking": "OK",
+          "making": "OK",
+          "Ik_min_protected_kA": 4.7074,
+          "sensitivity_ratio": 14.711,
+          "sensitivity": "OK"
+        },
+        {
+          "id": "Q4C",
+          "duty_Ik_kA": 9.5133,
+          "duty_ip_kA": 19.206,
+          "breaking": "OK",
+          "making": "OK",
+          "Ik_min_protected_kA": 5.3548,
+          "sensitivity_ratio": 13.387,
+          "sensitivity": "OK"
+        },
+        {
+          "id": "Q4D",
+          "duty_Ik_kA": 9.5133,
+          "duty_ip_kA": 19.206,
+          "breaking": "OK",
+          "making": "OK",
+          "Ik_min_protected_kA": 2.8437,
+          "sensitivity_ratio": 5.6874,
+          "sensitivity": "OK"
+        },
+        {
+          "id": "Q5",
+          "duty_Ik_kA": 5.2419,
+          "duty_ip_kA": 7.6493,
+          "breaking": "OK",
+          "making": "n/a",
+          "Ik_min_protected_kA": 0.38384,
+          "sensitivity_ratio": 3.8384,
+          "sensitivity": "OK"
+        }
+      ],
+      "adiabatic": [
+        {
+          "cable": "C2",
+          "I_origin_kA": 11.908,
+          "t_s": 0.01,
+          "S_min_mm2": 8.327,
+          "S_mm2": 240,
+          "k2S2_A2s": 1177900000,
+          "letThrough_A2s": null,
+          "result": "OK"
+        },
+        {
+          "cable": "C3",
+          "I_origin_kA": 10.208,
+          "t_s": 0.01,
+          "S_min_mm2": 7.1386,
+          "S_mm2": 150,
+          "k2S2_A2s": 460100000,
+          "letThrough_A2s": null,
+          "result": "OK"
+        },
+        {
+          "cable": "C4A",
+          "I_origin_kA": 9.5133,
+          "t_s": 0.01,
+          "S_min_mm2": 6.6527,
+          "S_mm2": 10,
+          "k2S2_A2s": 2044900,
+          "letThrough_A2s": null,
+          "result": "OK"
+        },
+        {
+          "cable": "C4B",
+          "I_origin_kA": 9.5133,
+          "t_s": 0.01,
+          "S_min_mm2": 6.6527,
+          "S_mm2": 10,
+          "k2S2_A2s": 2044900,
+          "letThrough_A2s": null,
+          "result": "OK"
+        },
+        {
+          "cable": "C4C",
+          "I_origin_kA": 9.5133,
+          "t_s": 0.01,
+          "S_min_mm2": 6.6527,
+          "S_mm2": 10,
+          "k2S2_A2s": 2044900,
+          "letThrough_A2s": null,
+          "result": "OK"
+        },
+        {
+          "cable": "C4D",
+          "I_origin_kA": 9.5133,
+          "t_s": 0.01,
+          "S_min_mm2": 6.6527,
+          "S_mm2": 10,
+          "k2S2_A2s": 2044900,
+          "letThrough_A2s": null,
+          "result": "OK"
+        },
+        {
+          "cable": "C5",
+          "I_origin_kA": 5.2419,
+          "t_s": 0.01,
+          "S_min_mm2": 3.6657,
+          "S_mm2": 2.5,
+          "k2S2_A2s": 127810,
+          "letThrough_A2s": 25000,
+          "result": "OK (let-through I²t)"
+        }
+      ],
+      "loads": [
+        {
+          "board": "SDB-A",
+          "Ib_A": 45.707,
+          "device": "Q4A",
+          "In_A": 50,
+          "result": "OK"
+        },
+        {
+          "board": "SDB-B",
+          "Ib_A": 29.717,
+          "device": "Q4B",
+          "In_A": 32,
+          "result": "OK"
+        },
+        {
+          "board": "SDB-C",
+          "Ib_A": 35.66,
+          "device": "Q4C",
+          "In_A": 40,
+          "result": "OK"
+        },
+        {
+          "board": "SDB-D",
+          "Ib_A": 44.103,
+          "device": "Q4D",
+          "In_A": 50,
+          "result": "OK"
+        },
+        {
+          "board": "OUT-A1",
+          "Ib_A": 14.586,
+          "device": "Q5",
+          "In_A": 20,
+          "result": "OK"
+        },
+        {
+          "board": "MP-01",
+          "P_kW": 85.05,
+          "pf": 0.88009,
+          "Ib_A": 139.48,
+          "device": "Q3",
+          "In_A": 200,
+          "result": "OK"
+        }
+      ]
+    },
+    "B": {
+      "k_theta": 1.24,
+      "f20": 0.82229,
+      "gen": {
+        "Zb_mOhm": 53.333,
+        "KG": 0.9633,
+        "IrG_A": 4330.1,
+        "Ik_sust_kA": 12.99
+      },
+      "elements": {
+        "G1": {
+          "Rmax": 0.51376,
+          "Xmax": 7.7064,
+          "Rmin": 0.53333,
+          "Xmin": 17.778
+        },
+        "W0": {
+          "R20": 0.048,
+          "X": 0.066
+        },
+        "TU1": {
+          "Z": 3.0476,
+          "R75": 0.4515,
+          "R20": 0.37127,
+          "X": 3.014
+        },
+        "T1": {
+          "Z": 9.6,
+          "R75": 1.76,
+          "R20": 1.4472,
+          "X": 9.4373
+        },
+        "C1": {
+          "R20": 0.00059821,
+          "X": 0.00079339
+        }
+      },
+      "cables": {
+        "C2": {
+          "R20": 2.7898,
+          "RN20": 2.7898,
+          "X": 2.96
+        },
+        "C3": {
+          "R20": 1.984,
+          "RN20": 1.984,
+          "X": 1.28
+        },
+        "C4A": {
+          "R20": 31.11,
+          "RN20": 31.11,
+          "X": 1.53
+        },
+        "C4B": {
+          "R20": 17.385,
+          "RN20": 17.385,
+          "X": 0.855
+        },
+        "C4C": {
+          "R20": 10.065,
+          "RN20": 10.065,
+          "X": 0.495
+        },
+        "C4D": {
+          "R20": 47.58,
+          "RN20": 47.58,
+          "X": 2.34
+        },
+        "C5": {
+          "R20": 192.66,
+          "RN20": 192.66,
+          "X": 2.6
+        }
+      },
+      "faults": {
+        "F0": {
+          "Rmax": 0.51376,
+          "Xmax": 7.7064,
+          "Zmax": 7.7235,
+          "Ik_max_kA": 31.396,
+          "R_X": 0.066667,
+          "kappa": 1.8224,
+          "ip_kA": 80.914,
+          "Rmin": 0.53333,
+          "Xmin": 17.778,
+          "Zmin": 17.786,
+          "Ik_min_kA": 12.335
+        },
+        "F0A": {
+          "Rmax": 0.46651,
+          "Xmax": 5.3932,
+          "Zmax": 5.4133,
+          "Ik_max_kA": 44.794,
+          "R_X": 0.0865,
+          "kappa": 1.776,
+          "ip_kA": 112.51,
+          "Rmin": 1.0532,
+          "Xmin": 20.858,
+          "Zmin": 20.884,
+          "Ik_min_kA": 10.505
+        },
+        "F1": {
+          "Rmax": 1.9143,
+          "Xmax": 14.831,
+          "Zmax": 14.954,
+          "Ik_max_kA": 16.215,
+          "R_X": 0.12908,
+          "kappa": 1.6854,
+          "ip_kA": 38.648,
+          "Rmin": 2.8485,
+          "Xmin": 30.296,
+          "Zmin": 30.429,
+          "Ik_min_kA": 7.2099
+        },
+        "F2": {
+          "Rmax": 4.7041,
+          "Xmax": 17.791,
+          "Zmax": 18.403,
+          "Ik_max_kA": 13.177,
+          "R_X": 0.26441,
+          "kappa": 1.4633,
+          "ip_kA": 27.269,
+          "Rmin": 6.3079,
+          "Xmin": 33.256,
+          "Zmin": 33.849,
+          "Ik_min_kA": 6.4816
+        },
+        "F3": {
+          "Rmax": 6.6881,
+          "Xmax": 19.071,
+          "Zmax": 20.21,
+          "Ik_max_kA": 11.998,
+          "R_X": 0.35069,
+          "kappa": 1.3622,
+          "ip_kA": 23.115,
+          "Rmin": 8.7681,
+          "Xmin": 34.536,
+          "Zmin": 35.631,
+          "Ik_min_kA": 6.1573
+        },
+        "F4A": {
+          "Rmax": 37.798,
+          "Xmax": 20.601,
+          "Zmax": 43.048,
+          "Ik_max_kA": 5.633,
+          "R_X": 1.8347,
+          "kappa": 1.024,
+          "ip_kA": 8.1573,
+          "Rmin": 47.344,
+          "Xmin": 36.066,
+          "Zmin": 59.517,
+          "Ik_min_kA": 3.6862
+        },
+        "F4B": {
+          "Rmax": 24.073,
+          "Xmax": 19.926,
+          "Zmax": 31.25,
+          "Ik_max_kA": 7.7595,
+          "R_X": 1.2081,
+          "kappa": 1.0461,
+          "ip_kA": 11.48,
+          "Rmin": 30.325,
+          "Xmin": 35.391,
+          "Zmin": 46.606,
+          "Ik_min_kA": 4.7074
+        },
+        "F4C": {
+          "Rmax": 16.753,
+          "Xmax": 19.566,
+          "Zmax": 25.759,
+          "Ik_max_kA": 9.4138,
+          "R_X": 0.85623,
+          "kappa": 1.0951,
+          "ip_kA": 14.579,
+          "Rmin": 21.249,
+          "Xmin": 35.031,
+          "Zmin": 40.972,
+          "Ik_min_kA": 5.3548
+        },
+        "F4D": {
+          "Rmax": 54.268,
+          "Xmax": 21.411,
+          "Zmax": 58.339,
+          "Ik_max_kA": 4.1565,
+          "R_X": 2.5346,
+          "kappa": 1.0205,
+          "ip_kA": 5.9986,
+          "Rmin": 67.767,
+          "Xmin": 36.876,
+          "Zmin": 77.151,
+          "Ik_min_kA": 2.8437
+        }
+      },
+      "phaseNeutral": {
+        "F4A": {
+          "Ik1_max_kA": 3.0985,
+          "Ik1_min_kA": 2.1739
+        },
+        "F4B": {
+          "Ik1_max_kA": 4.6128,
+          "Ik1_min_kA": 3.1088
+        },
+        "F4C": {
+          "Ik1_max_kA": 6.0839,
+          "Ik1_min_kA": 3.9069
+        },
+        "F4D": {
+          "Ik1_max_kA": 2.1997,
+          "Ik1_min_kA": 1.5713
+        },
+        "F5": {
+          "Ik1_max_kA": 0.52705,
+          "Ik1_min_kA": 0.38384
+        }
+      },
+      "devices": [
+        {
+          "id": "Q1",
+          "duty_Ik_kA": 16.215,
+          "duty_ip_kA": 38.648,
+          "breaking": "OK",
+          "making": "OK",
+          "Ik_min_protected_kA": 7.2099,
+          "sensitivity_ratio": 1.5021,
+          "sensitivity": "OK"
+        },
+        {
+          "id": "Q2",
+          "duty_Ik_kA": 16.215,
+          "duty_ip_kA": 38.648,
+          "breaking": "OK",
+          "making": "OK",
+          "Ik_min_protected_kA": 6.4816,
+          "sensitivity_ratio": 2.5926,
+          "sensitivity": "OK"
+        },
+        {
+          "id": "Q3",
+          "duty_Ik_kA": 13.177,
+          "duty_ip_kA": 27.269,
+          "breaking": "OK",
+          "making": "OK",
+          "Ik_min_protected_kA": 6.1573,
+          "sensitivity_ratio": 3.0786,
+          "sensitivity": "OK"
+        },
+        {
+          "id": "Q4A",
+          "duty_Ik_kA": 11.998,
+          "duty_ip_kA": 23.115,
+          "breaking": "OK",
+          "making": "OK",
+          "Ik_min_protected_kA": 3.6862,
+          "sensitivity_ratio": 7.3725,
+          "sensitivity": "OK"
+        },
+        {
+          "id": "Q4B",
+          "duty_Ik_kA": 11.998,
+          "duty_ip_kA": 23.115,
+          "breaking": "OK",
+          "making": "OK",
+          "Ik_min_protected_kA": 4.7074,
+          "sensitivity_ratio": 14.711,
+          "sensitivity": "OK"
+        },
+        {
+          "id": "Q4C",
+          "duty_Ik_kA": 11.998,
+          "duty_ip_kA": 23.115,
+          "breaking": "OK",
+          "making": "OK",
+          "Ik_min_protected_kA": 5.3548,
+          "sensitivity_ratio": 13.387,
+          "sensitivity": "OK"
+        },
+        {
+          "id": "Q4D",
+          "duty_Ik_kA": 11.998,
+          "duty_ip_kA": 23.115,
+          "breaking": "OK",
+          "making": "OK",
+          "Ik_min_protected_kA": 2.8437,
+          "sensitivity_ratio": 5.6874,
+          "sensitivity": "OK"
+        },
+        {
+          "id": "Q5",
+          "duty_Ik_kA": 5.633,
+          "duty_ip_kA": 8.1573,
+          "breaking": "OK",
+          "making": "n/a",
+          "Ik_min_protected_kA": 0.38384,
+          "sensitivity_ratio": 3.8384,
+          "sensitivity": "OK"
+        }
+      ],
+      "adiabatic": [
+        {
+          "cable": "C2",
+          "I_origin_kA": 16.215,
+          "t_s": 0.01,
+          "S_min_mm2": 11.339,
+          "S_mm2": 240,
+          "k2S2_A2s": 1177900000,
+          "letThrough_A2s": null,
+          "result": "OK"
+        },
+        {
+          "cable": "C3",
+          "I_origin_kA": 13.177,
+          "t_s": 0.01,
+          "S_min_mm2": 9.2145,
+          "S_mm2": 150,
+          "k2S2_A2s": 460100000,
+          "letThrough_A2s": null,
+          "result": "OK"
+        },
+        {
+          "cable": "C4A",
+          "I_origin_kA": 11.998,
+          "t_s": 0.01,
+          "S_min_mm2": 8.3905,
+          "S_mm2": 10,
+          "k2S2_A2s": 2044900,
+          "letThrough_A2s": null,
+          "result": "OK"
+        },
+        {
+          "cable": "C4B",
+          "I_origin_kA": 11.998,
+          "t_s": 0.01,
+          "S_min_mm2": 8.3905,
+          "S_mm2": 10,
+          "k2S2_A2s": 2044900,
+          "letThrough_A2s": null,
+          "result": "OK"
+        },
+        {
+          "cable": "C4C",
+          "I_origin_kA": 11.998,
+          "t_s": 0.01,
+          "S_min_mm2": 8.3905,
+          "S_mm2": 10,
+          "k2S2_A2s": 2044900,
+          "letThrough_A2s": null,
+          "result": "OK"
+        },
+        {
+          "cable": "C4D",
+          "I_origin_kA": 11.998,
+          "t_s": 0.01,
+          "S_min_mm2": 8.3905,
+          "S_mm2": 10,
+          "k2S2_A2s": 2044900,
+          "letThrough_A2s": null,
+          "result": "OK"
+        },
+        {
+          "cable": "C5",
+          "I_origin_kA": 5.633,
+          "t_s": 0.01,
+          "S_min_mm2": 3.9391,
+          "S_mm2": 2.5,
+          "k2S2_A2s": 127810,
+          "letThrough_A2s": 25000,
+          "result": "OK (let-through I²t)"
+        }
+      ],
+      "loads": [
+        {
+          "board": "SDB-A",
+          "Ib_A": 45.707,
+          "device": "Q4A",
+          "In_A": 50,
+          "result": "OK"
+        },
+        {
+          "board": "SDB-B",
+          "Ib_A": 29.717,
+          "device": "Q4B",
+          "In_A": 32,
+          "result": "OK"
+        },
+        {
+          "board": "SDB-C",
+          "Ib_A": 35.66,
+          "device": "Q4C",
+          "In_A": 40,
+          "result": "OK"
+        },
+        {
+          "board": "SDB-D",
+          "Ib_A": 44.103,
+          "device": "Q4D",
+          "In_A": 50,
+          "result": "OK"
+        },
+        {
+          "board": "OUT-A1",
+          "Ib_A": 14.586,
+          "device": "Q5",
+          "In_A": 20,
+          "result": "OK"
+        },
+        {
+          "board": "MP-01",
+          "P_kW": 85.05,
+          "pf": 0.88009,
+          "Ib_A": 139.48,
+          "device": "Q3",
+          "In_A": 200,
+          "result": "OK"
+        }
+      ]
+    }
+  },
+  "tolerance": {
+    "fault_currents_pct": 0.5,
+    "impedances_pct": 0.5
+  }
+}

@@ -4,6 +4,7 @@ import { paperOf, viewportMap } from '../../model/fileLayouts';
 import { BAR_ALPHA, emPerCap, READ_PX, textBar, widthPerPx } from '../../model/cadTextScreen';
 import { insidePolygon } from '../../model/viewportClip';
 import { sanitizeSvgFragment } from '../../util/sanitize';
+import { useOwnerWindow } from '../detached/ownerWindow';
 
 /** A layout of the drawing (paper space) in Design CAD, the file's own or one made here: its paper with a shadow, the
  * printable area dashed and trim marks at the corners (on screen only), what is drawn on the paper, and the model
@@ -64,6 +65,7 @@ export function CadFilePaper({ layout, model, layersOn, design, onDblClick, onCo
   onContext?: (vp: number | null, x: number, y: number) => void;
   edit?: PaperEdit;
 }) {
+  const ow = useOwnerWindow();
   const host = useRef<HTMLDivElement>(null);
   const cv = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState<Pt>([0, 0]);
@@ -97,7 +99,7 @@ export function CadFilePaper({ layout, model, layersOn, design, onDblClick, onCo
   useEffect(() => {
     const c = cv.current;
     if (!c || !size[0] || !size[1]) return;
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = ow.devicePixelRatio || 1;
     c.width = Math.round(size[0] * dpr); c.height = Math.round(size[1] * dpr);
     const ctx = c.getContext('2d');
     if (!ctx) return;

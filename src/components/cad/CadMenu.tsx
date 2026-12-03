@@ -3,6 +3,7 @@ import { Check, ChevronRight } from 'lucide-react';
 import type { CtxEntry, CtxHead, CtxItem } from './cadContextMenu';
 import { MENU_ICONS } from './cadMenuIcons';
 import { useListPlace, useMenuPlace } from './cadMenuPlace';
+import { isButton } from '../detached/ownerWindow';
 
 /** Design CAD: the right-click menu on the drawing (cadContextMenu.ts and its siblings build the entries): a header
  * naming what is picked, rows with the ribbon's icon and the key on the right, checks for switches that are on, and
@@ -27,7 +28,7 @@ export default function CadMenu({ left, top, head, items, label, onPick, onClose
     if (el) enabled(el)[0]?.focus({ preventScroll: true });
   }, [focusReq]);
 
-  const enabled = (el: HTMLElement) => [...el.children].filter((c): c is HTMLButtonElement => c instanceof HTMLButtonElement && !c.disabled);
+  const enabled = (el: HTMLElement) => [...el.children].filter((c): c is HTMLButtonElement => isButton(c) && !c.disabled);
   const levelOf = (el: Element | null) => { const l = el?.closest('[data-lvl]'); return l ? { el: l as HTMLElement, lvl: Number(l.getAttribute('data-lvl')) } : null; };
   const run = (x: CtxItem) => { if (!x.off) onPick(x); };
   /** Opens the list of a row: level 0 rows open the first list, rows of that list the second. */
