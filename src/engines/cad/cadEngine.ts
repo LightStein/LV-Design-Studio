@@ -264,10 +264,15 @@ function fileLayouts(json: string | undefined, papers: ({ info: string; segs: Fl
   });
 }
 
+/** The document the browser's file picker is made in: the window Design CAD is drawn in (a browser lets a window open
+ * a picker only from its own click). The page sets it while it shows. */
+let pickerDoc: Document | null = null;
+export function setPickerDocument(d: Document | null) { pickerDoc = d; }
+
 /** The browser's file picker for one DWG / DXF (or DWT, with `templates`); null when cancelled. */
 function pickFile(templates = false): Promise<File | null> {
   return new Promise((resolve) => {
-    const input = document.createElement('input');
+    const input = (pickerDoc ?? document).createElement('input');
     input.type = 'file';
     input.accept = templates ? '.dwg,.dxf,.dwt' : '.dwg,.dxf';
     input.addEventListener('change', () => resolve(input.files?.[0] ?? null), { once: true });

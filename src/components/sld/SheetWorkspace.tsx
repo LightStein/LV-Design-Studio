@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import { Modal } from '../ui';
 import { ask, askForm, askText } from '../ConfirmDialog';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useOwnerWindow } from '../detached/ownerWindow';
 import { createPortal } from 'react-dom';
 import type { Project } from '../../types';
 import type { CalcRun } from '../../calc/runs';
@@ -52,6 +53,7 @@ export function SheetList({ project, active, selectedBoardId, onActive, onChange
   project: Project; active: string | null; selectedBoardId: string | null; run?: CalcRun;
   onActive: (id: string | null) => void; onChange: (p: Project) => void; onStatus: (m: string) => void;
 }) {
+  const ow = useOwnerWindow();
   const set = setOf(project);
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
   const [addOpen, setAddOpen] = useState(false);
@@ -162,7 +164,7 @@ export function SheetList({ project, active, selectedBoardId, onActive, onChange
       {menu && (
         <>
           <div className="st-cover" onClick={close} onContextMenu={(e) => { e.preventDefault(); close(); }} />
-          <div className="dw-menu st-ctx" style={{ left: menu.x, top: Math.max(8, Math.min(menu.y, window.innerHeight - 340)) }}>
+          <div className="dw-menu st-ctx" style={{ left: menu.x, top: Math.max(8, Math.min(menu.y, ow.innerHeight - 340)) }}>
             <button onClick={() => act('rename', menu.id)}>Rename…</button>
             <button onClick={() => act('number', menu.id)}>Drawing number…</button>
             <button onClick={() => act('dup', menu.id)}>Duplicate</button>
@@ -197,6 +199,7 @@ export function SheetWorkspace({ project, run, sheetId, design, settingsHost, ui
   bare?: boolean;
   overlay?: PaperOverlay;
 }) {
+  const ow = useOwnerWindow();
   const [frameEl, setFrameEl] = useState<HTMLIFrameElement | null>(null);
   const [loaded, setLoaded] = useState(0);
   const set = setOf(project);
@@ -207,7 +210,7 @@ export function SheetWorkspace({ project, run, sheetId, design, settingsHost, ui
   const [publish, setPublish] = useState(false);
   const [plotDlg, setPlotDlg] = useState<'page' | 'pens' | 'preview' | null>(null);
   const host = useRef<HTMLDivElement>(null);
-  const space = useSpaceHeld(); // Space + drag pans, with any markup tool
+  const space = useSpaceHeld(ow); // Space + drag pans, with any markup tool
   const [hostW, setHostW] = useState(900);
   const [hostH, setHostH] = useState(600);
   const save = (next: DrawingSet) => onChange({ ...project, drawingSet: next });
@@ -239,8 +242,8 @@ export function SheetWorkspace({ project, run, sheetId, design, settingsHost, ui
         if (t) { setTool(t.tool); if (t.tool !== 'select') setSelId(null); }
       }
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    ow.addEventListener('keydown', onKey);
+    return () => ow.removeEventListener('keydown', onKey);
   });
 
   // Redraw the page when the design or this sheet changes (debounced). The content hash `key` decides

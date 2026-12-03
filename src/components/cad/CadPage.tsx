@@ -43,7 +43,7 @@ import { attachLabel, attachOf, noteAttached, noteBox, noteWithWidth, parseAttac
 import { ATT_DRAFT, AttDefDialog, AttEditDialog, AttPromptDialog, BlockDialog, DIALOG_TOOLS, DimStyleDialog, EditDialog, MleaderStyleDialog, PointStyleDialog, TextStyleDialog, type AttDraft, type BlockDraft } from './CadDialogs';
 import { autoDimGap, breaksDim, ordDatumOf, ordinateDir, withOrdDatum, dimBreaksAt, dimTextAlong, dimTextAngle, dimTextAt, dimTextHome, movesDimText, styleTextAlong, withBreaks, dimDirFor, dimLayerOf, dimLayerSetting, dimPicksObject, pickedDimStyle, qdimPointsOf, qdimPointsOfDrawing, quickDims, restyledDims, spacedDims, USE_CURRENT, withDimLayer, type QdimMode } from '../../model/cadDimTools';
 import { currentDimStyle, currentMleaderStyle, currentTextStyle, dimLookOf, mleaderStylesOf, mleaderStylesToStore, dimStandardAsBefore, dimStylesOf, dimStylesToStore, lookOf, STANDARD, textStylesOf, textStylesToStore } from '../../model/cadStyles';
-import { blockInsertsOf, chooseDrawing, drawingWithDevices, explodeObjects, openDrawing, readRefGeometry, refGeometryOf, reopenDrawing, sampleDrawing, type CadObject, type CadView, type DeviceOut } from '../../engines/cad/cadEngine';
+import { blockInsertsOf, chooseDrawing, setPickerDocument, drawingWithDevices, explodeObjects, openDrawing, readRefGeometry, refGeometryOf, reopenDrawing, sampleDrawing, type CadObject, type CadView, type DeviceOut } from '../../engines/cad/cadEngine';
 import { planSymbolShapes, symbolBox } from '../../model/planSymbols';
 import type { ShapeOut } from '../../model/cadSketch';
 import { newDrawingDxf, newDrawingName } from '../../model/cadNewDrawing';
@@ -155,6 +155,7 @@ import { DrawnSelectionPanel, ED_START, EditToolPanel, kindOf, SketchToolbar, ty
 import { arrayPolar, arrayRect, breakAt, chamfer, crossingsOf, edgesFor, explode, extend, extendPiece, fillet, gripMoved, gripsOf, isPath, join, aligned, alignOf, mirrored, offset, scaled, reachesOf, sketchInWindow, stretched, stretchPoints, throughDistance, trim, trimPiece, type Edit } from '../../model/cadEdit';
 import { ArrayPanel, ARL_START, MatchPanel, MATCH_START, SelectionPanel, type ArlSettings, type MatchSettings } from './DeviceEditPanel';
 import { alongLine, arranged, circuitAfter, copyDevices, deleteDevices, editsFor, inWindow, matchDevice, moveDevices, onBoard, placeAlong, renameBoard, replaceDevices, replacements, rotateDevices, toCircuit, typeOf, type DeviceEdit } from '../../model/deviceEdit';
+import { isEl, isInput, isSelect, isTextArea, useOwnerWindow } from '../detached/ownerWindow';
 
 type Pt = [number, number];
 /** What Edit hatch asks of a click: the pattern's origin, an island to keep clear (add) or hatch again (remove), a hatch to copy. */
@@ -398,10 +399,14 @@ const DRAW_TOOLS: CadTool[] = ['point', 'line', 'xline', 'ray', 'pline', 'tray',
 const NO_ALIASES: OwnAliases = {};
 const NO_KEYS: OwnKeys = {};
 
-export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run: calcRun, onSheet, draft = DRAFT_DEFAULTS, autosaveMin = 2, onPrefs, aliases = NO_ALIASES, keys = NO_KEYS, appPrefs, folders, onOutput, onUndo, onRedo, canUndo = false, canRedo = false, undoLabel, redoLabel, onShow }: {
+export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run: calcRun, onSheet, draft = DRAFT_DEFAULTS, autosaveMin = 2, onPrefs, aliases = NO_ALIASES, keys = NO_KEYS, appPrefs, folders, onOutput, onUndo, onRedo, canUndo = false, canRedo = false, undoLabel, redoLabel, onShow, onDetach, onDock }: {
   cad: CadState;
   /** Opens a board's load schedule, the SLD, the riser, the cable schedule or the ELV page (the right-click menus). */
   onShow?: (s: CadShow) => void;
+  /** In the main window: moves Design CAD to a window of its own. */
+  onDetach?: () => void;
+  /** In Design CAD's own window: puts it back in the main window. */
+  onDock?: () => void;
   /** The project's undo and redo (UNDO, REDO and the right-click menu). */
   onUndo?: () => void;
   onRedo?: () => void;
@@ -434,6 +439,8 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
   /** Page setup: the layout's sheet in Sheets. */
   onSheet?: (sheetId: string) => void;
 }) {
+  const ow = useOwnerWindow();
+  useEffect(() => { setPickerDocument(ow.document); return () => setPickerDocument(null); }, [ow]); // the web file picker opens in the window shown
   const paperTool = sheetUi?.setTool;
   const onPlot = (id: string) => void exportDrawingSet(project, setOf(project), calcRun, false, onStatus, [id], false);
   const { view, tool } = cad;
@@ -669,13 +676,13 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
   const [hatchPick, setHatchPick] = useState<'point' | 'select' | 'origin' | 'match'>('point');
   const [stripHost, setStripHost] = useState<HTMLElement | null>(null);
   // After every commit: the ribbon (a sibling) makes or drops its host in the same commit; no change, no re-render.
-  useLayoutEffect(() => { const el = tool === 'hatch' || tool === 'hatchedit' ? document.getElementById('cad-hatch-strip-host') : null; setStripHost((h) => (h === el ? h : el)); }); // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => { const el = tool === 'hatch' || tool === 'hatchedit' ? ow.document.getElementById('cad-hatch-strip-host') : null; setStripHost((h) => (h === el ? h : el)); }); // eslint-disable-line react-hooks/exhaustive-deps
   // The ribbon may draw its host a moment after this page: look once more on the next frame.
   useEffect(() => {
     if (tool !== 'hatch' && tool !== 'hatchedit') return;
-    const id = requestAnimationFrame(() => setStripHost((h) => { const el = document.getElementById('cad-hatch-strip-host'); return h === el ? h : el; }));
-    return () => cancelAnimationFrame(id);
-  }, [tool]);
+    const id = ow.requestAnimationFrame(() => setStripHost((h) => { const el = ow.document.getElementById('cad-hatch-strip-host'); return h === el ? h : el; }));
+    return () => ow.cancelAnimationFrame(id);
+  }, [tool, ow]);
   const mpNext = useRef<string | null>(null);
   const heNext = useRef<{ ids: string[]; phase: HePhase | null } | null>(null);
   // BOUNDARY: whether islands get their own polylines.
@@ -751,8 +758,8 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
     e.preventDefault();
     const x0 = e.clientX, w0 = dockState.w, sign = dockSide === 'left' ? 1 : -1;
     const move = (ev: PointerEvent) => setDock({ w: Math.max(DOCK_MIN, Math.min(DOCK_MAX, Math.round(w0 + sign * (ev.clientX - x0)))) });
-    const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
-    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
+    const up = () => { ow.removeEventListener('pointermove', move); ow.removeEventListener('pointerup', up); };
+    ow.addEventListener('pointermove', move); ow.addEventListener('pointerup', up);
   };
   const closeNow = (views?: CadView[]) => { setClosing(null); closeAfterSave.current = null; const done = cad.close(views); if (done) onStatus(done); };
   const closeDrawings = (views?: CadView[]) => {
@@ -880,10 +887,10 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
   }, [checkAfter, view, busy, levelSet, floor?.key]); // eslint-disable-line react-hooks/exhaustive-deps -- once the level's drawing is shown
   useEffect(() => {
     if (!levelMenu) return;
-    const off = (e: PointerEvent) => { if (!(e.target as Element | null)?.closest('.cad-menu')) setLevelMenu(null); };
-    window.addEventListener('pointerdown', off, true);
-    return () => window.removeEventListener('pointerdown', off, true);
-  }, [levelMenu]);
+    const off = (e: PointerEvent) => { if (!(e.target as Element | null)?.closest?.('.cad-menu')) setLevelMenu(null); };
+    ow.addEventListener('pointerdown', off, true);
+    return () => ow.removeEventListener('pointerdown', off, true);
+  }, [levelMenu, ow]);
   // Show level below: the plan under the one shown, read like a reference and drawn in grey, lined up by the base points.
   // Kept per computer.
   const [belowOn, setBelowOn] = useState(() => { try { return localStorage.getItem('lvds.cad.levelBelow') === '1'; } catch { return false; } });
@@ -1288,9 +1295,9 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
     if (tool !== 'trim' && tool !== 'extend') return;
     const key = (e: KeyboardEvent) => { if (e.key === 'Shift') setShiftOn(e.type === 'keydown'); };
     const off = () => setShiftOn(false);
-    window.addEventListener('keydown', key); window.addEventListener('keyup', key); window.addEventListener('blur', off);
-    return () => { window.removeEventListener('keydown', key); window.removeEventListener('keyup', key); window.removeEventListener('blur', off); off(); };
-  }, [tool]);
+    ow.addEventListener('keydown', key); ow.addEventListener('keyup', key); ow.addEventListener('blur', off);
+    return () => { ow.removeEventListener('keydown', key); ow.removeEventListener('keyup', key); ow.removeEventListener('blur', off); off(); };
+  }, [tool, ow]);
   const change = (next: Project, message: string, keep = false) => {
     // A hatch that lost its boundary in this change says so.
     const lost = view ? lostAssociation(sketchOf(project, view.file), sketchOf(next, view.file)) : 0;
@@ -1303,13 +1310,13 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
   const xr = useCadRefs({ project, view, tabOf: cad.tabOf, change, say: cad.say });
   // XCOMPARE: the lines removed (the theme's bad colour, red) and added (its ok colour, green) over the references.
   const cmpRefs = useMemo(() => {
-    const tone = (name: string, fallback: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+    const tone = (name: string, fallback: string) => ow.getComputedStyle(ow.document.documentElement).getPropertyValue(name).trim() || fallback;
     const below = belowPlaced ? [{ segs: belowPlaced.segs, segLayers: new Uint16Array(belowPlaced.segs.length / 4), colours: [tone('--mut', 'grey')], fade: 70 }] : [];
     if (!cmp) return below.length ? [...xr.placed, ...below] : xr.placed;
     return [...xr.placed, ...below,
       { segs: cmp.d.removed, segLayers: new Uint16Array(cmp.d.removed.length / 4), colours: [tone('--bad', 'red')], fade: 0 },
       { segs: cmp.d.added, segLayers: new Uint16Array(cmp.d.added.length / 4), colours: [tone('--ok', 'green')], fade: 0 }];
-  }, [xr.placed, cmp, belowPlaced]);
+  }, [xr.placed, cmp, belowPlaced, ow]);
   const snapRef = snapOnce ? (x: number, y: number, r: number) => { const q = xr.snap(x, y, r); return q && q.kind & snapBit ? q : undefined; } : xr.snap;
 
   // Layer palette (LM): the drawing's layer record (current layer, layers added, states), its rows, and the changes made
@@ -5601,7 +5608,7 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
     void contextAt(at, k > 0 ? 1 / k : 1e-3, ts(at), false, true);
   }
   keyRef.current = (e: KeyboardEvent) => {
-    const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement;
+    const typing = isInput(e.target) || isTextArea(e.target) || isSelect(e.target);
     const mods = e.metaKey || e.ctrlKey || e.altKey;
     const fn: Record<string, keyof CadToggles> = { F3: 'osnap', F7: 'grid', F8: 'ortho', F9: 'snap', F10: 'polar', F11: 'otrack', F12: 'dyn' };
     // A key of the user's own (Options → Shortcuts & aliases), before the standard keys: F8 with Shift is the user's
@@ -5616,16 +5623,16 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
       if (act === 'grid') cad.cycleGrid();
       else if (act === 'osnap' || act === 'ortho' || act === 'snap' || act === 'polar' || act === 'otrack' || act === 'dyn' || act === 'lwt') cad.toggle(act);
       else if (act === 'properties') setShowProps((v) => !v);
-      else if (e.target instanceof Element && e.target.closest('[aria-modal="true"], [role="dialog"]')) return;
+      else if (isEl(e.target) && e.target.closest('[aria-modal="true"], [role="dialog"]')) return;
       else if (act === 'help' || act === 'history') { if (!typing || e.target === input.current) setLog(log === act ? null : act); }
       else if (!typing || (e.target === input.current && !cmd.trim())) run(commandFullName(ownCmd));
       return;
     }
     if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key === '1') { e.preventDefault(); setShowProps((v) => !v); return; }
-    if ((e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) && !typing && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target instanceof Element && e.target.closest('[aria-modal="true"], [role="dialog"]'))) { e.preventDefault(); if (!e.repeat) menuFromKeyboard(); return; }
+    if ((e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) && !typing && !e.ctrlKey && !e.metaKey && !e.altKey && !(isEl(e.target) && e.target.closest('[aria-modal="true"], [role="dialog"]'))) { e.preventDefault(); if (!e.repeat) menuFromKeyboard(); return; }
     if (fn[e.key]) { e.preventDefault(); if (fn[e.key] === 'grid') cad.cycleGrid(); else cad.toggle(fn[e.key]); return; }
     // Keys in a dialog over the page (the layer manager, references…) are the dialog's.
-    if (e.defaultPrevented || (e.target instanceof Element && e.target.closest('[aria-modal="true"], [role="dialog"]'))) return;
+    if (e.defaultPrevented || (isEl(e.target) && e.target.closest('[aria-modal="true"], [role="dialog"]'))) return;
     // Add device with its circuit full: Tab goes on to the next circuit with room.
     if (e.key === 'Tab' && !mods && !e.shiftKey && tool === 'dev' && devNext && (!typing || (e.target === input.current && !input.current.value))) {
       e.preventDefault();
@@ -5646,8 +5653,8 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
     // picked Ctrl+C leaves the page's text selection to copy).
     const ck = e.key.toLowerCase();
     // Ctrl/⌘+A: SELECTALL (a field keeps its own).
-    if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && !typing && ck === 'a' && view && !(e.target instanceof Element && e.target.closest('[contenteditable="true"]'))) { e.preventDefault(); if (!e.repeat) run('SELECTALL'); return; }
-    if ((e.metaKey || e.ctrlKey) && !e.altKey && !typing && (ck === 'c' || ck === 'v' || ck === 'x') && !(e.target instanceof Element && e.target.closest('[contenteditable="true"]'))) {
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && !typing && ck === 'a' && view && !(isEl(e.target) && e.target.closest('[contenteditable="true"]'))) { e.preventDefault(); if (!e.repeat) run('SELECTALL'); return; }
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && !typing && (ck === 'c' || ck === 'v' || ck === 'x') && !(isEl(e.target) && e.target.closest('[contenteditable="true"]'))) {
       if ((ck === 'c' || ck === 'x') && !pickedSk.length && !pickedItems.length) return;
       e.preventDefault();
       if (e.repeat) return;
@@ -5660,7 +5667,7 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
     if ((e.key === 'Delete' || e.key === 'Backspace') && !typing && (selectedItem || selSketch || many || pickedDw.length)) { e.preventDefault(); removeSelected(); return; }
     // Enter or Space on the drawing (not on a button, a field or a palette) works as Enter on the empty command line:
     // Enter at once, Space when it is let go (see spaceTap); once per press.
-    const onControl = e.target instanceof Element && !!e.target.closest('button, a, [role="tab"], [role="menuitem"], [contenteditable="true"], .cad-lpal, .cad-ppal');
+    const onControl = isEl(e.target) && !!e.target.closest('button, a, [role="tab"], [role="menuitem"], [contenteditable="true"], .cad-lpal, .cad-ppal');
     if (e.key === ' ' && spaceMode !== 'text' && !typing && !onControl && !mods) {
       e.preventDefault();
       if (!e.repeat) spaceTap.current = { dragged: false, repeated: false }; else if (spaceTap.current) spaceTap.current.repeated = true;
@@ -5685,16 +5692,16 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
     // A press of the mouse while Space is down pans: then Space is not Enter.
     const press = () => { if (spaceTap.current) spaceTap.current.dragged = true; };
     const blur = () => { spaceTap.current = null; };
-    window.addEventListener('keydown', key);
-    window.addEventListener('keyup', up);
-    window.addEventListener('mousedown', press, true);
-    window.addEventListener('pointerdown', press, true);
-    window.addEventListener('blur', blur);
+    ow.addEventListener('keydown', key);
+    ow.addEventListener('keyup', up);
+    ow.addEventListener('mousedown', press, true);
+    ow.addEventListener('pointerdown', press, true);
+    ow.addEventListener('blur', blur);
     return () => {
-      window.removeEventListener('keydown', key); window.removeEventListener('keyup', up);
-      window.removeEventListener('mousedown', press, true); window.removeEventListener('pointerdown', press, true); window.removeEventListener('blur', blur);
+      ow.removeEventListener('keydown', key); ow.removeEventListener('keyup', up);
+      ow.removeEventListener('mousedown', press, true); ow.removeEventListener('pointerdown', press, true); ow.removeEventListener('blur', blur);
     };
-  }, []);
+  }, [ow]);
 
   // Trim and Extend before the click: the piece the click would cut away, or the length it would add up to the line it
   // meets (with Shift held, the other one). Where the edges cross the line under the cursor, and where its ends would
@@ -6213,7 +6220,7 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
   return (
     <section className="cad" ref={page}>
       {hatchStrip && (stripHost ? createPortal(hatchStrip, stripHost) : <div className="hatch-strip-inline">{hatchStrip}</div>)}
-      <CadTabs cad={cad} project={project} busy={busy} onOpen={openFile} onClose={closeDrawings} />
+      <CadTabs cad={cad} project={project} busy={busy} onOpen={openFile} onClose={closeDrawings} onDetach={onDetach} onDock={onDock} />
       <div className="cad-work" style={{ gridTemplateColumns: workColumns }}>
         {dockSide === 'left' ? dock : info}
         {cad.showBlocks && view && (

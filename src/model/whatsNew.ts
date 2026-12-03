@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.345', date: '2026-12-03',
+    items: [
+      { title: 'Design CAD in its own window', text: 'Right-click a drawing tab and choose Move to new window, or use the button at the end of the tab row. The window holds the Design CAD tools and the drawing, so it can go on a second screen. Put back in main window, or closing the window, brings it back. Show on plan from the SLD brings the window forward.' },
+    ]
+  },
+  {
     version: '2.343', date: '2026-12-03',
     items: [
       { title: 'Design CAD: blocks with moved attribute text show one grip', text: 'A block of the opened drawing whose attribute text was moved now also shows one grip at its base point; the text stays where it was.' }

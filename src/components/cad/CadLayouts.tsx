@@ -6,6 +6,7 @@ import { boxFrom, insideVp, isLocked, patchViewport, scalesOf, vpId, vpName, wit
 import { TABLE_WIDTHS, tableName, type PlacedTable, type TableKind } from '../../model/sheetTables';
 import type { PaperOverlay } from '../sld/SheetWorkspace';
 import type { Project } from '../../types';
+import { useOwnerWindow } from '../detached/ownerWindow';
 
 /** Design CAD → layouts (paper space), under the drawing as in industry CAD: Model, then a tab per layout of the level
  * (its plan sheets, src/model/planViewports.ts), then + for a new one. A layout tab shows the sheet's paper (the Sheets
@@ -83,12 +84,13 @@ export function LayoutTabs({ files = [], drawings = [], layouts, active, onPick,
   onSaveTemplate?: (id: string) => void;
 }) {
   const [menu, setMenu] = useState<TabMenu | null>(null);
+  const ow = useOwnerWindow();
   useEffect(() => {
     if (!menu) return undefined;
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); setMenu(null); } };
-    window.addEventListener('keydown', esc, true);
-    return () => window.removeEventListener('keydown', esc, true);
-  }, [menu]);
+    ow.addEventListener('keydown', esc, true);
+    return () => ow.removeEventListener('keydown', esc, true);
+  }, [menu, ow]);
   const pick = (f: () => void) => { setMenu(null); f(); };
   const ctx = (m: Omit<TabMenu, 'x' | 'y'>) => (e: ReactMouseEvent) => {
     e.preventDefault();
@@ -118,7 +120,7 @@ export function LayoutTabs({ files = [], drawings = [], layouts, active, onPick,
       {menu && (
         <>
           <div className="st-cover" onClick={() => setMenu(null)} onContextMenu={(e) => { e.preventDefault(); setMenu(null); }} />
-          <div className="dw-menu st-ctx cad-tab-menu up" role="menu" aria-label={menu.s ? `Layout ${menu.s.number}` : menu.d ? `Layout ${menu.d.name}` : menu.f ? `Layout ${menu.f.name}` : 'New plan sheet'} style={{ left: Math.max(8, Math.min(menu.x, window.innerWidth - 236)), top: menu.y }}>
+          <div className="dw-menu st-ctx cad-tab-menu up" role="menu" aria-label={menu.s ? `Layout ${menu.s.number}` : menu.d ? `Layout ${menu.d.name}` : menu.f ? `Layout ${menu.f.name}` : 'New plan sheet'} style={{ left: Math.max(8, Math.min(menu.x, ow.innerWidth - 236)), top: menu.y }}>
             {onNew && <><button role="menuitem" autoFocus onClick={() => pick(onNew)}>New layout <span className="m">LAYOUT</span></button>{onTemplates && <button role="menuitem" onClick={() => pick(onTemplates)}>From template…</button>}{onImport && <button role="menuitem" onClick={() => pick(onImport)}>From another drawing…</button>}{onManager && <button role="menuitem" onClick={() => pick(onManager)}>Layout manager… <span className="m">LAYOUTMANAGER</span></button>}{(menu.s || menu.d || menu.f) && <hr />}</>}
             {menu.f && <>
               {onSaveTemplate && <button role="menuitem" autoFocus={!onNew} onClick={() => pick(() => onSaveTemplate(menu.f!.id))}>Save as template…</button>}
