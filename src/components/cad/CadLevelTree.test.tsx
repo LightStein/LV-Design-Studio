@@ -92,4 +92,11 @@ describe('level tree', () => {
     act(() => { rows()[0].dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 12, clientY: 34 })); });
     expect(props.onContext).toHaveBeenCalledWith(expect.objectContaining({ file: 'gf.dxf' }), { x: 12, y: 34 });
   });
+
+  it('marks a level whose folder holds a newer revision of its plan', () => {
+    render(project(), { newer: (n) => (n.file ? 'gf R2.dxf' : undefined) });
+    expect(rows()[0].textContent).toBe('G Ground0.00 mgf.dxf! newer file in folder');
+    expect(rows()[0].querySelector('[title]')?.getAttribute('title')).toBe('gf R2.dxf is a newer revision of gf.dxf');
+    expect(rows()[1].textContent).toContain('open…');
+  });
 });

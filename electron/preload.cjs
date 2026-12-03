@@ -78,6 +78,7 @@ contextBridge.exposeInMainWorld('lvds', {
     showInFolder: (file) => ipcRenderer.invoke('cad:showInFolder', file),
     sampleBytes: (name) => ipcRenderer.invoke('cad:sampleBytes', name),
     chooseBlockFolder: () => ipcRenderer.invoke('cad:chooseBlockFolder'),
+    choosePlanFolder: () => ipcRenderer.invoke('cad:choosePlanFolder'),
     listFolder: (folder) => ipcRenderer.invoke('cad:listFolder', folder),
     onPending: (cb) => {
       const listener = () => cb();

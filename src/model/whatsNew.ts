@@ -18,10 +18,28 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.334', date: '2026-12-03',
+    version: '2.337', date: '2026-12-03',
     items: [
       { title: 'Standby generator: X″d and X′d', text: 'On a board with a standby generator, type its X″d and X′d (%). A set running in parallel, the generator scenario and the changeover breaking capacity use your X″d; blank keeps 15 % and 25 %, so existing projects give the same numbers.' },
       { title: 'Fault points on an RMU and a transformer primary', text: 'Right-click an RMU or a transformer → Fault point to mark the MV side. The short circuit report gives the MV source fault level there, with the RMU checked against its rated short-time current.' }
+    ]
+  },
+  {
+    version: '2.336', date: '2026-12-03',
+    items: [
+      { title: 'Design CAD: base point and Show level below', text: 'PLANBASE sets a level\'s base point, and Show level below draws the level below in grey, lined up by the base points, to place risers and shafts.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
+    version: '2.335', date: '2026-12-03',
+    items: [
+      { title: 'Design CAD: Plans from a folder', text: 'Plans from a folder… matches a folder of level drawings to the levels by their names; the level tree marks a level whose folder holds a newer revision.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
+    version: '2.333', date: '2026-12-03',
+    items: [
+      { title: 'Short circuit sketch page removed', text: 'The SC sketch page is gone. A short-circuit-only project on the SLD is planned instead.' }
     ]
   },
   {
