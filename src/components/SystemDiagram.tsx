@@ -49,6 +49,7 @@ import { atsLines, atsOf, changeoverBreakers, isInterlocked } from '../model/cha
 import { isFitClick, KEY_STEP, PAN_STEP, useSpaceHeld, viewKey, wheelAction, ZoomChip } from './drawingView';
 import { gridLabel, rmuLabel, rmuRatings, txRatio } from '../calc/hvSupply';
 import CadMenu from './cad/CadMenu';
+import { resizeObserverOf, useOwnerWindow } from './detached/ownerWindow';
 import type { CtxItem } from './cad/cadContextMenu';
 import { sldAction, type sldMenu, type SldTarget } from '../model/sldMenu';
 import { renameProblems } from '../model/renamePanels';
@@ -723,6 +724,7 @@ export default function SystemDiagram({
     try { const h = Number(localStorage.getItem('sld.height')); return h >= 300 ? h : undefined; } catch { return undefined; }
   });
   const rootRef = useRef<HTMLDivElement>(null);
+  const ow = useOwnerWindow(); // the window this diagram is drawn in (it can be a window of its own)
   function startResize(e: React.PointerEvent) {
     e.preventDefault();
     const y0 = e.clientY;
@@ -730,12 +732,12 @@ export default function SystemDiagram({
     let h = h0;
     const move = (ev: PointerEvent) => { h = Math.max(300, Math.min(4000, h0 + ev.clientY - y0)); setHeight(h); };
     const up = () => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
+      ow.removeEventListener('pointermove', move);
+      ow.removeEventListener('pointerup', up);
       try { localStorage.setItem('sld.height', String(Math.round(h))); } catch { /* preference only */ }
     };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
+    ow.addEventListener('pointermove', move);
+    ow.addEventListener('pointerup', up);
   }
   // Without a height of the user's own, the drawing takes the room left in the
   // scrolling page (after the toolbars above and the results tabs below), so a
@@ -752,7 +754,7 @@ export default function SystemDiagram({
       const er = el.getBoundingClientRect();
       let other = 0;
       for (const c of Array.from(page.children)) {
-        const r = c.getBoundingClientRect(), cs = getComputedStyle(c);
+        const r = c.getBoundingClientRect(), cs = ow.getComputedStyle(c);
         // An auto margin reads back as the gap it fills: count at most 16 px.
         const margins = (c.contains(el) ? 0 : Math.min(16, parseFloat(cs.marginTop) || 0)) + Math.min(16, parseFloat(cs.marginBottom) || 0);
         other += margins + (c.contains(el) ? r.height - er.height : r.height);
@@ -761,25 +763,25 @@ export default function SystemDiagram({
       setAutoHeight((o) => (o !== undefined && Math.abs(o - h) < 2 ? o : h));
     };
     fit();
-    const ro = new ResizeObserver(fit);
+    const ro = new (resizeObserverOf(ow))(fit);
     ro.observe(page);
     for (const c of Array.from(page.children)) if (!c.contains(el)) ro.observe(c);
     return () => ro.disconnect();
-  }, [resizable, fullScreen, height]);
+  }, [resizable, fullScreen, height, ow]);
   useEffect(() => {
     if (!fullScreen || !onToggleFullScreen) return;
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onToggleFullScreen(); };
-    window.addEventListener('keydown', esc);
-    return () => window.removeEventListener('keydown', esc);
-  }, [fullScreen, onToggleFullScreen]);
+    ow.addEventListener('keydown', esc);
+    return () => ow.removeEventListener('keydown', esc);
+  }, [fullScreen, onToggleFullScreen, ow]);
   const svgRef = useRef<SVGSVGElement>(null);
   useEffect(() => {
     const el = svgRef.current;
     if (!el || !lod) return;
-    const ro = new ResizeObserver(() => setBox({ w: el.clientWidth, h: el.clientHeight }));
+    const ro = new (resizeObserverOf(ow))(() => setBox({ w: el.clientWidth, h: el.clientHeight }));
     ro.observe(el);
     return () => ro.disconnect();
-  }, [lod]);
+  }, [lod, ow]);
   // Screen pixels per drawing unit (the viewBox is fitted with "meet").
   const pxAt = (v: ViewBox) => (box.w && box.h ? Math.min(box.w / v.w, box.h / v.h) : 1);
   const pxPerUnit = pxAt(vb);
@@ -918,7 +920,7 @@ export default function SystemDiagram({
   // it to a busbar (reconnect) or onto another feeder (place before it).
   // Dragging the empty background still pans.
   const pick = useRef<{ item: MoveItem; label: string; px: number; py: number } | null>(null);
-  const space = useSpaceHeld(); // Space + drag pans, even over a board
+  const space = useSpaceHeld(ow); // Space + drag pans, even over a board
   const [moving, setMoving] = useState<{ label: string; x: number; y: number } | null>(null);
   // The Move tool (menu or M): pick the new place with a click; its label follows the pointer.
   const [moveTool, setMoveTool] = useState<{ item: MoveItem; label: string } | null>(null);
@@ -1007,7 +1009,7 @@ export default function SystemDiagram({
       if (!moving && Math.hypot(e.clientX - pk.px, e.clientY - pk.py) < 6) return;
       if (!moving) svg.setPointerCapture(e.pointerId);
       if (drag.current) drag.current.moved = true; // not a click
-      const t = dropTargetAt(e.clientX, e.clientY);
+      const t = dropTargetAt(e.clientX, e.clientY, ow.document);
       const ok = t && canMove(project, pk.item, t.target) ? t.key : null;
       if (ok !== hover) setHover(ok);
       const ol = !ok && pk.item.kind === 'board' && onMoveToSheet ? outlineAt(e.clientX, e.clientY) ?? null : null;
@@ -1017,7 +1019,7 @@ export default function SystemDiagram({
       return;
     }
     if (moveTool && svg) {
-      const t = dropTargetAt(e.clientX, e.clientY);
+      const t = dropTargetAt(e.clientX, e.clientY, ow.document);
       const ok = !!t && canMove(project, moveTool.item, t.target);
       const key = ok ? t!.key : null;
       if (key !== hover) setHover(key);
@@ -1060,7 +1062,7 @@ export default function SystemDiagram({
     const pk = pick.current;
     pick.current = null;
     if (pk && moving) {
-      const t = dropTargetAt(e.clientX, e.clientY);
+      const t = dropTargetAt(e.clientX, e.clientY, ow.document);
       setMoving(null);
       setHover(null);
       if (t && canMove(project, pk.item, t.target)) onMoveItem?.(pk.item, t.target);
@@ -1128,7 +1130,7 @@ export default function SystemDiagram({
   const armed = useSyncExternalStore(subscribeArmedItem, getArmedItem, getArmedItem);
   useEffect(() => subscribeArmedItem(() => { if (!getArmedItem()) { setHover(null); setInsertAt(null); } }), []);
   const armedAt = (item: PaletteItem, x: number, y: number) => {
-    const t = dropTargetAt(x, y) ?? { key: 'canvas', target: { type: 'canvas' } as DropTarget };
+    const t = dropTargetAt(x, y, ow.document) ?? { key: 'canvas', target: { type: 'canvas' } as DropTarget };
     if (!canDrop(project, item, t.target)) return null;
     const ins = t.target.type === 'bus' && addsWay(item) ? busInsert(t.target.boardId, x) : undefined;
     return { key: t.key, ins: ins ?? null, target: ins?.before && t.target.type === 'bus' ? { ...t.target, before: ins.before } : t.target };
@@ -1178,7 +1180,7 @@ export default function SystemDiagram({
   function clickMove(e: React.MouseEvent) {
     if (!moveTool || drag.current?.moved) return;
     e.stopPropagation(); // choosing a place, not selecting what is under the pointer
-    const t = dropTargetAt(e.clientX, e.clientY);
+    const t = dropTargetAt(e.clientX, e.clientY, ow.document);
     if (!t || !canMove(project, moveTool.item, t.target)) return;
     const item = moveTool.item;
     endMove();
@@ -1190,9 +1192,9 @@ export default function SystemDiagram({
   useEffect(() => {
     if (!moveList) return;
     const away = (e: Event) => { if (!(e.target as Element | null)?.closest?.('.tree-move')) setMoveList(null); };
-    window.addEventListener('pointerdown', away, true);
-    return () => window.removeEventListener('pointerdown', away, true);
-  }, [moveList]);
+    ow.addEventListener('pointerdown', away, true);
+    return () => ow.removeEventListener('pointerdown', away, true);
+  }, [moveList, ow]);
 
   // Right-click menus (sldMenu.ts): at the pointer, or by Shift+F10 at the selection. Esc, a click elsewhere, the wheel or
   // leaving the window closes it.
@@ -1203,11 +1205,11 @@ export default function SystemDiagram({
     if (!menu) return;
     const close = () => setMenu(null);
     const away = (e: Event) => { if (!(e.target as Element | null)?.closest?.('.cad-menu')) close(); };
-    window.addEventListener('pointerdown', away, true);
-    window.addEventListener('wheel', away, { capture: true, passive: true });
-    window.addEventListener('blur', close);
-    return () => { window.removeEventListener('pointerdown', away, true); window.removeEventListener('wheel', away, true); window.removeEventListener('blur', close); };
-  }, [menu]);
+    ow.addEventListener('pointerdown', away, true);
+    ow.addEventListener('wheel', away, { capture: true, passive: true });
+    ow.addEventListener('blur', close);
+    return () => { ow.removeEventListener('pointerdown', away, true); ow.removeEventListener('wheel', away, true); ow.removeEventListener('blur', close); };
+  }, [menu, ow]);
   const openMenu = (t: SldTarget, clientX: number, clientY: number) => {
     const r = rootRef.current?.getBoundingClientRect();
     if (!r) return;

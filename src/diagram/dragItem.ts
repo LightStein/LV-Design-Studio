@@ -25,8 +25,8 @@ export const subscribeArmedItem = (l: () => void) => {
 };
 
 /** The drop target under a screen point: the nearest element marked data-drop ("bus:<board>", "fd:<feeder>", "rmu:<name>" or "tx:<board>"). */
-export function dropTargetAt(x: number, y: number): { target: DropTarget; key: string } | undefined {
-  const el = document.elementFromPoint(x, y)?.closest('[data-drop]');
+export function dropTargetAt(x: number, y: number, doc: Document = document): { target: DropTarget; key: string } | undefined {
+  const el = doc.elementFromPoint(x, y)?.closest('[data-drop]'); // `doc`: the document of the window the diagram is drawn in
   const key = el?.getAttribute('data-drop');
   if (!key) return undefined;
   const id = key.slice(key.indexOf(':') + 1);

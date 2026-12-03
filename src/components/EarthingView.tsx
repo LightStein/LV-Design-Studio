@@ -42,7 +42,7 @@ function ShadowSvg({ svg, pitFill, width, onPit }: { svg: string; pitFill?: Read
   useEffect(() => {
     const root = host.current?.shadowRoot ?? host.current?.attachShadow({ mode: 'open' });
     if (!root) return;
-    const style = document.createElement('style');
+    const style = host.current!.ownerDocument.createElement('style');
     style.textContent = SHADOW_CSS;
     root.replaceChildren(style, sanitizedSvgFragment(svg));
   }, [svg]);

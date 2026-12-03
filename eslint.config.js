@@ -44,11 +44,14 @@ export default tseslint.config(
       }] }]
     }
   },
-  // Design CAD can run in its own window (src/components/detached): its code must reach the window and document it is
+  // Design CAD and the SLD tabs can run in their own window (src/components/detached): their code must reach the window and document it is
   // drawn in (useOwnerWindow, useOwnerDocument, or el.ownerDocument.defaultView), never the page's globals, and test
   // elements with the realm-safe checks (isHtmlEl, isEl, ...) instead of instanceof.
   {
-    files: ['src/components/cad/**/*.{ts,tsx}', 'src/components/detached/**/*.{ts,tsx}', 'src/components/Ribbon.tsx', 'src/components/MenuButton.tsx', 'src/components/ui.tsx'],
+    files: ['src/components/cad/**/*.{ts,tsx}', 'src/components/detached/**/*.{ts,tsx}', 'src/components/Ribbon.tsx', 'src/components/MenuButton.tsx', 'src/components/ui.tsx',
+      // an SLD tab can run in its own window too
+      'src/components/SystemDiagram.tsx', 'src/components/SingleLineDiagram.tsx', 'src/components/BoardSheetView.tsx', 'src/components/EarthingView.tsx', 'src/components/RiserView.tsx',
+      'src/components/DiagramResultsBar.tsx', 'src/components/EquipmentPalette.tsx', 'src/components/sld/**/*.{ts,tsx}', 'src/diagram/dragItem.ts', 'src/model/sldMenu.ts'],
     ignores: ['**/*.test.*'],
     rules: {
       'no-restricted-syntax': ['error',
@@ -57,7 +60,7 @@ export default tseslint.config(
           "MemberExpression[object.name='window'][property.name=/^(innerWidth|innerHeight|devicePixelRatio)$/]",
           "MemberExpression[object.name='document'][property.name=/^(body|activeElement|getElementById|querySelector|querySelectorAll|addEventListener|removeEventListener)$/]",
           "BinaryExpression[operator='instanceof'][right.name=/^(HTML\\w*Element|Element|Node|SVG\\w*Element)$/]"
-        ].map((selector) => ({ selector, message: 'Design CAD can run in its own window: use the owner window or document (src/components/detached/ownerWindow)' }))
+        ].map((selector) => ({ selector, message: 'Design CAD and the SLD tabs can run in their own window: use the owner window or document (src/components/detached/ownerWindow)' }))
       ]
     }
   },
