@@ -1938,6 +1938,37 @@ describe('file tabs', () => {
     expect(plans().map((b) => b.textContent)).toEqual([`G Ground0.00 m${GF}open`, `L01 First+4.00 m${FF}`]);
   });
 
+  it('PLANBASE sets the base point of the level shown', async () => {
+    act(() => root.render(<Host start={twoPlans} />));
+    await flush();
+    act(() => state.toggle('osnap'));
+    await command('PLANBASE');
+    expect(document.body.textContent).toContain('PLANBASE  Pick the same grid point on every level');
+    await clickAt(5000, 5000);
+    const base = project.cadPlans!.find((x) => x.file === GF)!.base!;
+    expect([Math.abs(base.x - 5000) < 100, Math.abs(base.y - 5000) < 100]).toEqual([true, true]);
+    expect(onChange.mock.calls[onChange.mock.calls.length - 1][1]).toBe('Base point of Ground set · ⌘Z to undo');
+    expect(state.tool).toBe('none');
+  });
+
+  it('LEVELBELOW is kept on this computer and says which level has no base point', async () => {
+    localStorage.removeItem('lvds.cad.levelBelow');
+    act(() => root.render(<Host start={twoPlans} />));
+    await flush();
+    const plans = () => [...document.querySelectorAll('[aria-label="Plans of this project"] button.cad-lyr')] as HTMLButtonElement[];
+    await act(async () => { plans()[1].click(); });
+    await flush();
+    expect(shown()).toBe(`First · ${FF}`);
+    await command('LEVELBELOW');
+    await flush();
+    expect(localStorage.getItem('lvds.cad.levelBelow')).toBe('1');
+    expect(document.body.textContent).toContain('LEVELBELOW  The level below shows in grey.');
+    await until(() => (document.body.textContent ?? '').includes('LEVELBELOW  no base point on Ground'));
+    await command('LEVELBELOW');
+    expect(localStorage.getItem('lvds.cad.levelBelow')).toBe('0');
+    expect(document.body.textContent).toContain('LEVELBELOW  The level below is hidden.');
+  });
+
   it('the sample floor list goes to the tab of a sample already open', async () => {
     act(() => root.render(<Host />));
     await flush();

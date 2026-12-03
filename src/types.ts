@@ -655,7 +655,11 @@ export interface SketchItem {
 export interface CadSketch { file: string; items: SketchItem[] }
 /** A level's plan in Design CAD: the drawing file (name only) that shows the level, and the units it says it is in
  * (INSUNITS, as last opened), for lengths from it while another plan is open. */
-export interface CadPlan { building: string; level: string; file: string; units?: number }
+export interface CadPlan {
+  building: string; level: string; file: string; units?: number;
+  /** Base point: the same grid point picked on every level, in this plan's drawing units (lines the levels up). */
+  base?: { x: number; y: number };
+}
 
 /** Floor plan links by entity handle: curve → feeder id (cable route) or tray route name; board id → block or point. */
 export interface CadPlanLinks {

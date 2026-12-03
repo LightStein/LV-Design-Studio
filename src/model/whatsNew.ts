@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.336', date: '2026-12-03',
+    items: [
+      { title: 'Design CAD: base point and Show level below', text: 'PLANBASE sets a level\'s base point, and Show level below draws the level below in grey, lined up by the base points, to place risers and shafts.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
     version: '2.335', date: '2026-12-03',
     items: [
       { title: 'Design CAD: Plans from a folder', text: 'Plans from a folder… matches a folder of level drawings to the levels by their names; the level tree marks a level whose folder holds a newer revision.', action: 'cad', actionLabel: 'Open Design CAD' }

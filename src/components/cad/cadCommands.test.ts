@@ -66,6 +66,8 @@ const ADDED: Record<string, string> = {
   XL: 'xline', XLINE: 'xline', RAY: 'ray',
   // Coordinated one-room LV/ELV device template preview.
   RDT: 'roomtemplate', ROOMDEVICES: 'roomtemplate',
+  // Level tree: the level's base point, and the level below in grey.
+  PLANBASE: 'planbase', LEVELBELOW: '!levelBelow',
   // On-demand, bounded LV containment segment inspector.
   CC: 'containment', CONTAINMENTCHECK: 'containment',
   // Check level: one list of what is missing or over a limit on the level.
