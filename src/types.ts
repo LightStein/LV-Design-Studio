@@ -756,6 +756,8 @@ export interface Project {
   strictCableData?: boolean;
   /** Running motors add to the maximum fault levels (off: neglected, as before). */
   motorContribution?: boolean;
+  /** Short circuit study only: the board, source and feeder forms and the to-do list leave out ratings, devices, loads and circuits. Absent: a full project. */
+  purpose?: 'shortCircuit';
   /** Fault points placed on the SLD (F1, F2…), listed in the short circuit report. */
   faultPoints?: FaultPoint[];
   /** Base power of the per-unit tables in the short circuit report, MVA (absent = 100). */

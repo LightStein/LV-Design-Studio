@@ -13,7 +13,7 @@ export const BOARD_FIELD_GROUPS: [BoardFieldGroup, string][] = [['board', 'Gener
 /** Editable board fields, shared by the properties panel (applied as you
  * type) and the double-click edit dialog (applied on Save).
  * 'general': equipment data (all groups, or only `groups`); 'source': transformer data (main boards). */
-export default function BoardFields({ board, onChange, section, building, groups, earthing, sourceKv }: { board: Board; onChange: (b: Board) => void; section: 'general' | 'source'; building?: BuildingInfo; groups?: BoardFieldGroup[]; earthing?: EarthingPlan; sourceKv?: number }) {
+export default function BoardFields({ board, onChange, section, building, groups, earthing, sourceKv, shortCircuit }: { board: Board; onChange: (b: Board) => void; section: 'general' | 'source'; building?: BuildingInfo; groups?: BoardFieldGroup[]; earthing?: EarthingPlan; sourceKv?: number; /** Short circuit study: only the fault data is shown (no ratings, devices, relays, enclosure). */ shortCircuit?: boolean }) {
   const show = (g: BoardFieldGroup) => !groups || groups.includes(g);
   // A heading over each group when a tab shows more than one (the tab name already says it otherwise).
   const head = (g: BoardFieldGroup) => (!groups || groups.length > 1) && <h4 className="kv-head">{BOARD_FIELD_GROUPS.find(([k]) => k === g)?.[1]}</h4>;
@@ -87,8 +87,8 @@ export default function BoardFields({ board, onChange, section, building, groups
               ))}
             </select>
           </label>
-          <label>Rated current (A){num('ratedCurrentA', 1, 'e.g. 400')}</label>
-          <fieldset className="relays">
+          {!shortCircuit && <label>Rated current (A){num('ratedCurrentA', 1, 'e.g. 400')}</label>}
+          {!shortCircuit && <fieldset className="relays">
             <legend>Existing installation</legend>
             <label className="row" title="Already installed (an extension / retrofit): drawn dashed and tagged EXISTING, left out of the BOQ, checked against its recorded demand plus the new load">
               <input type="checkbox" checked={!!board.existing} onChange={(e) => set('existing', e.target.checked ? {} : undefined)} />
@@ -128,14 +128,14 @@ export default function BoardFields({ board, onChange, section, building, groups
                 </div>
               );
             })()}
-          </fieldset>
-          {board.kind === 'UPS' && (
+          </fieldset>}
+          {!shortCircuit && board.kind === 'UPS' && (
             <label>UPS rating (kVA)
               <input inputMode="decimal" value={board.upsKva ?? ''} placeholder="e.g. 20"
                 onChange={(e) => set('upsKva', e.target.value === '' || Number.isNaN(+e.target.value) ? undefined : +e.target.value)} />
             </label>
           )}
-          <label>
+          {!shortCircuit && <><label>
             Busbar material
             <select value={board.busbarMaterial ?? ''} onChange={(e) => set('busbarMaterial', (e.target.value || undefined) as Board['busbarMaterial'])}>
               <option value="">—</option>
@@ -153,7 +153,7 @@ export default function BoardFields({ board, onChange, section, building, groups
               title="This panel's own DF: MDL = TCL × DF on the SLD summary box and the MD form. Blank = its loads' maximum demand ÷ connected load."
               onChange={(e) => set('mdDemandFactor', e.target.value === '' || Number.isNaN(+e.target.value) ? undefined : +e.target.value)} />
           </label>
-          <label>IP rating{text('ipRating', 'e.g. IP42')}</label>
+          <label>IP rating{text('ipRating', 'e.g. IP42')}</label></>}
         </>
       )}
       {show('incomer') && (
@@ -164,7 +164,7 @@ export default function BoardFields({ board, onChange, section, building, groups
               title="Leave blank for no generator. Everything on and below this board then counts as essential load."
               onChange={(e) => set('standby', e.target.value === '' || Number.isNaN(+e.target.value) ? undefined : { kva: +e.target.value })} />
           </label>
-          {board.standby && (
+          {board.standby && !shortCircuit && (
             <label>Changeover
               <select value={board.standby.changeover ?? 'ATS'} onChange={(e) => set('standby', { ...board.standby!, changeover: e.target.value === 'ACB' ? 'ACB' : undefined })}
                 title="Interlocked: mains and generator incomers into the busbar, each with its own breaker and instruments, electro-mechanically interlocked">
@@ -191,7 +191,7 @@ export default function BoardFields({ board, onChange, section, building, groups
               </label>
             </>
           )}
-          {board.standby && board.standby.changeover !== 'ACB' && (
+          {board.standby && !shortCircuit && board.standby.changeover !== 'ACB' && (
             <>
               <label>ATS rating (A)
                 <input inputMode="decimal" value={board.standby.atsRatingA ?? ''} placeholder={board.ratedCurrentA ? `${board.ratedCurrentA} (board)` : 'board rating'}
@@ -211,7 +211,7 @@ export default function BoardFields({ board, onChange, section, building, groups
               </label>
             </>
           )}
-          <label>Incomer device (SLD)
+          {!shortCircuit && <><label>Incomer device (SLD)
             <select value={board.incomerDevice ?? ''} onChange={(e) => set('incomerDevice', e.target.value ? (e.target.value as IncomerDevice) : undefined)}
               title="Drawn on the incoming line above the board name. A non-automatic breaker is the UAE practice for an isolator: breaker body, no trip.">
               <option value="">Default (non-automatic breaker; none on boards fed from an LV source)</option>
@@ -245,7 +245,7 @@ export default function BoardFields({ board, onChange, section, building, groups
               <option value="">None</option>
               {SPD_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
             </select>
-          </label>
+          </label></>}
         </>
       )}
       {show('sld') && (

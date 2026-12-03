@@ -28,7 +28,8 @@ export default function BoardEditForm({
   const [draft, setDraft] = useState<Board>(board);
   const [tab, setTab] = useState<Tab>('board');
   const isMain = !board.upstreamId;
-  const tabs: [Tab, string][] = [...BOARD_FIELD_GROUPS, ...(isMain ? [['transformer', 'Supply'] as [Tab, string]] : [])];
+  const sc = project.purpose === 'shortCircuit'; // a short circuit study: only the groups that carry fault data
+  const tabs: [Tab, string][] = [...BOARD_FIELD_GROUPS.filter(([g]) => !sc || g === 'board' || g === 'incomer'), ...(isMain ? [['transformer', 'Supply'] as [Tab, string]] : [])];
   const subBoards = project.boards.filter((b) => b.upstreamId === board.id).length;
   const feeders = project.feeders.filter((f) => f.boardId === board.id).length;
 
@@ -47,8 +48,8 @@ export default function BoardEditForm({
       </div>
       <div className="board-tab-body">
         {tab === 'transformer'
-          ? <SupplyFields project={project} board={draft} onChange={setDraft} />
-          : <BoardFields board={draft} onChange={setDraft} section="general" building={project.building} earthing={project.earthingPlan} groups={[tab]} />}
+          ? <SupplyFields project={project} board={draft} onChange={setDraft} shortCircuit={sc} />
+          : <BoardFields board={draft} onChange={setDraft} section="general" building={project.building} earthing={project.earthingPlan} groups={[tab]} shortCircuit={sc} />}
       </div>
       <div className="modal-actions">
         {onDelete && (

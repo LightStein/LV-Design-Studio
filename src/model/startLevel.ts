@@ -6,7 +6,7 @@ import { addGridSource } from './hvSupply';
 import { withUids } from './stableIds';
 
 /** Where the SLD of a new project starts: one board of this level (the rest is added afterwards). */
-export type StartLevel = 'db' | 'submain' | 'source' | 'transformer' | 'rmu' | 'ring';
+export type StartLevel = 'db' | 'submain' | 'source' | 'transformer' | 'rmu' | 'ring' | 'shortCircuit';
 export interface StartChoice { level: StartLevel; transformers?: 1 | 2 }   // transformers only read for 'rmu'
 export const DEFAULT_START: StartChoice = { level: 'transformer' };
 
@@ -16,11 +16,15 @@ export const START_LEVELS: { id: StartLevel; title: string; note: string }[] = [
   { id: 'source', title: 'Main board, LV source', note: 'Utility LV supply, feeder pillar or own generation.' },
   { id: 'transformer', title: 'Transformer and main board', note: 'One transformer and its main board. The default.' },
   { id: 'rmu', title: 'RMU, one or two transformers', note: 'One RMU feeding one transformer (RRT) or two (RRTT).' },
-  { id: 'ring', title: '11 kV ring, two substations', note: 'Grid source, two RMUs and two transformers. More are added afterwards.' }
+  { id: 'ring', title: '11 kV ring, two substations', note: 'Grid source, two RMUs and two transformers. More are added afterwards.' },
+  { id: 'shortCircuit', title: 'Short circuit study', note: 'Source, transformers, cables and generators with fault points. No ratings, breakers or loads.' }
 ];
 
 /** The 11 kV starts open the MV supply and RMUs card after the project is made. */
 export const startOpensMv = (c: StartChoice) => c.level === 'rmu' || c.level === 'ring';
+
+/** The short circuit study start: New project asks for a name only, with no parties, scope, deliverables or project folder steps. */
+export const startIsShortCircuit = (c: StartChoice) => c.level === 'shortCircuit';
 
 /** One line for the Review step. */
 export function startLevelText(c: StartChoice): string {
@@ -54,6 +58,11 @@ export function applyStartLevel(project: Project, choice: StartChoice): Project 
       p = txRmu(p, 'MDB-2', rmu).project;
       const ratingA = Math.min(...p.boards.map((b) => b.ratedCurrentA ?? 0));
       return withUids({ ...p, ties: [...(p.ties ?? []), { id: 'BC-1', a: 'MDB-1', b: 'MDB-2', ratingA }] });
+    }
+    case 'shortCircuit': {
+      // Source, RMU, one transformer and its board, with the purpose set: the forms then leave out what a fault level does not need.
+      const p = addGridSource(txRmu(project, first.id, '+').project);
+      return withUids({ ...p, purpose: 'shortCircuit' });
     }
     case 'ring': {
       const one = { ...first, name: 'Main Distribution Board 1' };

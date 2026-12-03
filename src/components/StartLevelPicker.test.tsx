@@ -15,10 +15,10 @@ const show = (value: StartChoice) => act(() => root.render(<StartLevelPicker val
 const tiles = () => [...document.querySelectorAll<HTMLButtonElement>('[role=radiogroup][aria-label="Start the SLD from"] button[role=radio]')];
 
 describe('Start the SLD from', () => {
-  it('shows six radios with the titles in order and the chosen one checked', () => {
+  it('shows seven radios with the titles in order and the chosen one checked', () => {
     show({ level: 'transformer' });
     expect(tiles().map((t) => t.querySelector('b')!.textContent)).toEqual(START_LEVELS.map((l) => l.title));
-    expect(tiles().map((t) => t.getAttribute('aria-checked'))).toEqual(['false', 'false', 'false', 'true', 'false', 'false']);
+    expect(tiles().map((t) => t.getAttribute('aria-checked'))).toEqual(['false', 'false', 'false', 'true', 'false', 'false', 'false']);
     expect(tiles().every((t) => t.querySelector('svg'))).toBe(true);
   });
   it('clicking a tile calls onChange with its level', () => {
@@ -27,6 +27,13 @@ describe('Start the SLD from', () => {
     expect(onChange).toHaveBeenCalledWith({ level: 'db' });
     act(() => tiles()[4].click());
     expect(onChange).toHaveBeenLastCalledWith({ level: 'rmu', transformers: 1 });
+  });
+  it('the Short circuit study tile is last and sets its level', () => {
+    show({ level: 'transformer' });
+    expect(tiles()[6].querySelector('b')!.textContent).toBe('Short circuit study');
+    expect(tiles()[6].querySelector('.m')!.textContent).toBe('Source, transformers, cables and generators with fault points. No ratings, breakers or loads.');
+    act(() => tiles()[6].click());
+    expect(onChange).toHaveBeenCalledWith({ level: 'shortCircuit' });
   });
   it('the Transformers choice shows only for the RMU start', () => {
     show({ level: 'ring' });

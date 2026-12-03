@@ -54,6 +54,8 @@ export default function BoardPanel({
   const s = useMemo(() => boardSummary(project, board), [project, board]);
   const incomerResult = s.incomer ? results.find((r) => r.feeder.id === s.incomer!.id) : undefined;
   const isMain = !board.upstreamId;
+  const sc = project.purpose === 'shortCircuit'; // a short circuit study: no ratings, devices, loads or location
+  const tabs = sc ? TABS.filter(([t]) => t !== 'location') : TABS;
   // Transformer → main board → … → this board.
   const chain = useMemo(() => {
     const out: Board[] = [];
@@ -71,19 +73,19 @@ export default function BoardPanel({
       <div className="pn">
         <h3>
           {board.id}
-          {s.loadingStatus && <span className={`pill ${s.loadingStatus}`}>{s.loadingStatus === 'ok' ? 'In service' : statusLabel[s.loadingStatus]}</span>}
+          {!sc && s.loadingStatus && <span className={`pill ${s.loadingStatus}`}>{s.loadingStatus === 'ok' ? 'In service' : statusLabel[s.loadingStatus]}</span>}
         </h3>
         <div className="tabs ptabs" role="tablist">
-          {TABS.map(([t, label]) => (
+          {tabs.map(([t, label]) => (
             <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>
               {label}
             </button>
           ))}
         </div>
 
-        {tab === 'general' && <BoardFields board={board} onChange={onChange} section="general" groups={['board', 'sld']} />}
+        {tab === 'general' && <BoardFields board={board} onChange={onChange} section="general" groups={sc ? ['board'] : ['board', 'sld']} shortCircuit={sc} />}
         {tab === 'location' && <BoardFields board={board} onChange={onChange} section="general" building={project.building} earthing={project.earthingPlan} groups={['location']} />}
-        {tab === 'general' && ['DB', 'EDB'].includes(roleOf(project, board)) && (
+        {tab === 'general' && !sc && ['DB', 'EDB'].includes(roleOf(project, board)) && (
           <p className="m enc-link">Enclosure: {board.enclosure ? <b>{board.enclosure.range} {board.enclosure.config.ref}{board.enclosure.dims ? ` · H${board.enclosure.dims.h} × W${board.enclosure.dims.w} × D${board.enclosure.dims.d} mm` : ''}</b> : board.form4 ? <b>Form-4 · {form4SizeText(board.form4.dims)}</b> : 'not sized'}
             {board.enclosure && <span> ({board.enclosure.supplier} rev. {board.enclosure.revision}{board.enclosure.confirmNeeded ? ', supplier to confirm' : ''})</span>}
             {onEnclosure && <> <button className="chip" onClick={onEnclosure}>Enclosure sizing…</button></>}</p>
@@ -96,7 +98,7 @@ export default function BoardPanel({
               {chain.map((b) => <span key={b.id}><i aria-hidden="true">→</i><b className={b.id === board.id ? 'on' : ''}>{b.id}</b></span>)}
             </p>
             {head ? (
-              isMain ? <SupplyFields project={project} board={board} onChange={onChange} />
+              isMain ? <SupplyFields project={project} board={board} onChange={onChange} shortCircuit={sc} />
               : headMode === 'transformer' ? (
                 <>
                   <h4>Transformer (supplies {head.id})</h4>
@@ -140,8 +142,8 @@ export default function BoardPanel({
           </>
         )}
 
-        {tab === 'protection' && <BoardFields board={board} onChange={onChange} section="general" groups={['incomer']} />}
-        {tab === 'protection' && (
+        {tab === 'protection' && <BoardFields board={board} onChange={onChange} section="general" groups={['incomer']} shortCircuit={sc} />}
+        {tab === 'protection' && !sc && (
           <dl className="kv">
             {s.incomer ? (
               <>
@@ -184,7 +186,7 @@ export default function BoardPanel({
         )}
       </div>
 
-      <div className="pn">
+      {!sc && <div className="pn">
         <h3>Loading</h3>
         <dl className="kv">
           <dt>Connected load</dt>
@@ -211,7 +213,7 @@ export default function BoardPanel({
         ) : (
           <p className="m">Set a rated current on the General tab to see board loading.</p>
         )}
-      </div>
+      </div>}
 
       <div className="pn">
         <h3>Related equipment</h3>
