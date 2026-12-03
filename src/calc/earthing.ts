@@ -1,7 +1,7 @@
 import { boardOf, feedersOn, withNetwork } from './network';
 import { cpcOf, defaultCpcMm2, getCable, resolveCable } from './cableTable';
 import { feederFamily, kCpcOf } from './cableFamily';
-import { DEFAULT_TRANSFORMER_XR, generatorMinSource, gridImpedance, gridSourceOf, rOperatingOhmPerKm, runsOf, sourceRatingHint, supplyImpedance, supplySourceLevel, transformerImpedance, zMagnitude, type Impedance, type Status } from './electrical';
+import { DEFAULT_TRANSFORMER_XR, generatorMinSource, standbyMinSource, gridImpedance, gridSourceOf, rOperatingOhmPerKm, runsOf, sourceRatingHint, supplyImpedance, supplySourceLevel, transformerImpedance, zMagnitude, type Impedance, type Status } from './electrical';
 import { elcbGroups, hasNoRcd, isScheduleCircuit, rcbosOf } from './loadSchedule';
 import { lvSupplied, supplyFaultKa, supplyIncomerFeeder, supplyXr, type Board, type BreakerType, type Feeder, type Project } from '../types';
 import { fmtFixed } from '../util/format';
@@ -153,6 +153,24 @@ export function earthLoopPath(project: Project, boardId: string, seen = new Set<
   return { z: { r: up.z.r + c.r, x: up.z.x + c.x }, ...(up.missing ? { missing: up.missing } : {}), ...est };
 }
 
+/** The loop impedance at a board with its standby set running alone (no supply): the set's X′d at the board that
+ * holds it, plus each incomer's phase + protective conductor loop below it. Undefined when no board on the way up
+ * has a standby set. `assumed`: X′d is not typed. */
+export function standbyLoopPath(project: Project, boardId: string, seen = new Set<string>()): { z: Impedance; text: string; assumed: boolean; missing?: string } | undefined {
+  const board = boardOf(project, boardId);
+  if (!board || seen.has(boardId)) return undefined;
+  seen.add(boardId);
+  const own = standbyMinSource(project, board);
+  if (own) return own;
+  if (!board.upstreamId) return undefined;
+  const up = standbyLoopPath(project, board.upstreamId, seen);
+  if (!up) return undefined;
+  const incomer = feedersOn(project, board.upstreamId).find((f) => f.feedsBoardId === board.id);
+  if (!incomer) return { ...up, missing: up.missing ?? `no incomer feeder from ${board.upstreamId} to ${board.id}` };
+  const c = cableLoop(project, incomer);
+  return { ...up, z: { r: up.z.r + c.r, x: up.z.x + c.x } };
+}
+
 /** Known part of the loop impedance at a board (see earthLoopPath for whether it is complete). */
 export function earthLoopToBoard(project: Project, boardId: string): Impedance {
   return earthLoopPath(project, boardId).z;
@@ -206,14 +224,19 @@ export interface EarthingResult {
   /** Ze rests on a generator's sub-transient reactance alone (no minimum fault level typed): the sustained
    * current is lower, so a pass on this basis is not verified (disconnection 'warn'). */
   subTransientOnly?: boolean;
+  /** The loop is the board's standby set running alone, not the supply: what the set is, e.g. "standby set 500 kVA, transient reactance X′d 25 %". */
+  standbySet?: string;
   /** If is at or below the device rating: it cannot trip. */
   belowRating?: boolean;
   status: Status;
 }
 
-export function evaluateEarthing(project: Project, f: Feeder): EarthingResult {
+export function evaluateEarthing(project: Project, f: Feeder, standby?: ReturnType<typeof standbyLoopPath>): EarthingResult {
   const u0 = project.voltageV / SQRT3;
-  const { z: ze, missing: sourceMissing, estimated: sourceEstimated, subTransient } = earthLoopPath(project, f.boardId);
+  // On the standby set alone the loop is the set's (X′d typed or assumed), not the supply's.
+  const { z: ze, missing: sourceMissing, estimated: sourceEstimated, subTransient } = standby
+    ? { z: standby.z, missing: standby.missing, estimated: undefined, subTransient: standby.assumed }
+    : earthLoopPath(project, f.boardId);
   const c = cableLoop(project, f);
   const zs = { r: ze.r + c.r, x: ze.x + c.x };
   const zsOhm = zMagnitude(zs);
@@ -281,6 +304,7 @@ export function evaluateEarthing(project: Project, f: Feeder): EarthingResult {
     ...(sourceMissing ? { sourceMissing } : {}),
     ...(sourceEstimated ? { sourceEstimated } : {}),
     ...(subTransient ? { subTransientOnly: true } : {}),
+    ...(standby ? { standbySet: standby.text } : {}),
     ...(belowRating ? { belowRating: true } : {}),
     status
   };
@@ -292,7 +316,7 @@ export function disconnectionLabel(r: EarthingResult): string {
   if (r.disconnection === 'ok') return '< 0.1 s';
   if (r.belowRating) return `Will not disconnect — If ${fmtFixed(r.faultA, 1)} A is not above the ${r.feeder.breakerRatingA} A device rating`;
   if (r.disconnection === 'bad') return 'Too slow';
-  if (r.subTransientOnly && r.faultA >= r.tripA) return 'Not verified — generator X′d assumed, type X′d or the minimum fault level';
+  if (r.subTransientOnly && r.faultA >= r.tripA) return r.standbySet ? 'Not verified — standby set X′d assumed, type X′d' : 'Not verified — generator X′d assumed, type X′d or the minimum fault level';
   return r.basisSupported ? `Thermal — check curve for ${r.requiredS} s` : 'Required time not determined for this supply';
 }
 /** Ze, Zs and If as text: an incomplete loop shows Ze unknown, Zs as a minimum and If as a maximum. */
@@ -320,4 +344,14 @@ export function rcdOf(project: Project, f: Feeder): number | undefined {
 
 export function evaluateEarthingAll(project: Project): EarthingResult[] {
   return withNetwork(project, () => project.feeders.map((f) => evaluateEarthing(project, f)));
+}
+
+/** The same check for the circuits on a board with a standby set, and on the boards below it, with the set
+ * running alone (no supply): its minimum fault current from X′d. Empty for a project with no standby set. */
+export function evaluateStandbyEarthingAll(project: Project): EarthingResult[] {
+  if (!project.boards.some((b) => b.standby)) return [];
+  return withNetwork(project, () => project.feeders.flatMap((f) => {
+    const loop = standbyLoopPath(project, f.boardId);
+    return loop ? [evaluateEarthing(project, f, loop)] : [];
+  }));
 }

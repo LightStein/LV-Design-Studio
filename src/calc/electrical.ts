@@ -428,6 +428,17 @@ export function generatorMinSource(project: Pick<Project, 'voltageV'>, board: Bo
   return { z: transformerImpedance(s.ratedKva, xd, v, supplyXr(board) ?? GENERATOR_XR), text: `transient reactance X′d ${n2(xd)} %`, assumed: !typed };
 }
 
+/** The source impedance of a board's standby set running alone, for its minimum fault current: X′d (typed in
+ * the standby fields, or 25 % assumed) with the generator X/R, as generatorMinSource takes the supply generator's.
+ * Undefined for a board with no standby set. */
+export function standbyMinSource(project: Pick<Project, 'voltageV'>, board: Board): { z: Impedance; text: string; assumed: boolean } | undefined {
+  const sb = board.standby;
+  if (!sb || !positiveNum(sb.kva)) return undefined;
+  const typed = positiveNum(sb.xdTransientPct);
+  const xd = typed ? sb.xdTransientPct! : GENERATOR_XD_TRANSIENT_DEFAULT_PCT;
+  return { z: transformerImpedance(sb.kva, xd, project.voltageV, GENERATOR_XR), text: `standby set ${n2(sb.kva)} kVA, transient reactance X′d ${n2(xd)} %`, assumed: !typed };
+}
+
 /** The level's number as printed: two decimals below 1 kA (an inverter source gives a small level), else one. */
 export const levelKaText = (ka: number): string => (ka < 1 ? ka.toFixed(2) : ka.toFixed(1));
 

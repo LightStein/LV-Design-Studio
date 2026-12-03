@@ -18,6 +18,13 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.347', date: '2026-12-03',
+    items: [
+      { title: 'Fault point tool on an RMU and a transformer', text: 'The Fault point tool on the SLD ribbon now also marks an RMU, or a transformer\'s MV primary: click the RMU or the transformer. It gives the same mark as the right-click Fault point.' },
+      { title: 'Standby generator alone: minimum fault current', text: 'On a board with a standby set, the Earthing study and its report now also list the circuits on that board and below it with the set running alone, using its X′d (25 % when blank). Projects without a standby set show nothing new.' }
+    ]
+  },
+  {
     version: '2.346', date: '2026-12-03',
     items: [
       { title: 'Short circuit study start', text: 'New project has a seventh start, Short circuit study. Give it a name and press Create: no parties, scope, deliverables or project folder steps. It starts with a Source, an RMU, one transformer and its board.' },
