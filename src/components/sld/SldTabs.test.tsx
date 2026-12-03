@@ -92,7 +92,7 @@ describe('SLD pieces drawn in a window of their own use that window', () => {
     const onToggle = vi.fn();
     const project = { ...sampleProject, id: 'win' };
     await act(async () => root.render(
-      <DetachedWindow win={w} title="T" onClosed={noop}>
+      <DetachedWindow kind="sld" win={w} title="T" onClosed={noop}>
         <SystemDiagram project={project} calcProject={project} results={evaluateProject(project)} selectedFeederId={null} selectedBoardId={null} onSelectFeeder={noop} onSelectBoard={noop} fullScreen onToggleFullScreen={onToggle} />
       </DetachedWindow>
     ));
@@ -106,7 +106,7 @@ describe('SLD pieces drawn in a window of their own use that window', () => {
   it('an armed library item is disarmed by Esc in the window the strip is in', async () => {
     const w = otherWindow();
     await act(async () => root.render(
-      <DetachedWindow win={w} title="T" onClosed={noop}>
+      <DetachedWindow kind="sld" win={w} title="T" onClosed={noop}>
         <EquipmentPalette onHint={noop} library={[]} presets={[]} components={[]} onDeletePreset={noop} onEditPreset={noop} onExportPresets={noop} onImportPresets={noop} onEditComponent={noop} onDeleteComponent={noop} />
       </DetachedWindow>
     ));

@@ -190,6 +190,7 @@ import type { CadShow } from './components/cad/cadObjectMenus';
 import { isFromWin, isHtmlEl } from './components/detached/ownerWindow';
 import DetachedWindow from './components/detached/DetachedWindow';
 import { openDetachedWindow } from './components/detached/detachedDoc';
+import { windowRefusedMessage } from './components/detached/windowPlace';
 import SldTabs, { SLD_TAB_LABEL } from './components/sld/SldTabs';
 type DiagramMode = 'system' | 'board' | 'earthing' | 'riser';
 
@@ -381,7 +382,7 @@ export default function App() {
   function detachCad() {
     if (cadWinRef.current) { cadWinRef.current.focus(); return; }
     const w = openDetachedWindow('cad');
-    if (!w) { setStatus('The new window did not open. Allow pop-ups for this site, then try again.'); return; }
+    if (!w) { setStatus(windowRefusedMessage()); return; }
     setCadWin(w);
     if (view === 'cad') setView(pageBeforeCad.current);
     setStatus('Design CAD moved to its own window');
@@ -556,7 +557,7 @@ export default function App() {
   function detachSld(mode: DiagramMode) {
     if (sldWinRef.current) { sldWinRef.current.win.focus(); return; }
     const w = openDetachedWindow('sld');
-    if (!w) { setStatus('The new window did not open. Allow pop-ups for this site, then try again.'); return; }
+    if (!w) { setStatus(windowRefusedMessage()); return; }
     setSldWin({ win: w, mode });
     if (diagramMode === mode) setDiagramModeState(mode === 'system' ? 'board' : 'system');
     setStatus(`${SLD_TAB_LABEL[mode]} moved to its own window`);
@@ -1880,7 +1881,7 @@ export default function App() {
         a={cadWin ? { ...ribbonA(view), cad: { ...ribbonA(view).cad!, out: true, onFocusWindow: () => cadWin.focus() } } : ribbonA(view)}
       />}
       {sldWin && board && (
-        <DetachedWindow win={sldWin.win} title={`${SLD_TAB_LABEL[sldWin.mode]} — ${project.name} — LV Design Studio`} onClosed={putSldBack}>
+        <DetachedWindow kind="sld" win={sldWin.win} title={`${SLD_TAB_LABEL[sldWin.mode]} — ${project.name} — LV Design Studio`} onClosed={putSldBack}>
           <main className="mid dtw-main">
             <ErrorBoundary level="page" resetKey={`${project.id} ${board.id} sld-window`}>
               <section className="stage">
@@ -1895,7 +1896,7 @@ export default function App() {
         </DetachedWindow>
       )}
       {cadWin && (
-        <DetachedWindow win={cadWin} title={`Design CAD — ${project.name} — LV Design Studio`} onClosed={putCadBack}>
+        <DetachedWindow kind="cad" win={cadWin} title={`Design CAD — ${project.name} — LV Design Studio`} onClosed={putCadBack}>
           <Ribbon only="cad" tab="cad" onTab={() => {}} a={ribbonA('cad')} />
           <main className="mid dtw-main">
             <ErrorBoundary level="page" resetKey={`${project.id} cad-window`}>

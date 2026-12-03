@@ -1,0 +1,57 @@
+// Where a detached window (Design CAD, an SLD tab) opened last time, kept on this computer (not in the project file).
+// Pure helpers: the storage is passed in so they can be tested without a browser.
+
+export type DetachedKind = 'cad' | 'sld';
+
+/** Screen position and outer size of a window, in whole pixels. */
+export interface WindowPlace { x: number; y: number; w: number; h: number }
+
+const KEY = 'lvds.detachedPlaces';
+const KINDS: DetachedKind[] = ['cad', 'sld'];
+const MIN_SIDE = 200;
+
+const sane = (p: unknown): p is WindowPlace => {
+  if (!p || typeof p !== 'object') return false;
+  const { x, y, w, h } = p as Record<string, unknown>;
+  return [x, y, w, h].every((n) => typeof n === 'number' && Number.isFinite(n)) && (w as number) >= MIN_SIDE && (h as number) >= MIN_SIDE;
+};
+
+function readAll(storage: Pick<Storage, 'getItem'>): Partial<Record<DetachedKind, WindowPlace>> {
+  try {
+    const raw = JSON.parse(storage.getItem(KEY) ?? '{}');
+    const out: Partial<Record<DetachedKind, WindowPlace>> = {};
+    if (raw && typeof raw === 'object') for (const k of KINDS) if (sane(raw[k])) out[k] = { x: raw[k].x, y: raw[k].y, w: raw[k].w, h: raw[k].h };
+    return out;
+  } catch { return {}; }
+}
+
+/** The saved place of a kind of window; undefined when none, or the saved data is bad or partial. */
+export function loadPlace(kind: DetachedKind, storage: Pick<Storage, 'getItem'> = localStorage): WindowPlace | undefined {
+  return readAll(storage)[kind];
+}
+
+/** Saves the place of a kind (the other kind keeps its own). A place that makes no sense, or a full or blocked storage, is ignored. */
+export function savePlace(kind: DetachedKind, place: WindowPlace, storage: Pick<Storage, 'getItem' | 'setItem'> = localStorage): void {
+  const p = { x: Math.round(place.x), y: Math.round(place.y), w: Math.round(place.w), h: Math.round(place.h) };
+  if (!sane(p)) return;
+  try { storage.setItem(KEY, JSON.stringify({ ...readAll(storage), [kind]: p })); } catch { /* storage full or blocked: the place is just not remembered */ }
+}
+
+/** The window.open features string: the saved place if any, else 1280 x 820 just below and right of the opener. */
+export function featuresFor(kind: DetachedKind, opener: Pick<Window, 'screenX' | 'screenY'> = window, storage?: Pick<Storage, 'getItem'>): string {
+  const p = loadPlace(kind, storage);
+  return p ? `width=${p.w},height=${p.h},left=${p.x},top=${p.y}` : `width=1280,height=820,left=${opener.screenX + 40},top=${opener.screenY + 40}`;
+}
+
+/** The place of window `w` now, or undefined while it is closed or has no size yet. */
+export function placeOf(w: Window): WindowPlace | undefined {
+  try {
+    if (w.closed || !(w.outerWidth > 0) || !(w.outerHeight > 0)) return undefined;
+    return { x: w.screenX, y: w.screenY, w: w.outerWidth, h: w.outerHeight };
+  } catch { return undefined; }
+}
+
+/** The status line when the browser or app refuses the new window; on the web the fix is in the browser's pop-up setting. */
+export function windowRefusedMessage(desktop: boolean = typeof window !== 'undefined' && !!(window as unknown as { lvds?: unknown }).lvds): string {
+  return desktop ? 'The new window did not open.' : 'The new window did not open. Allow pop-ups for this site in the browser, then try again.';
+}

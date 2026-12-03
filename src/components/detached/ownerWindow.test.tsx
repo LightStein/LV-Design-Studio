@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { docOf, isButton, isEl, isFromWin, isHtmlEl, isInput, isTextArea, OwnerWindow, useOwnerDocument, useOwnerWindow, winOf } from './ownerWindow';
 import { prepareDetachedDoc } from './detachedDoc';
 import DetachedWindow from './DetachedWindow';
+import { loadPlace } from './windowPlace';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 afterEach(() => { document.body.innerHTML = ''; document.head.innerHTML = ''; document.documentElement.removeAttribute('data-theme'); document.documentElement.removeAttribute('class'); });
@@ -91,18 +92,46 @@ describe('DetachedWindow', () => {
     function Probe() { const ow = useOwnerWindow(); seen.push(ow); const d = useOwnerDocument(); return <b id="probe">{d === w.document ? 'there' : 'here'}</b>; }
     const host = document.createElement('div'); document.body.appendChild(host);
     const root = createRoot(host);
-    await act(async () => { root.render(<DetachedWindow win={w} title="T" onClosed={onClosed}><Probe /></DetachedWindow>); });
+    await act(async () => { root.render(<DetachedWindow kind="cad" win={w} title="T" onClosed={onClosed}><Probe /></DetachedWindow>); });
     expect(w.document.querySelector('.dtw-root #probe')?.textContent).toBe('there');
     expect(document.getElementById('probe')).toBeNull();
     expect(seen.every((x) => x === w)).toBe(true);
     expect(w.document.title).toBe('T');
-    await act(async () => { root.render(<DetachedWindow win={w} title="T2" onClosed={onClosed}><Probe /></DetachedWindow>); });
+    await act(async () => { root.render(<DetachedWindow kind="cad" win={w} title="T2" onClosed={onClosed}><Probe /></DetachedWindow>); });
     expect(w.document.title).toBe('T2');
     w.dispatchEvent(new w.Event('pagehide'));
     expect(onClosed).toHaveBeenCalledTimes(1);
     await act(async () => { root.unmount(); });
     expect(closeSpy).toHaveBeenCalled();
     expect(w.document.querySelector('.dtw-root')).toBeNull();
+  });
+
+  it('saves the window place on resize (after a pause), on the 1 s check, and as it goes', async () => {
+    localStorage.clear();
+    vi.useFakeTimers();
+    try {
+      const w = otherWindow();
+      const set = (x: number, y: number, ow: number, oh: number) => { for (const [k, v] of Object.entries({ screenX: x, screenY: y, outerWidth: ow, outerHeight: oh })) Object.defineProperty(w, k, { value: v, configurable: true }); };
+      set(30, 40, 1000, 700);
+      const host = document.createElement('div'); document.body.appendChild(host);
+      const root = createRoot(host);
+      await act(async () => { root.render(<DetachedWindow kind="sld" win={w} title="T" onClosed={() => {}}><i /></DetachedWindow>); });
+      expect(loadPlace('sld')).toBeUndefined();
+      set(30, 40, 1100, 720);
+      w.dispatchEvent(new w.Event('resize'));
+      vi.advanceTimersByTime(200);
+      expect(loadPlace('sld')).toBeUndefined();
+      vi.advanceTimersByTime(150);
+      expect(loadPlace('sld')).toEqual({ x: 30, y: 40, w: 1100, h: 720 });
+      set(-1500, 60, 1100, 720); // moved: no event, found by the check
+      vi.advanceTimersByTime(1000);
+      expect(loadPlace('sld')).toEqual({ x: -1500, y: 60, w: 1100, h: 720 });
+      expect(loadPlace('cad')).toBeUndefined();
+      set(5, 6, 900, 600);
+      w.dispatchEvent(new w.Event('pagehide'));
+      expect(loadPlace('sld')).toEqual({ x: 5, y: 6, w: 900, h: 600 });
+      await act(async () => { root.unmount(); });
+    } finally { vi.useRealTimers(); localStorage.clear(); }
   });
 
   it('outside a window the owner is the page', () => {
