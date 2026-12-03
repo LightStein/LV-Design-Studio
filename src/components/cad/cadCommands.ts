@@ -10,7 +10,7 @@ export type CadAction = 'new' | 'open' | 'close' | 'fit' | 'addRooms' | 'schedul
   | 'alignDevices' | 'plot' | 'properties' | 'options' | 'unitsTab' | 'regen' | 'wireAll' | 'wireTags' | 'coverage' | 'copyLevels' | 'erase' | 'restoreDwg' | 'save' | 'saveDwg' | 'layers' | 'osnap' | 'grid' | 'ortho' | 'snap' | 'help'
   | 'textStyle' | 'dimStyle' | 'mleaderStyle' | 'pointStyle' | 'blockDialog' | 'blocksPalette' | 'attDef' | 'attExport' | 'saveAs' | 'closeOthers' | 'export' | 'exportPdf' | 'pngOut' | 'wblock' | 'publish' | 'dsettings' | 'osnapSettings' | 'polar' | 'otrack' | 'lwt' | 'dyn' | 'history'
   | 'copyClip' | 'cutClip' | 'copyBase' | 'pasteClip' | 'pasteOrig' | 'tbSave' | 'zoomPrev' | 'qselect'
-  | 'undo' | 'redo' | 'selectAll' | 'selectInvert' | 'zoomSel' | 'count' | 'isolateObjects' | 'hideObjects' | 'unisolateObjects' | 'addSelected' | 'quickMeasure' | 'find' | 'bedit' | 'bsave' | 'bclose' | 'refedit' | 'refclose' | 'xcompare' | 'detectRooms';
+  | 'undo' | 'redo' | 'selectAll' | 'selectInvert' | 'zoomSel' | 'count' | 'isolateObjects' | 'hideObjects' | 'unisolateObjects' | 'addSelected' | 'quickMeasure' | 'find' | 'bedit' | 'bsave' | 'bclose' | 'refedit' | 'refclose' | 'xcompare' | 'detectRooms' | 'levelBelow';
 
 export type CadCommand = { aliases: readonly string[]; desc: string } & ({ tool: CadTool } | { action: CadAction });
 
@@ -105,6 +105,8 @@ export const CAD_COMMANDS: readonly CadCommand[] = [
   { aliases: ['LE', 'LEADER', 'QLEADER'], desc: 'Leader', tool: 'leader' },
   { aliases: ['RT', 'ROOMTAG'], desc: 'Room tag', tool: 'rtag' },
   { aliases: ['NORTH'], desc: 'North arrow', tool: 'north' },
+  { aliases: ['PLANBASE'], desc: 'Base point of the level: the same grid point on every level', tool: 'planbase' },
+  { aliases: ['LEVELBELOW'], desc: 'Show the level below in grey, lined up by the base points', action: 'levelBelow' },
   { aliases: ['XR', 'XREF', 'XREFS', 'ER', 'EXTERNALREFERENCES'], desc: 'References', action: 'xref' },
   { aliases: ['XA', 'XATTACH'], desc: 'Attach a reference', action: 'xattach' },
   { aliases: ['XCOMPARE'], desc: 'Compare a reference with a new revision of its drawing: lines added in green, removed in red', action: 'xcompare' },

@@ -43,7 +43,7 @@ import { attachLabel, attachOf, noteAttached, noteBox, noteWithWidth, parseAttac
 import { ATT_DRAFT, AttDefDialog, AttEditDialog, AttPromptDialog, BlockDialog, DIALOG_TOOLS, DimStyleDialog, EditDialog, MleaderStyleDialog, PointStyleDialog, TextStyleDialog, type AttDraft, type BlockDraft } from './CadDialogs';
 import { autoDimGap, breaksDim, ordDatumOf, ordinateDir, withOrdDatum, dimBreaksAt, dimTextAlong, dimTextAngle, dimTextAt, dimTextHome, movesDimText, styleTextAlong, withBreaks, dimDirFor, dimLayerOf, dimLayerSetting, dimPicksObject, pickedDimStyle, qdimPointsOf, qdimPointsOfDrawing, quickDims, restyledDims, spacedDims, USE_CURRENT, withDimLayer, type QdimMode } from '../../model/cadDimTools';
 import { currentDimStyle, currentMleaderStyle, currentTextStyle, dimLookOf, mleaderStylesOf, mleaderStylesToStore, dimStandardAsBefore, dimStylesOf, dimStylesToStore, lookOf, STANDARD, textStylesOf, textStylesToStore } from '../../model/cadStyles';
-import { blockInsertsOf, chooseDrawing, drawingWithDevices, explodeObjects, openDrawing, readRefGeometry, reopenDrawing, sampleDrawing, type CadObject, type CadView, type DeviceOut } from '../../engines/cad/cadEngine';
+import { blockInsertsOf, chooseDrawing, drawingWithDevices, explodeObjects, openDrawing, readRefGeometry, refGeometryOf, reopenDrawing, sampleDrawing, type CadObject, type CadView, type DeviceOut } from '../../engines/cad/cadEngine';
 import { planSymbolShapes, symbolBox } from '../../model/planSymbols';
 import type { ShapeOut } from '../../model/cadSketch';
 import { newDrawingDxf, newDrawingName } from '../../model/cadNewDrawing';
@@ -68,7 +68,10 @@ import { layerStatsOf, objectPath, outlinePoints, planOfView } from '../../model
 import { planDrawings, scheduleSummary, updateSchedules } from '../../model/cadPlanSchedules';
 import { arcPoints, isWired, levelWiring, toggleWiring, wireBoard, wireLevel, type WiringArc } from '../../model/cadWiring';
 import { buildingInfoOf, roomTypesOf } from '../../calc/building';
-import { plansOf, withoutLevelPlan } from '../../model/cadPlans';
+import { planOfLevel, plansOf, replacePlan, withoutLevelPlan, withPlanBase } from '../../model/cadPlans';
+import { belowPlacement, levelBelowOf } from '../../model/levelBelow';
+import { newerInFolder, withFolderPlans } from '../../model/planFolder';
+import PlansFromFolder from './PlansFromFolder';
 import { levelTree, type LevelNode } from '../../model/levelTree';
 import CadLevelTree from './CadLevelTree';
 import type { PlanTarget } from '../../model/planTarget';
@@ -96,7 +99,7 @@ import { alongLabel, drawnTable, lblDefault, lengthLabel, lengthSum, segmentAt, 
 import { LV_ROUTE_LIMITS, planLvRoutes, type LvRoutePlan, type LvRoutePrecision } from '../../model/lvRoutePlanner';
 import { EMERGENCY_ITEMS } from '../../model/cadDevices';
 import { openFor, planLevel, setPlanLevel } from './cadFileMenu';
-import { pathOfPlan, type CadExport, type SavedCopy } from './cadState';
+import { pathOfPlan, rememberPath, type CadExport, type SavedCopy } from './cadState';
 import CadOptions from './CadOptions';
 import { keepLibraries } from './cadSettingsFile';
 import type { OptAt } from '../../model/cadOptions';
@@ -142,7 +145,8 @@ import { PropertiesPalette } from './CadProperties';
 import { isTbFile, LOGO_BOX, logoItems, saveTitleBlockFromCad, TB_FIELDS, TB_LAYERS, tbIdOf } from '../../model/titleBlockCad';
 import { LOGO_FIELD } from '../../model/titleBlock';
 import { AttachDialog, RefLayersList, RefManager, useCadRefs } from './CadRefs';
-import { placeRef, placeRefExtras, refGeometry, refNear, type CadRef } from '../../model/cadRefs';
+import { placeRef, placeRefExtras, refGeometry, refNear, type CadRef, type RefGeometry } from '../../model/cadRefs';
+import { readRefFile } from './refFiles';
 import { blockStandIn, standInHandle, standInsFor, takeOverNote, takeOverSummary, type BlockInfo, type TakeOverCtx } from '../../model/cadTakeOver';
 import { drawnLayers, effective, layerStylesOf, LINETYPES, matchedProps, styleOf, withProps, type ObjectProps } from '../../model/cadLayerStyle';
 import { colourCss, colourLabel } from '../../model/cadColours';
@@ -167,7 +171,7 @@ const hex = (rgb: number) => (rgb === 0xff000007 ? 'var(--cad-ink)' : `#${rgb.to
 const DOCK_W = 280, DOCK_MIN = 220, DOCK_MAX = 480, DOCK_KEY = 'lvds.cad.dock';
 /** Tools whose next point has a length and angle from the last one: the boxes of dynamic input. */
 const POINT_TOOLS: CadTool[] = ['line', 'xline', 'ray', 'pline', 'tray', 'cable', 'dim', 'dimlin', 'dimal', 'move', 'copy', 'dist', 'area', 'trace', 'leader'];
-const HELP = 'Commands: OPEN · CLOSE · CLOSEALL · SAVE (DXF) · SAVEDWG · ROOMS (add found rooms) · RA (click inside a room) · TRACE (trace a room) · PN (pick its name) · CT (cable tray run) · CR (cable route) · LR (link a line as a cable route) · SCHED (update schedules) · WC (wire circuits) · W1 (wire one) · TAGS · FILL (fill a room with an ELV device) · LUX (light a room by the lumen method) · RDT (room device template) · EM (emergency lighting) · SEL (select devices: Shift-click, or a window) · QS (quick select) · SELECTSIMILAR · ARL (array on line) · MA (match) · ALIGNH / ALIGNV / SPACE (the devices selected) · AL (align objects by points) · TR (trim) · EX (extend) · O (offset) · F (fillet) · CHA (chamfer) · BR (break) · J (join) · X (explode) · B (block from drawn objects: the dialog; -BLOCK on the command line) · I (the Blocks palette: this drawing, Recent, Library; -INSERT by name) · ATT (attribute definition for a block) · ATE (edit a block\'s attributes; or double-click it) · ATTEXT (the attributes as a table) · PO (point) · DIV (points at the divisions of an object) · ME (points every length along it) · PTYPE (point style) · DR (draw order: Front, Back, Above or Under an object) · TEXTTOFRONT (texts, dimensions, leaders over the rest) · MI (mirror) · SC (scale) · S (stretch) · AR (array) · CROP (BCROP, cut a block along an outline) · MP (match properties) · H (hatch) · HE (edit a hatch: pattern, spacing, angle, origin, islands; or double-click it) · BO (boundary: a closed polyline round an area) · LE (leader) · RT (room tag) · NORTH · LA (layer palette) · CLAYER (current layer) · LAYISO / LAYUNISO · RESTOREDWG (erased drawing objects back) · COV (coverage) · L (line) · XL (XLINE, construction line) · RAY · PL (polyline, C closes) · REC · C (circle) · A (arc, 3 points) · T (text) · MT (notes in a box, lines wrapped to its width) · MLD (multileader) · MLEADERADD / MLEADERREMOVE · MLA (align multileaders) · MLC (collect them) · MLS (multileader style) · ED (edit a text, dimension or multileader in place, or double-click it) · TJ (justify texts) · TH (text height; TH and mm sets new text or the texts picked) · FIND (find and replace words in the texts; FIND and words) · TA (align or space texts) · TC (text case) · TPREFIX / TSUFFIX · TOR (readable text) · TCEN (centre between two points) · TCOPY (words of another text) · TFRAME (circle, box or hexagon round texts) · TMASK (mask under texts) · TCOUNT (numbered texts) · KN (keynote with a legend) · RTALL (tag all rooms) · DIM (click a line, arc or circle, or two points) · DLI (linear) · DAL (aligned) · DRA (radius) · DDI (diameter) · DAN (angular) · DAR (arc length) · DJO (jogged radius) · DOR (ordinate; D sets its datum) · QDIM (a row of dimensions over a pick) · DIMSPACE (space rows of dimensions) · DIMBREAK (gaps where lines cross a dimension) · DIMTEDIT (move or turn a dimension\'s text) · DIMLAYER (layer of new dimensions) · ST (text style; STYLE R and a name makes it current) · D (dimension style; DIMSTYLE A updates the dimensions picked) · M (move) · CO (copy) · COPYCLIP (Ctrl+C) · COPYBASE (Ctrl+Shift+C) · PASTECLIP (Ctrl+V) · PASTEORIG · RO (rotate) · E (erase) · DI (distance) · AREA (O = object) · RA (room area) · DEV (add device) · M (move) · E (delete) · LI (inspect) · FIT (ZE) · Z (zoom: W window, P previous, S scale) · LAYERS (layers panel) · OSNAP (F3) · GRID (F7) · ORTHO (F8) · SNAP (F9) · POLAR (F10) · OTRACK (F11) · DYN (F12) · LWT · DS (drafting settings) · LEGEND (LG) / NOTES (a legend or notes table on a layout, moved by its frame) · SAVEAS · EXPORT · PUBLISH · F2 history · Esc cancels, Enter or Space ends a step or repeats the last command.';
+const HELP = 'Commands: OPEN · CLOSE · CLOSEALL · SAVE (DXF) · SAVEDWG · ROOMS (add found rooms) · RA (click inside a room) · TRACE (trace a room) · PN (pick its name) · CT (cable tray run) · CR (cable route) · LR (link a line as a cable route) · SCHED (update schedules) · WC (wire circuits) · W1 (wire one) · TAGS · FILL (fill a room with an ELV device) · LUX (light a room by the lumen method) · RDT (room device template) · EM (emergency lighting) · SEL (select devices: Shift-click, or a window) · QS (quick select) · SELECTSIMILAR · ARL (array on line) · MA (match) · ALIGNH / ALIGNV / SPACE (the devices selected) · AL (align objects by points) · TR (trim) · EX (extend) · O (offset) · F (fillet) · CHA (chamfer) · BR (break) · J (join) · X (explode) · B (block from drawn objects: the dialog; -BLOCK on the command line) · I (the Blocks palette: this drawing, Recent, Library; -INSERT by name) · ATT (attribute definition for a block) · ATE (edit a block\'s attributes; or double-click it) · ATTEXT (the attributes as a table) · PO (point) · DIV (points at the divisions of an object) · ME (points every length along it) · PTYPE (point style) · DR (draw order: Front, Back, Above or Under an object) · TEXTTOFRONT (texts, dimensions, leaders over the rest) · MI (mirror) · SC (scale) · S (stretch) · AR (array) · CROP (BCROP, cut a block along an outline) · MP (match properties) · H (hatch) · HE (edit a hatch: pattern, spacing, angle, origin, islands; or double-click it) · BO (boundary: a closed polyline round an area) · LE (leader) · RT (room tag) · NORTH · PLANBASE (base point of the level) · LEVELBELOW (the level below, in grey) · LA (layer palette) · CLAYER (current layer) · LAYISO / LAYUNISO · RESTOREDWG (erased drawing objects back) · COV (coverage) · L (line) · XL (XLINE, construction line) · RAY · PL (polyline, C closes) · REC · C (circle) · A (arc, 3 points) · T (text) · MT (notes in a box, lines wrapped to its width) · MLD (multileader) · MLEADERADD / MLEADERREMOVE · MLA (align multileaders) · MLC (collect them) · MLS (multileader style) · ED (edit a text, dimension or multileader in place, or double-click it) · TJ (justify texts) · TH (text height; TH and mm sets new text or the texts picked) · FIND (find and replace words in the texts; FIND and words) · TA (align or space texts) · TC (text case) · TPREFIX / TSUFFIX · TOR (readable text) · TCEN (centre between two points) · TCOPY (words of another text) · TFRAME (circle, box or hexagon round texts) · TMASK (mask under texts) · TCOUNT (numbered texts) · KN (keynote with a legend) · RTALL (tag all rooms) · DIM (click a line, arc or circle, or two points) · DLI (linear) · DAL (aligned) · DRA (radius) · DDI (diameter) · DAN (angular) · DAR (arc length) · DJO (jogged radius) · DOR (ordinate; D sets its datum) · QDIM (a row of dimensions over a pick) · DIMSPACE (space rows of dimensions) · DIMBREAK (gaps where lines cross a dimension) · DIMTEDIT (move or turn a dimension\'s text) · DIMLAYER (layer of new dimensions) · ST (text style; STYLE R and a name makes it current) · D (dimension style; DIMSTYLE A updates the dimensions picked) · M (move) · CO (copy) · COPYCLIP (Ctrl+C) · COPYBASE (Ctrl+Shift+C) · PASTECLIP (Ctrl+V) · PASTEORIG · RO (rotate) · E (erase) · DI (distance) · AREA (O = object) · RA (room area) · DEV (add device) · M (move) · E (delete) · LI (inspect) · FIT (ZE) · Z (zoom: W window, P previous, S scale) · LAYERS (layers panel) · OSNAP (F3) · GRID (F7) · ORTHO (F8) · SNAP (F9) · POLAR (F10) · OTRACK (F11) · DYN (F12) · LWT · DS (drafting settings) · LEGEND (LG) / NOTES (a legend or notes table on a layout, moved by its frame) · SAVEAS · EXPORT · PUBLISH · F2 history · Esc cancels, Enter or Space ends a step or repeats the last command.';
 /** Bind's count in the Save line: reference lines, texts and hatches. */
 const boundText = (shapes: { kind: string }[]) => {
   const n = (k: string) => shapes.filter((x) => x.kind === k).length, en = (v: number) => v.toLocaleString('en-GB');
@@ -223,6 +227,7 @@ const PROMPT: Record<CadTool, string> = {
   keynote: 'KEYNOTE  Number (Enter: the next):',
   th: 'TXTHEIGHT  Select texts and dimensions, then Enter (Enter with none: the height for new text):',
   north: 'NORTH  Specify insertion point:',
+  planbase: 'PLANBASE  Pick the same grid point on every level (for example grid A/1):',
   wire: 'WIRE  Click a device: its circuit is wired (or its wiring taken off):',
   move: 'MOVE  Select object, then specify base point:',
   copy: 'COPY  Select object, then specify base point:',
@@ -871,15 +876,86 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
     window.addEventListener('pointerdown', off, true);
     return () => window.removeEventListener('pointerdown', off, true);
   }, [levelMenu]);
+  // Show level below: the plan under the one shown, read like a reference and drawn in grey, lined up by the base points.
+  // Kept per computer.
+  const [belowOn, setBelowOn] = useState(() => { try { return localStorage.getItem('lvds.cad.levelBelow') === '1'; } catch { return false; } });
+  const toggleBelow = () => {
+    const on = !belowOn;
+    setBelowOn(on);
+    try { localStorage.setItem('lvds.cad.levelBelow', on ? '1' : '0'); } catch { /* not kept */ }
+    cad.say(`LEVELBELOW  ${on ? 'The level below shows in grey.' : 'The level below is hidden.'}`);
+  };
+  const [belowG, setBelowG] = useState<{ g: RefGeometry; file: string; units?: number; level: Floor } | null>(null);
+  const belowSaid = useRef('');
+  const belowFloor = view && levelSet ? levelBelowOf(project, floor) : undefined;
+  const belowPlan = belowFloor ? planOfLevel(project, belowFloor.ref) : undefined;
+  useEffect(() => {
+    if (!belowOn || !belowFloor || !belowPlan) { setBelowG(null); return; }
+    let alive = true;
+    const say = (m: string) => { if (belowSaid.current !== m) { belowSaid.current = m; cad.say(`LEVELBELOW  ${m}`); } };
+    void (async () => {
+      const tab = cad.tabOf(belowPlan.file);
+      const g = tab ? refGeometryOf(tab) : await readRefFile(project.id, belowPlan.file).catch(() => null);
+      if (!alive) return;
+      if (!g) { say(`${belowFloor.name}'s plan (${belowPlan.file}) cannot be read here: open it, or its folder is not known on this computer.`); setBelowG(null); return; }
+      setBelowG({ g, file: belowPlan.file, units: tab?.info.units ?? belowPlan.units, level: belowFloor });
+    })();
+    return () => { alive = false; };
+  }, [belowOn, belowFloor?.key, belowPlan?.file, view?.file]); // eslint-disable-line react-hooks/exhaustive-deps -- read again when the level or its plan changes
+  /** The level below placed on the plan shown (plan units), with what to say when a base point is missing. */
+  const belowPlaced = useMemo(() => {
+    if (!belowOn || !belowG || !view || !floor || !levelSet) return undefined;
+    const at = belowPlacement(project, { level: floor.ref, file: view.file, units: view.info.units }, { level: belowG.level.ref, file: belowG.file, units: belowG.units });
+    const ref: CadRef = { name: 'Level below', file: belowG.file, type: 'overlay', at: at.at, scale: at.scale, rot: 0, fade: 70, print: false };
+    return { ...placeRef(belowG.g, ref), missing: at.missing, below: belowG.level };
+  }, [belowOn, belowG, view, floor, levelSet, project.cadPlans]); // eslint-disable-line react-hooks/exhaustive-deps -- by the plans' base points and units
+  useEffect(() => {
+    if (!belowPlaced?.missing || !floor) return;
+    const name = belowPlaced.missing === 'below' ? belowPlaced.below.name : floor.name;
+    const m = `no base point on ${name}: PLANBASE sets it. The two origins are laid together.`;
+    if (belowSaid.current !== m) { belowSaid.current = m; cad.say(`LEVELBELOW  ${m}`); }
+  }, [belowPlaced?.missing, belowPlaced?.below.key]); // eslint-disable-line react-hooks/exhaustive-deps -- said once
+  // Plans from a folder (desktop): the folder chosen, and the levels whose folder holds a newer revision of their plan.
+  const [folderDlg, setFolderDlg] = useState<{ folder: string; files: { file: string; path: string }[] } | null>(null);
+  const chooseFolder = async () => { const r = await window.lvds?.cadFile?.choosePlanFolder?.(); if (r) setFolderDlg(r); };
+  const applyFolder = (rows: { file: string; path: string; floor: Floor }[]) => {
+    const r = withFolderPlans(project, rows);
+    for (const x of rows) rememberPath(project.id, x.file, x.path);
+    change(r.project, `${rows.length} plan${rows.length === 1 ? '' : 's'} set from ${folderDlg?.folder.split(/[\\/]/).filter(Boolean).pop() ?? 'the folder'} · ⌘Z to undo`);
+    setFolderDlg(null);
+  };
+  const [newer, setNewer] = useState<Record<string, { file: string; path: string }>>({});
+  const newerChecked = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    const list = window.lvds?.cadFile?.listFolder;
+    if (!list || newerChecked.current === project.id) return;
+    newerChecked.current = project.id;
+    const folders = new Map<string, string[]>(); // folder → the levels whose plan is in it
+    for (const x of plansOf(project)) {
+      const path = x.file ? pathOfPlan(project.id, x.file) : undefined;
+      if (path) { const dir = path.replace(/[\\/][^\\/]*$/, ''); folders.set(dir, [...(folders.get(dir) ?? []), x.floor.key]); }
+    }
+    void (async () => {
+      const found: Record<string, { file: string; path: string }> = {};
+      for (const [dir, keys] of folders) {
+        const listed = await list(dir).catch(() => null);
+        if (!listed) continue;
+        for (const h of newerInFolder(project, listed.files)) if (keys.includes(h.levelKey)) found[h.levelKey] = { file: h.file, path: listed.files.find((f) => f.file === h.file)!.path };
+      }
+      setNewer(found);
+    })();
+  }, [project.id]); // eslint-disable-line react-hooks/exhaustive-deps -- once per project, when the page opens it
   const levelMenuItems = (n: LevelNode): CtxEntry[] => {
     const path = n.file ? pathOfPlan(project.id, n.file) : undefined;
     return [
       { label: 'Open plan', arg: 'open', off: !n.file || !canOpenPlan(n.file) },
       { label: 'Choose plan…', arg: 'choose' },
+      ...(newer[n.key] ? [{ label: `Replace with ${newer[n.key].file}`, arg: 'newer' } as CtxItem] : []),
       { label: 'Replace plan…', arg: 'replace', off: !n.file },
       { label: 'Remove plan link', arg: 'remove', off: !n.file },
       ...(path && window.lvds?.cadFile?.showInFolder ? [{ label: 'Show in folder', arg: 'folder' } as CtxItem] : []),
       '-',
+      ...(view && levelSet && floor?.key === n.key ? [{ label: 'Set base point…', arg: 'base' } as CtxItem, { label: 'Show level below', arg: 'below', on: belowOn, off: !levelBelowOf(project, n.floor) } as CtxItem] : []),
       { label: 'Check level', arg: 'check', off: !n.file }
     ];
   };
@@ -890,8 +966,16 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
     if (x.arg === 'open') openPlan(n.file, n.floor);
     else if (x.arg === 'choose') void openFor(project, cad, change, onStatus, n.floor, undefined, false);
     else if (x.arg === 'replace') void openFor(project, cad, change, onStatus, n.floor, n.file, true);
+    else if (x.arg === 'newer' && newer[n.key]) {
+      const f = newer[n.key], r = replacePlan(project, f.file, n.floor.ref);
+      rememberPath(project.id, f.file, f.path);
+      change(r.project, `${f.file} is the plan of ${n.floor.name}${r.replaced ? ` in place of ${r.replaced} (what you drew moved to it)` : ''} · ⌘Z to undo`);
+      setNewer(({ [n.key]: _gone, ...rest }) => rest);
+    }
     else if (x.arg === 'remove') change(withoutLevelPlan(project, n.floor.ref), `${n.file} is no longer the plan of ${n.floor.name} · ⌘Z to undo`);
     else if (x.arg === 'folder') { const path = n.file ? pathOfPlan(project.id, n.file) : undefined; if (path) void window.lvds?.cadFile?.showInFolder?.(path); }
+    else if (x.arg === 'base') cad.setTool('planbase');
+    else if (x.arg === 'below') toggleBelow();
     else if (x.arg === 'check') checkLevelOf(n);
   };
   const placed: PlacedItem[] = useMemo(() => (floor ? [...placedOn(project, floor.ref), ...elvPlacedOn(project, floor.ref)] : []), [project, floor]);
@@ -1211,12 +1295,13 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
   const xr = useCadRefs({ project, view, tabOf: cad.tabOf, change, say: cad.say });
   // XCOMPARE: the lines removed (the theme's bad colour, red) and added (its ok colour, green) over the references.
   const cmpRefs = useMemo(() => {
-    if (!cmp) return xr.placed;
     const tone = (name: string, fallback: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
-    return [...xr.placed,
+    const below = belowPlaced ? [{ segs: belowPlaced.segs, segLayers: new Uint16Array(belowPlaced.segs.length / 4), colours: [tone('--mut', 'grey')], fade: 70 }] : [];
+    if (!cmp) return below.length ? [...xr.placed, ...below] : xr.placed;
+    return [...xr.placed, ...below,
       { segs: cmp.d.removed, segLayers: new Uint16Array(cmp.d.removed.length / 4), colours: [tone('--bad', 'red')], fade: 0 },
       { segs: cmp.d.added, segLayers: new Uint16Array(cmp.d.added.length / 4), colours: [tone('--ok', 'green')], fade: 0 }];
-  }, [xr.placed, cmp]);
+  }, [xr.placed, cmp, belowPlaced]);
   const snapRef = snapOnce ? (x: number, y: number, r: number) => { const q = xr.snap(x, y, r); return q && q.kind & snapBit ? q : undefined; } : xr.snap;
 
   // Layer palette (LM): the drawing's layer record (current layer, layers added, states), its rows, and the changes made
@@ -2149,7 +2234,7 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
   const [optAt, setOptAt] = useState<OptAt | null>(null);
   const [publishing, setPublishing] = useState(false)
 ;
-  cad.actions.current = { newDrawing: newFile, save: () => void saveNow(), saveDwg: () => startSaveAs('dwg'), saveAs: () => startSaveAs(), exportAs: (k) => void exportAs(k), publish: () => setPublishing(true), settings: (t) => setOptAt(t ?? 'snap'), close: () => { if (view) closeDrawings([view]); }, closeOthers: () => { if (view) closeDrawings(cad.drawings.filter((v) => v !== view)); }, remove: removeSelected, addFound: () => addFound(), schedules: () => schedules(), copyLevels: () => copyLevels(), wireAll: () => wireAll(), layerManager: () => { if (view) setShowLM((v) => !v); else cad.say('LAYER  Open a drawing first.'); }, refs: () => { if (view) setShowXR(true); else cad.say('XREF  Open a drawing first.'); }, layoutCmd: (c) => { if (!layoutCmd(c)) cad.say(`${c}  Open a layout tab first.`); }, command: (t) => run(t), setProps, showOnPlan, reopen: () => { if (last) void load(() => reopenDrawing(last), 'That drawing is no longer where it was. Open it again.'); } };
+  cad.actions.current = { newDrawing: newFile, save: () => void saveNow(), saveDwg: () => startSaveAs('dwg'), saveAs: () => startSaveAs(), exportAs: (k) => void exportAs(k), publish: () => setPublishing(true), settings: (t) => setOptAt(t ?? 'snap'), close: () => { if (view) closeDrawings([view]); }, closeOthers: () => { if (view) closeDrawings(cad.drawings.filter((v) => v !== view)); }, remove: removeSelected, addFound: () => addFound(), schedules: () => schedules(), copyLevels: () => copyLevels(), wireAll: () => wireAll(), layerManager: () => { if (view) setShowLM((v) => !v); else cad.say('LAYER  Open a drawing first.'); }, refs: () => { if (view) setShowXR(true); else cad.say('XREF  Open a drawing first.'); }, layoutCmd: (c) => { if (!layoutCmd(c)) cad.say(`${c}  Open a layout tab first.`); }, command: (t) => run(t), setProps, showOnPlan, plansFromFolder: () => void chooseFolder(), reopen: () => { if (last) void load(() => reopenDrawing(last), 'That drawing is no longer where it was. Open it again.'); } };
   // While the page is not shown the ribbon's actions do nothing (they would work on a project as it was).
   useEffect(() => () => { cad.actions.current = NO_ACTIONS; }, []); // eslint-disable-line react-hooks/exhaustive-deps -- on leaving the page
   // Show on plan: once the target's drawing is the one shown, pick the target and zoom to it.
@@ -4214,6 +4299,12 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
       if (view) change(roomTagItems(room.name, room.areaM2, c, textH).reduce((q, x) => addSketch(q, view.file, x).project, project), `Room tag ${room.name} · ⌘Z to undo`);
       return;
     }
+    if (tool === 'planbase') {
+      cad.setTool('none');
+      if (!view || !floor || !levelSet) { cad.say('PLANBASE  This drawing is not a level\'s plan yet: choose its Level first.'); return; }
+      change(withPlanBase(project, floor.ref, { x: at[0], y: at[1] }), `Base point of ${floorLabel(project.building, floor)} set · ⌘Z to undo`);
+      return;
+    }
     if (tool === 'north') { if (view) change(northArrowItems(at, textH).reduce((q, x) => addSketch(q, view.file, x).project, project), 'North arrow · ⌘Z to undo'); cad.setTool('none'); return; }
     if (tool === 'dim' || tool === 'dimlin' || tool === 'dimal') {
       const name = tool === 'dim' ? 'DIM' : tool === 'dimlin' ? 'DIMLINEAR' : 'DIMALIGNED';
@@ -5151,6 +5242,7 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
       hideObjects: () => hideObjects('hide'),
       unisolateObjects: () => { if (objHide && objHide.file === view?.file) { setObjHide(null); setDwHide(null); cad.say('UNISOLATEOBJECTS  All objects shown again.'); } else cad.say('UNISOLATEOBJECTS  No objects are isolated or hidden.'); },
       addSelected: () => addSelected(),
+      levelBelow: () => toggleBelow(),
       xcompare: () => { const live = xr.refs.filter((x) => !x.unloaded); if (live.length === 1) void startCompare(live[0]); else cad.say(live.length ? 'XCOMPARE  Right-click the reference to compare: Compare with new revision…' : 'XCOMPARE  This drawing has no reference loaded (XA attaches one).'); },
       refedit: () => refEdit(),
       refclose: () => refClose(),
@@ -6006,12 +6098,12 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
           )}
           {plans.length > 0 && (
             <>
-              <h4>Plans<span className="m">{tree.withPlan} of {tree.total} levels</span></h4>
+              <h4>Plans<span className="m">{tree.withPlan} of {tree.total} levels</span>{window.lvds?.cadFile?.choosePlanFolder && <button className="chip" disabled={busy} title="Match a folder of level drawings to the levels by their names" onClick={() => void chooseFolder()}>Plans from a folder…</button>}</h4>
               <CadLevelTree project={project} tree={tree} shownKey={view && levelSet ? floor?.key : undefined} busy={busy} canOpen={canOpenPlan} isOpen={(f) => !!cad.tabOf(f)}
                 layouts={[...(view?.layouts ?? []).map((l) => ({ id: fileLayoutId(l.name), name: l.name })), ...dwgLayouts.map((l) => ({ id: drawingLayoutId(l.name), name: l.name }))]}
                 toLook={tool === 'check' ? levelCheck?.toLook : undefined}
                 onOpen={(n) => openPlan(n.file, n.floor)} onLocate={(n) => void openFor(project, cad, change, onStatus, n.floor, n.file, true)}
-                onShow={(n, t) => showOnPlan(t)} onLayout={(id) => cad.setLayout(id)} onCheck={checkLevelOf}
+                onShow={(n, t) => showOnPlan(t)} onLayout={(id) => cad.setLayout(id)} onCheck={checkLevelOf} newer={(n) => newer[n.key]?.file}
                 onContext={(n, at) => setLevelMenu({ n, at })} />
               {levelMenu && <CadMenu left={levelMenu.at.x + 4} top={levelMenu.at.y + 4} head={{ icon: 'layers', title: levelMenu.n.label, detail: levelMenu.n.file ?? 'no plan' }} items={levelMenuItems(levelMenu.n)} label="Level menu" onPick={pickLevelMenu} onClose={() => setLevelMenu(null)} />}
             </>
@@ -6282,6 +6374,7 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
         onOpen={pickLayout} onRename={managerActs.rename} onCopy={managerActs.copy} onMove={managerActs.move} onDelete={managerActs.remove} onApplySetup={managerActs.apply} onNew={() => addDrawingLayout(true)} onClose={() => setLayoutDlg(null)} />}
       {layoutDlg === 'scales' && <ScaleListDialog scales={scalesOf(project)} onClose={() => setLayoutDlg(null)} onSave={(list) => change(withScales(project, list), `SCALELISTEDIT  ${list.length} scales in the list · ⌘Z to undo`)} />}
       {publishing && <PublishDialog project={project} run={calcRun} current={sheetL?.id} ticked={layouts.map((x) => x.id)} onClose={() => setPublishing(false)} onChange={(p) => onChange(p, 'Sheets issued · ⌘Z to undo')} onStatus={onStatus} onOpen={(id) => { setPublishing(false); onSheet?.(id); }} />}
+      {folderDlg && <PlansFromFolder project={project} folder={folderDlg.folder} files={folderDlg.files} onApply={applyFolder} onClose={() => setFolderDlg(null)} />}
       {showXR && view && <RefManager file={view.file} level={floor ? floorLabel(project.building, floor) : undefined} x={xr} onAttach={() => void startAttach()} onClip={startClip} onBind={() => { setShowXR(false); const c = copyOf(/^DXF/i.test(view.info.format) ? 'dxf' : 'dwg', true); if (c) void writeCopy({ ...c, path: undefined }, false, false); }} onClose={() => setShowXR(false)} />}
       {xDraft && tool !== 'xattach' && view && (
         <AttachDialog key={`${xDraft.at[0]},${xDraft.at[1]}`} draft={xDraft} level={floor ? floorLabel(project.building, floor) : undefined} units={{ ref: unitName(refGeometry(xDraft.file)?.units), plan: unitName(view.info.units) }}

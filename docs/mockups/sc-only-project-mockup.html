@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Short circuit only project — mockup</title>
+<style>
+/* App tokens (src/theme/tokens.css), Blueprint light; ribbon sizes from src/styles.css (.ribbon-*) */
+:root{--bg:#EDF3FA;--panel:#ffffff;--p2:#E4EDF6;--line:#C9D8E8;--line-strong:#A7BED6;--tx:#142D4A;--mut:#4A647F;--acc:#1D5FBF;--ok:#177336;--warn:#8a5d00;--bad:#b42318;--new:#7a3fd1}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:13px/18px -apple-system,"Segoe UI",system-ui,sans-serif;width:1952px;padding:16px 20px 20px}
+h1{font-size:17px;line-height:22px;margin:0 0 4px}
+h2{font-size:13px;margin:22px 0 6px;font-weight:600}
+.n{display:inline-block;width:18px;height:18px;line-height:18px;border-radius:50%;background:var(--new);color:#fff;text-align:center;font-size:11px;font-weight:700;margin-right:6px;vertical-align:1px;font-style:normal}
+p.lead{margin:0 0 8px;color:var(--mut);max-width:1640px}
+.note{font-size:12px;color:var(--mut)}
+.note b{color:var(--tx)}
+.ico{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.frame{border:1px solid var(--line-strong);border-radius:8px;background:var(--panel);position:relative;overflow:hidden}
+.nw{outline:1.5px dashed var(--new);outline-offset:2px}
+.sld{display:block}
+.sld line,.sld polyline,.sld path,.sld rect,.sld circle{stroke:#111;stroke-width:1.3;fill:none}
+.sld .bus{stroke-width:3.4}.sld .mv{stroke-width:1.8}
+.sld .stub,.sld .stub *{stroke-dasharray:5 3}
+.sld .fill{fill:#111;stroke:none}
+.sld .wf{fill:#fff}
+.sld .fl{stroke-width:1.6}
+.sld .fmk{stroke-width:1.2}
+.sld text{fill:#111;stroke:none;font:11px Arial,Helvetica,sans-serif}
+.sld text.b{font-weight:700;font-size:12px}
+.sld text.m{fill:#333;font-size:10.5px}
+.sld text.k{fill:#111;font-size:11px}
+.sld .tg{stroke-width:1.2;fill:#fff}
+.dlg-t{background:var(--p2);border-bottom:1px solid var(--line);font-weight:600;padding:8px 16px}
+.tiles{display:flex;gap:12px;padding:16px}
+.tile{flex:1;min-width:0;height:206px;border:1px solid var(--line-strong);border-radius:8px;padding:10px 12px;position:relative;display:flex;flex-direction:column;gap:4px;align-items:flex-start;overflow:hidden;background:var(--bg)}
+.tile.sel{border:2px solid var(--acc);padding:9px 11px;background:#fff}
+.tile.nw{outline:1.5px dashed var(--new);outline-offset:2px;overflow:visible}
+.tile svg{width:100%}
+.tile b{font-size:13px;line-height:18px}
+.tile .m{font-size:12px;line-height:16px;color:var(--mut)}
+.deftag,.newtag{position:absolute;right:8px;top:8px;border:1px solid var(--acc);color:var(--acc);border-radius:9px;padding:0 8px;font-size:11px;line-height:16px;background:#fff}
+.newtag{border-color:var(--new);color:var(--new);font-weight:600}
+.tabs{display:flex;align-items:center;gap:4px;padding:6px 14px 0;background:var(--panel)}
+.tabs span{display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:0 14px;border-radius:6px 6px 0 0;color:var(--mut);font-size:12.5px}
+.tabs span.on{background:var(--acc);color:#fff;font-weight:600}
+.tabs span.hid{border:1px dashed var(--line-strong);border-bottom:0;color:var(--mut);font-size:11.5px;min-height:24px;margin-left:auto;border-radius:6px;padding:0 10px}
+.rb{display:flex;align-items:stretch;padding:4px 8px;background:var(--p2);border-bottom:1px solid var(--line)}
+.grp{display:flex;flex-direction:column;gap:2px;padding:0 8px;border-right:1px solid var(--line)}
+.grp:last-child{border-right:0}
+.btns{display:flex;gap:2px;flex:1;align-items:center}
+.cap{font-size:11px;line-height:14px;color:var(--mut);text-align:center;white-space:nowrap}
+.big{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:58px;min-height:54px;padding:4px 6px;border-radius:6px;font-size:12px;line-height:15px;white-space:nowrap}
+.big.open{background:#DCE7F5;box-shadow:inset 0 0 0 1px var(--acc)}
+.ws{display:flex;align-items:stretch}
+.strip{width:48px;flex:none;border-right:1px solid var(--line);background:var(--panel);padding:6px 0;display:flex;flex-direction:column;align-items:center;gap:2px}
+.sbtn{width:36px;height:34px;display:flex;align-items:center;justify-content:center;color:var(--mut);border-radius:5px}
+.sbtn.armed{background:#DCE7F5;box-shadow:inset 0 0 0 1px var(--acc);color:var(--acc)}
+.dv{width:24px;height:1px;background:var(--line);margin:4px 0}
+.cv{flex:none;width:1060px;position:relative;background:#fff;border-right:1px solid var(--line)}
+.chip{position:absolute;left:12px;top:10px;display:flex;align-items:center;gap:10px;border:1px solid var(--acc);border-radius:6px;background:#EAF1FB;padding:4px 10px;font-size:12px;white-space:nowrap}
+.chip b{color:var(--acc)}
+.side{flex:1;min-width:0;display:flex;flex-direction:column}
+.insp{padding:10px 14px;font-size:12px;line-height:18px;border-bottom:1px solid var(--line)}
+.insp h4{margin:0 0 6px;font-size:13px;display:flex;align-items:center;gap:8px}
+.insp h4 .m{font-weight:400;color:var(--mut)}
+.ptabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:0 0 8px}
+.ptabs span{padding:3px 10px;border-radius:5px 5px 0 0;color:var(--mut);font-size:12px}
+.ptabs span.on{background:var(--acc);color:#fff;font-weight:600}
+.kv{display:grid;grid-template-columns:150px 1fr;gap:4px 10px;align-items:center}
+.kv .sec{grid-column:1/3;font-weight:600;margin-top:6px;padding-top:6px;border-top:1px solid var(--line);color:var(--tx)}
+.kv .sec:first-child{border-top:0;margin-top:0;padding-top:0}
+.kv label{color:var(--mut)}
+.inp{display:inline-block;border:1px solid var(--line-strong);border-radius:5px;padding:1px 8px;background:#fff;min-width:110px;color:var(--tx)}
+.inp.sel2:after{content:"▾";margin-left:10px;color:var(--mut)}
+.hidn{margin-top:8px;border:1px dashed var(--line-strong);border-radius:6px;padding:6px 10px;color:var(--mut);font-size:11.5px;line-height:16px}
+.tbl{padding:10px 14px;flex:1}
+.tbl h4{margin:0 0 6px;font-size:13px;display:flex;align-items:center;gap:8px}
+.tbl h4 .m{font-weight:400;color:var(--mut);font-size:12px}
+table.t{border-collapse:collapse;width:100%;font-size:12px;line-height:16px}
+table.t th{font-weight:600;text-align:left;color:var(--mut);font-size:11px;border-bottom:1px solid var(--line);padding:4px 8px;white-space:nowrap}
+table.t td{border-bottom:1px solid var(--line);padding:4px 8px;white-space:nowrap}
+table.t .n2{text-align:right}
+table.t th.n2{text-align:right}
+table.t tr.hl td{background:#EAF1FB}
+.keys{display:flex;flex-wrap:wrap;gap:6px 26px;font-size:12px;margin:8px 2px 0;color:var(--mut)}
+.keys b{color:var(--tx)}
+.bot{border-top:1px solid var(--line);padding:6px 14px;font-size:12px;color:var(--mut);display:flex;gap:16px;align-items:center}
+.btn{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line-strong);border-radius:6px;padding:2px 10px;font-size:12px;background:#fff;color:var(--tx);white-space:nowrap}
+.btn.p{border-color:var(--acc);color:var(--acc)}
+</style>
+</head>
+<body>
+<h1>Short circuit only project — mockup</h1>
+<p class="lead">A new start choice, "Short circuit study", opens the ordinary SLD canvas for fault work only: the same symbols and editing, but no panel names, isolators, busbar ratings, breakers, circuits or loads. Figures are illustrative (100 MVA base). Purple dashed outlines mark what is new.</p>
+
+<h2><i class="n">1</i>New project — Start the SLD from <span class="note" style="font-weight:400;margin-left:8px">the seventh tile; the six existing tiles are unchanged</span></h2>
+<div class="frame"><div class="dlg-t">New project — step 2 of 7: Start the SLD from</div><div class="tiles"><div class="tile"><svg class="sld" width="100%" viewBox="0 0 248 100" height="100"><path d="M69,6 L179,6 L179,24 L124,36 L69,24 Z"/><text x="124" y="19" class="b" text-anchor="middle">FROM A BOARD</text><line x1="124" y1="36" x2="124" y2="50"/><line x1="60" y1="56" x2="190" y2="56" class="bus"/><line x1="70" y1="56" x2="70" y2="86"/><rect class="wf" x="66" y="63" width="8" height="14"/><line x1="70" y1="77" x2="76" y2="65"/><line x1="67" y1="63" x2="73" y2="63"/><line x1="67" y1="60" x2="73" y2="66"/><line x1="67" y1="66" x2="73" y2="60"/><line x1="100" y1="56" x2="100" y2="86"/><rect class="wf" x="96" y="63" width="8" height="14"/><line x1="100" y1="77" x2="106" y2="65"/><line x1="97" y1="63" x2="103" y2="63"/><line x1="97" y1="60" x2="103" y2="66"/><line x1="97" y1="66" x2="103" y2="60"/><line x1="150" y1="56" x2="150" y2="86"/><rect class="wf" x="146" y="63" width="8" height="14"/><line x1="150" y1="77" x2="156" y2="65"/><line x1="147" y1="63" x2="153" y2="63"/><line x1="147" y1="60" x2="153" y2="66"/><line x1="147" y1="66" x2="153" y2="60"/><line x1="180" y1="56" x2="180" y2="86"/><rect class="wf" x="176" y="63" width="8" height="14"/><line x1="180" y1="77" x2="186" y2="65"/><line x1="177" y1="63" x2="183" y2="63"/><line x1="177" y1="60" x2="183" y2="66"/><line x1="177" y1="66" x2="183" y2="60"/></svg><b>Final DB</b><span class="m">One DB and its circuits. Fed from a board outside the project.</span></div><div class="tile"><svg class="sld" width="100%" viewBox="0 0 248 100" height="100"><path d="M69,2 L179,2 L179,20 L124,32 L69,20 Z"/><text x="124" y="15" class="b" text-anchor="middle">FROM A BOARD</text><line x1="124" y1="32" x2="124" y2="44"/><line x1="40" y1="50" x2="210" y2="50" class="bus"/><line x1="60" y1="50" x2="60" y2="66"/><rect x="36" y="66" width="48" height="24"/><text x="60" y="82" class="m" text-anchor="middle">DB</text><line x1="124" y1="50" x2="124" y2="66"/><rect x="100" y="66" width="48" height="24"/><text x="124" y="82" class="m" text-anchor="middle">DB</text><line x1="190" y1="50" x2="190" y2="66"/><rect x="166" y="66" width="48" height="24"/><text x="190" y="82" class="m" text-anchor="middle">DB</text></svg><b>Sub-main board</b><span class="m">An SMDB with the DBs below it. Fed from a board outside the project.</span></div><div class="tile"><svg class="sld" width="100%" viewBox="0 0 248 100" height="100"><circle cx="124" cy="18" r="14"/><line x1="124" y1="32" x2="124" y2="38"/><rect x="111" y="38" width="26" height="18"/><text x="124" y="51" class="m" text-anchor="middle">kWh</text><line x1="124" y1="56" x2="124" y2="64"/><line x1="50" y1="68" x2="200" y2="68" class="bus"/><line x1="70" y1="68" x2="70" y2="92"/><rect class="wf" x="66" y="73" width="8" height="14"/><line x1="70" y1="87" x2="76" y2="75"/><line x1="67" y1="73" x2="73" y2="73"/><line x1="67" y1="70" x2="73" y2="76"/><line x1="67" y1="76" x2="73" y2="70"/><line x1="124" y1="68" x2="124" y2="92"/><rect class="wf" x="120" y="73" width="8" height="14"/><line x1="124" y1="87" x2="130" y2="75"/><line x1="121" y1="73" x2="127" y2="73"/><line x1="121" y1="70" x2="127" y2="76"/><line x1="121" y1="76" x2="127" y2="70"/><line x1="180" y1="68" x2="180" y2="92"/><rect class="wf" x="176" y="73" width="8" height="14"/><line x1="180" y1="87" x2="186" y2="75"/><line x1="177" y1="73" x2="183" y2="73"/><line x1="177" y1="70" x2="183" y2="76"/><line x1="177" y1="76" x2="183" y2="70"/></svg><b>Main board, LV source</b><span class="m">Utility LV supply, feeder pillar or own generation.</span></div><div class="tile"><span class="deftag">Default</span><svg class="sld" width="100%" viewBox="0 0 248 100" height="100"><g class=""><circle cx="124" cy="12" r="9"/><circle cx="124" cy="24" r="9"/></g><line x1="124" y1="33" x2="124" y2="60"/><line x1="50" y1="64" x2="200" y2="64" class="bus"/><line x1="70" y1="64" x2="70" y2="92"/><rect class="wf" x="66" y="71" width="8" height="14"/><line x1="70" y1="85" x2="76" y2="73"/><line x1="67" y1="71" x2="73" y2="71"/><line x1="67" y1="68" x2="73" y2="74"/><line x1="67" y1="74" x2="73" y2="68"/><line x1="124" y1="64" x2="124" y2="92"/><rect class="wf" x="120" y="71" width="8" height="14"/><line x1="124" y1="85" x2="130" y2="73"/><line x1="121" y1="71" x2="127" y2="71"/><line x1="121" y1="68" x2="127" y2="74"/><line x1="121" y1="74" x2="127" y2="68"/><line x1="180" y1="64" x2="180" y2="92"/><rect class="wf" x="176" y="71" width="8" height="14"/><line x1="180" y1="85" x2="186" y2="73"/><line x1="177" y1="71" x2="183" y2="71"/><line x1="177" y1="68" x2="183" y2="74"/><line x1="177" y1="74" x2="183" y2="68"/></svg><b>Transformer and main board</b><span class="m">One transformer and its main board. The default.</span></div><div class="tile"><svg class="sld" width="100%" viewBox="0 0 248 100" height="100"><line x1="20" y1="12" x2="228" y2="12" class="mv"/><rect x="64" y="2" width="120" height="20" class="wf"/><line x1="72" y1="12" x2="176" y2="12" class="bus"/><line x1="94" y1="22" x2="94" y2="30"/><g class=""><circle cx="94" cy="38" r="8"/><circle cx="94" cy="48" r="8"/></g><line x1="94" y1="56" x2="94" y2="66"/><line x1="70" y1="70" x2="118" y2="70" class="bus"/><g class="stub"><line x1="154" y1="22" x2="154" y2="30"/><g class=""><circle cx="154" cy="38" r="8"/><circle cx="154" cy="48" r="8"/></g><line x1="154" y1="56" x2="154" y2="66"/><line x1="130" y1="70" x2="178" y2="70" class="bus"/></g></svg><b>RMU, one or two transformers</b><span class="m">One RMU feeding one transformer (RRT) or two (RRTT).</span></div><div class="tile"><svg class="sld" width="100%" viewBox="0 0 248 100" height="100"><line x1="20" y1="14" x2="228" y2="14" class="mv"/><line x1="20" y1="14" x2="20" y2="50" class="mv"/><line x1="228" y1="14" x2="228" y2="50" class="mv"/><rect x="50" y="6" width="40" height="16" class="wf"/><line x1="70" y1="22" x2="70" y2="40"/><g class=""><circle cx="70" cy="47" r="9"/><circle cx="70" cy="59" r="9"/></g><line x1="70" y1="68" x2="70" y2="76"/><line x1="44" y1="78" x2="96" y2="78" class="bus"/><rect x="160" y="6" width="40" height="16" class="wf"/><line x1="180" y1="22" x2="180" y2="40"/><g class=""><circle cx="180" cy="47" r="9"/><circle cx="180" cy="59" r="9"/></g><line x1="180" y1="68" x2="180" y2="76"/><line x1="154" y1="78" x2="206" y2="78" class="bus"/></svg><b>11 kV ring, two substations</b><span class="m">Grid source, two RMUs and two transformers. More are added afterwards.</span></div><div class="tile sel nw"><span class="newtag">New</span><svg class="sld" width="100%" viewBox="0 0 248 100" height="100"><circle cx="124" cy="10" r="8"/><line x1="124" y1="18" x2="124" y2="24"/><rect x="108" y="24" width="32" height="12" class="wf"/><text x="124" y="34" class="m" text-anchor="middle" style="font-size:9px">RMU</text><line x1="124" y1="36" x2="124" y2="42"/><g class=""><circle cx="124" cy="50" r="7"/><circle cx="124" cy="59" r="7"/></g><line x1="124" y1="66" x2="124" y2="72"/><line x1="50" y1="76" x2="200" y2="76" class="bus"/><path d="M150 36 l12 -9 l-3 -1" class="fmk"/><rect x="163" y="16" width="22" height="13" rx="1"/><text x="174" y="26" class="b" text-anchor="middle" style="font-size:9px">F1</text><path d="M160 76 l12 -9 l-3 -1" class="fmk"/><rect x="173" y="56" width="22" height="13" rx="1"/><text x="184" y="66" class="b" text-anchor="middle" style="font-size:9px">F2</text><line x1="70" y1="76" x2="70" y2="94"/><line x1="70" y1="94" x2="70" y2="94"/><path d="M70 94 l12 -9 l-3 -1" class="fmk"/><rect x="111" y="74" width="22" height="13" rx="1"/><text x="122" y="84" class="b" text-anchor="middle" style="font-size:9px">F3</text></svg><b>Short circuit study</b><span class="m">Source, transformers, cables and generators with fault points. No ratings, breakers or loads.</span></div></div></div>
+<p class="note" style="margin:8px 2px 0">Choosing it makes a normal project file with the purpose "short circuit" and a Source already placed. <b>Parties, Scope, Deliverables and Project folder</b> are skipped: name, then Create.</p>
+
+<h2><i class="n">2</i>The SLD in short-circuit mode <span class="note" style="font-weight:400;margin-left:8px">reference network of the request</span></h2>
+<div class="frame">
+ <div class="tabs"><span>Project</span><span class="on">SLD</span><span>Short circuit</span><span class="hid nw">Hidden until Turn into a full project: Load schedule · Design CAD · Sheets · Specification · Stages · Documents · BOM / Cost · Standards</span></div>
+ <div class="rb"><div class="grp"><div class="btns"><div class="big"><svg class="ico" viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><rect x="8" y="4" width="7" height="5"/><rect x="8" y="13" width="8" height="7"/></svg><span class="lb">Save</span></div><div class="big"><svg class="ico" viewBox="0 0 24 24"><path d="M3 7h6l2 2h10v10H3z"/></svg><span class="lb">Open</span></div><div class="big"><svg class="ico" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="5"/><rect x="4" y="8" width="16" height="9" rx="1"/><rect x="8" y="14" width="8" height="7"/></svg><span class="lb">Print</span></div></div><div class="cap">File</div></div><div class="grp"><div class="btns"><div class="big"><svg class="ico" viewBox="0 0 24 24"><rect x="8" y="8" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg><span class="lb">Copy</span></div><div class="big"><svg class="ico" viewBox="0 0 24 24"><rect x="6" y="5" width="12" height="15" rx="2"/><rect x="9" y="3" width="6" height="4" rx="1"/></svg><span class="lb">Paste</span></div><div class="big"><svg class="ico" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg><span class="lb">Undo</span></div><div class="big"><svg class="ico" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg><span class="lb">Redo</span></div></div><div class="cap">Clipboard</div></div><div class="grp"><div class="btns"><div class="big"><svg class="ico" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span class="lb">Fit</span></div><div class="big"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M16 16l5 5"/></svg><span class="lb">Zoom</span></div></div><div class="cap">View</div></div><div class="grp"><div class="btns"><div class="big open"><svg class="ico" viewBox="0 0 24 24"><path d="M12 4l9 5-9 5-9-5z"/><path d="M3 14l9 5 9-5"/></svg><span class="lb">Fault level</span></div><div class="big open"><svg class="ico" viewBox="0 0 24 24"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></svg><span class="lb">Fault point</span></div></div><div class="cap">Study layers</div></div><div class="grp"><div class="btns"><div class="big"><svg class="ico" viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></svg><span class="lb">Short circuit</span></div><div class="big"><svg class="ico" viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/></svg><span class="lb">Report</span></div></div><div class="cap">Study</div></div></div>
+ <div class="ws">
+  <div class="strip nw"><div class="sbtn"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M8 12q2-4 4 0t4 0"/></svg></div><div class="sbtn"><svg class="ico" viewBox="0 0 24 24"><circle cx="9.5" cy="12" r="5.5"/><circle cx="14.5" cy="12" r="5.5"/></svg></div><div class="sbtn"><svg class="ico" viewBox="0 0 24 24"><path d="M3 12h18" style="stroke-width:3.4"/><path d="M12 12V5M7 12v7M17 12v7"/></svg></div><div class="sbtn"><svg class="ico" viewBox="0 0 24 24"><path d="M4 4v6h16v10"/><circle cx="4" cy="4" r="1.5"/><circle cx="20" cy="20" r="1.5"/></svg></div><div class="sbtn"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><text x="12" y="16" text-anchor="middle" style="font:700 11px Arial;fill:currentColor;stroke:none">G</text></svg></div><div class="sbtn"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><text x="12" y="16" text-anchor="middle" style="font:700 11px Arial;fill:currentColor;stroke:none">M</text></svg></div><div class="dv"></div><div class="sbtn"><svg class="ico" viewBox="0 0 24 24"><path d="M3 5h18M3 19h18"/><circle cx="12" cy="10.5" r="3.5"/><circle cx="12" cy="13.5" r="3.5"/></svg></div><div class="sbtn armed"><svg class="ico" viewBox="0 0 24 24"><path d="M5 19l7-9"/><path d="M12 10l7-5v6"/><path d="M5 19l3-1-2-2z"/></svg></div></div>
+  <div class="cv"><div class="chip"><b>Short circuit study</b><span>Reference network</span><span class="note">Fault point armed: click a busbar or a cable</span></div><svg class="sld" width="1060" height="610" viewBox="0 0 1060 610"><g transform="translate(0,50)"><circle cx="220" cy="42" r="16"/><path d="M210 42 q5 -8 10 0 t10 0" class="fl"/><text x="246" y="38" class="b">Source</text><text x="246" y="52" class="m">11 kV · 500 MVA · X/R 10</text><line x1="220" y1="58" x2="220" y2="92" class="mv"/><rect x="190" y="92" width="60" height="26" class="wf"/><text x="220" y="109" class="b" text-anchor="middle">RMU</text><path d="M250 105 L276 83 L270 95 L290 79" class="fl"/><path d="M250 105 l10 -3 l-5 -6 z" class="fill"/><rect x="296" y="67" width="84" height="18" class="wf tg"/><text x="300" y="80" class="b">F1</text><text x="322" y="80" class="k">28.9 kA</text><line x1="220" y1="118" x2="220" y2="146" class="mv"/><circle cx="220" cy="160" r="14"/><circle cx="220" cy="178" r="14"/><line x1="220" y1="192" x2="220" y2="266"/><text x="244" y="160" class="b">TX-1 1000 kVA</text><text x="244" y="174" class="m">11/0.415 kV · Dyn11 · 5 %</text><line x1="60" y1="266" x2="720" y2="266" class="bus"/><text x="64" y="256" class="b">MDB-1</text><text x="106" y="256" class="m">415 V</text><path d="M330 266 L356 244 L350 256 L370 240" class="fl"/><path d="M330 266 l10 -3 l-5 -6 z" class="fill"/><rect x="376" y="228" width="84" height="18" class="wf tg"/><text x="380" y="241" class="b">F2</text><text x="402" y="241" class="k">35.9 kA</text><line x1="580" y1="266" x2="580" y2="226"/><circle cx="580" cy="210" r="16"/><text x="580" y="215" class="b" text-anchor="middle">G</text><text x="604" y="200" class="b">GEN-1 800 kVA</text><text x="604" y="214" class="m">X″d 15 % · X′d 25 %</text><text x="604" y="228" class="m">in parallel</text><line x1="330" y1="266" x2="330" y2="380"/><text x="342" y="316" class="b">4C 240 mm² Cu/XLPE</text><text x="342" y="330" class="m">50 m · 1 run</text><line x1="200" y1="380" x2="760" y2="380" class="bus"/><text x="204" y="370" class="b">SMDB-1</text><text x="262" y="370" class="m">415 V</text><path d="M660 380 L686 358 L680 370 L700 354" class="fl"/><path d="M660 380 l10 -3 l-5 -6 z" class="fill"/><rect x="706" y="342" width="84" height="18" class="wf tg"/><text x="710" y="355" class="b">F3</text><text x="732" y="355" class="k">20.5 kA</text><line x1="300" y1="380" x2="300" y2="410"/><circle cx="300" cy="424" r="14"/><circle cx="300" cy="442" r="14"/><line x1="300" y1="456" x2="300" y2="504"/><text x="324" y="424" class="b">TX-2 250 kVA</text><text x="324" y="438" class="m">0.415/0.69 kV · step-up</text><line x1="220" y1="504" x2="420" y2="504" class="bus"/><text x="224" y="522" class="b">MCC-1</text><text x="268" y="522" class="m">690 V</text><path d="M380 504 L406 482 L400 494 L420 478" class="fl"/><path d="M380 504 l10 -3 l-5 -6 z" class="fill"/><rect x="426" y="466" width="84" height="18" class="wf tg"/><text x="430" y="479" class="b">F4</text><text x="452" y="479" class="k">3.5 kA</text><line x1="600" y1="380" x2="600" y2="410"/><circle cx="600" cy="424" r="14"/><circle cx="600" cy="442" r="14"/><line x1="600" y1="456" x2="600" y2="504"/><text x="624" y="424" class="b">TX-3 100 kVA</text><text x="624" y="438" class="m">0.415/0.208 kV · step-down</text><line x1="520" y1="504" x2="680" y2="504" class="bus"/><text x="524" y="522" class="b">DB-IT</text><text x="568" y="522" class="m">208 V</text><text x="524" y="536" class="k">Ik″ 6.2 kA</text></g></svg></div>
+  <div class="side">
+   <div class="insp nw" style="margin:8px 8px 0;border:0;padding:6px 8px">
+    <h4>MDB-1 <span class="m">Board</span></h4>
+    <div class="ptabs"><span class="on">Board</span><span>Source</span></div>
+    <div class="kv">
+     <div class="sec">Board</div>
+     <label>Name</label><span class="inp" style="min-width:250px">Main Distribution Board 1</span>
+     <label>Voltage</label><span class="inp sel2">415 V</span>
+     <div class="sec">Transformer</div>
+     <label>Transformer (kVA)</label><span class="inp">1000</span>
+     <label>Impedance Z (%)</label><span class="inp">5</span>
+     <label>X/R ratio</label><span class="inp">8</span>
+     <label>Vector group</label><span class="inp">Dyn11</span>
+     <label>Primary voltage</label><span class="inp sel2">11 kV</span>
+     <label>Tap</label><span class="inp sel2">0 % (principal)</span>
+     <div class="sec">Generator in parallel</div>
+     <label>Generator (kVA)</label><span class="inp">800</span>
+     <label>X″d (%)</label><span class="inp">15</span>
+     <label>X′d (%)</label><span class="inp">25</span>
+    </div>
+    <div class="hidn">Not asked in this project: rated current, busbar rating, incomer device, relays, ELCB, enclosure, load schedule, circuits. Their to-do lines and warnings are off. <b>Project settings → Turn into a full project</b> brings them back.</div>
+   </div>
+   <div class="tbl nw" style="margin:8px">
+    <h4>Fault points <span class="m">3-phase maximum, base 100 MVA, c = 1.05 (LV) / 1.1 (MV)</span></h4>
+    <table class="t"><tr><th>Mark</th><th>Place</th><th class="n2">kV</th><th class="n2">Ik″ kA</th><th class="n2">ip kA</th><th class="n2">X/R</th><th class="n2">Z p.u.</th></tr><tr><td><b>F1</b></td><td>RMU 11 kV</td><td class="n2">11</td><td class="n2"><b>28.9</b></td><td class="n2">71.3</td><td class="n2">10.0</td><td class="n2">0.20</td></tr><tr class="hl"><td><b>F2</b></td><td>MDB-1 busbar</td><td class="n2">0.415</td><td class="n2"><b>35.9</b></td><td class="n2">86.6</td><td class="n2">8.4</td><td class="n2">4.07</td></tr><tr><td><b>F3</b></td><td>SMDB-1 busbar</td><td class="n2">0.415</td><td class="n2"><b>20.5</b></td><td class="n2">35.5</td><td class="n2">1.9</td><td class="n2">7.14</td></tr><tr><td><b>F4</b></td><td>MCC-1 busbar</td><td class="n2">0.69</td><td class="n2"><b>3.5</b></td><td class="n2">7.3</td><td class="n2">3.9</td><td class="n2">24.89</td></tr></table>
+    <div class="keys"><span>Select a row to select its mark on the drawing.</span><span>Prints black and white with the short circuit report.</span></div>
+   </div>
+  </div>
+ </div>
+ <div class="bot"><span><b>Strip:</b> Source · Transformer · Board (busbar) · Cable · Generator · Motor · In-line transformer · Fault point</span><span style="margin-left:auto" class="btn p">Turn into a full project</span></div>
+</div>
+<p class="note" style="margin:8px 2px 0">TX-2 (step-up to 690 V) and TX-3 (step-down to 208 V) are in-line transformers between two boards; each board carries its own voltage in this mode. Boards print their fault level with the layer "Fault level"; marks F1 to F4 add the flag with its Ik″.</p>
+<script>
+document.head.appendChild(document.createElement('style')).textContent='@page{size:1952px '+(Math.ceil(document.documentElement.scrollHeight)+4)+'px;margin:0}';
+</script>
+</body>
+</html>

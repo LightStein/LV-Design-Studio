@@ -419,6 +419,12 @@ handle('cad:chooseBlockFolder', async (evt) => {
   if (result.canceled || result.filePaths.length === 0) return null;
   return cadFile.listDrawingFolder(result.filePaths[0]);
 });
+// Plans from a folder: the folder with the architect's level drawings, listed (DWG / DXF, names and paths only).
+handle('cad:choosePlanFolder', async (evt) => {
+  const result = await dialog.showOpenDialog(ownerOf(evt), { title: 'Folder with the level plans', properties: ['openDirectory'] });
+  if (result.canceled || result.filePaths.length === 0) return null;
+  return cadFile.listDrawingFolder(result.filePaths[0]);
+});
 handle('cad:listFolder', (_evt, folder) => (typeof folder === 'string' && fs.existsSync(folder) && fs.statSync(folder).isDirectory() ? cadFile.listDrawingFolder(folder) : null));
 handle('cad:sampleBytes', (_evt, name) => (SAMPLE_PLANS.has(name) ? { file: name, bytes: cadFile.readDrawingBytes(path.join(__dirname, 'samples', name)) } : null));
 
