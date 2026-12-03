@@ -18,6 +18,55 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.337', date: '2026-12-03',
+    items: [
+      { title: 'Standby generator: X″d and X′d', text: 'On a board with a standby generator, type its X″d and X′d (%). A set running in parallel, the generator scenario and the changeover breaking capacity use your X″d; blank keeps 15 % and 25 %, so existing projects give the same numbers.' },
+      { title: 'Fault points on an RMU and a transformer primary', text: 'Right-click an RMU or a transformer → Fault point to mark the MV side. The short circuit report gives the MV source fault level there, with the RMU checked against its rated short-time current.' }
+    ]
+  },
+  {
+    version: '2.336', date: '2026-12-03',
+    items: [
+      { title: 'Design CAD: base point and Show level below', text: 'PLANBASE sets a level\'s base point, and Show level below draws the level below in grey, lined up by the base points, to place risers and shafts.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
+    version: '2.335', date: '2026-12-03',
+    items: [
+      { title: 'Design CAD: Plans from a folder', text: 'Plans from a folder… matches a folder of level drawings to the levels by their names; the level tree marks a level whose folder holds a newer revision.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
+    version: '2.333', date: '2026-12-03',
+    items: [
+      { title: 'Short circuit sketch page removed', text: 'The SC sketch page is gone. A short-circuit-only project on the SLD is planned instead.' }
+    ]
+  },
+  {
+    version: '2.329', date: '2026-12-02',
+    items: [
+      { title: 'Design CAD: the Plans list is now a level tree', text: 'Buildings, levels with elevation and plan file, and each level\'s rooms, boards, devices and sheets. Right-click a level to open, replace, locate or remove its plan.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
+    version: '2.326', date: '2026-11-26',
+    items: [
+      { title: 'Design CAD: a drawing\'s block moves as one block', text: 'A block of the opened drawing now shows one grip at its base point; drag it to move the whole block, which stays a block when you edit it. Blocks the app cannot show exactly (mirrored, unevenly scaled, arrays) are still taken over as their separate objects.' }
+    ]
+  },
+  {
+    version: '2.325', date: '2026-11-26',
+    items: [
+      { title: 'Short circuit sketch', text: 'A new page, SC sketch on the Detailed tab: draw a simple network of sources, transformers, cables, generators and motors with fault data only, and read the fault level at each point. No panel names, breakers or circuits are needed. Sketches are saved with the project.' }
+    ]
+  },
+  {
+    version: '2.324', date: '2026-11-26',
+    items: [
+      { title: 'Annotate: the Text panel', text: 'Text now keeps Text or Notes, whichever you used last (its arrow has both). Beside it: the text style list (choose one to make it current), a Find box (type words, Enter: find and replace them) and the height box (new text\'s height on paper, or the texts picked; varies when they differ). The text tools (Numbered text, Justify, Height, Align, Case, Frame, Mask, Copy words, Find and replace) are under the panel\'s name; its corner button opens Text style.', action: 'cad', actionLabel: 'Open Design CAD' },
+    ]
+  },
+  {
     version: '2.323', date: '2026-11-26',
     items: [
       { title: 'Transformer primary voltage and tap', text: 'On the board form of a main board with a transformer, Primary voltage and Tap now sit beside Vector group. Pick the primary voltage from the usual list (it shows on the SLD and schedules), and a tap of −5 to +5 %. A minus tap raises the secondary voltage, so the voltage drop at every board is lower by that amount (tap −2.5 % gives +2.56 %); a plus tap does the opposite. Nothing changes until a tap is set.' },

@@ -359,6 +359,10 @@ export interface FaultPoint {
   boardId?: string;
   feederId?: string;
   distanceM?: number;
+  /** On an RMU's busbar (its name, as main boards carry it in `Board.rmu`): the MV fault level. */
+  rmuName?: string;
+  /** On the primary (MV side) of this main board's transformer. */
+  txBoardId?: string;
 }
 
 /** Authority MV supply (an 11 / 22 / 33 kV infeed from a primary substation) feeding the project's RMUs
@@ -454,6 +458,10 @@ export interface Board {
     kva: number;
     /** The set runs in parallel with the supply (synchronised): it adds to the maximum fault level at this board. */
     parallel?: boolean;
+    /** Sub-transient reactance X″d of the set, % on its rating (absent = 15): its fault current in parallel, in the scenario and for the changeover's breaking capacity. */
+    xdPct?: number;
+    /** Transient reactance X′d of the set, % on its rating (absent = 25); kept for its minimum fault current. */
+    xdTransientPct?: number;
     /** ACB: mains and generator incomers, each with its own breaker, electro-mechanically interlocked. */
     changeover?: 'ATS' | 'ACB';
     /** ATS rating (A); default the board's rating. The ATS is always 4P, switched neutral. */
@@ -655,7 +663,11 @@ export interface SketchItem {
 export interface CadSketch { file: string; items: SketchItem[] }
 /** A level's plan in Design CAD: the drawing file (name only) that shows the level, and the units it says it is in
  * (INSUNITS, as last opened), for lengths from it while another plan is open. */
-export interface CadPlan { building: string; level: string; file: string; units?: number }
+export interface CadPlan {
+  building: string; level: string; file: string; units?: number;
+  /** Base point: the same grid point picked on every level, in this plan's drawing units (lines the levels up). */
+  base?: { x: number; y: number };
+}
 
 /** Floor plan links by entity handle: curve → feeder id (cable route) or tray route name; board id → block or point. */
 export interface CadPlanLinks {

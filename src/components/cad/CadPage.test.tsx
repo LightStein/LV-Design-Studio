@@ -746,13 +746,13 @@ describe('CAD view', () => {
     const twoLevels: Project = { ...villa, building: { ...villa.building!, buildings: [{ id: 'V', name: 'Villa', levels: [{ id: 'GF', name: 'Ground', kind: 'ground', heightM: 4 }, { id: 'FF', name: 'First', kind: 'typical', heightM: 4 }] }] } };
     act(() => root.render(<Host start={twoLevels} />));
     await flush();
-    const plans = () => [...document.querySelectorAll('[aria-label="Plans of this project"] button')];
-    expect(plans().map((b) => b.textContent)).toEqual(['Groundno planopen…', 'Firstno planopen…']);
+    const plans = () => [...document.querySelectorAll('[aria-label="Plans of this project"] button.cad-lyr')];
+    expect(plans().map((b) => b.textContent)).toEqual(['G Ground0.00 mno planopen…', 'L01 First+4.00 mno planopen…']);
     await act(async () => { (plans()[1] as HTMLButtonElement).click(); });
     await flush();
     expect(state.view?.file).toBe('plan.dwg');
     expect(project.cadPlans).toEqual([{ building: 'V', level: 'FF', file: 'plan.dwg', units: 4 }]);
-    expect(plans()[1].textContent).toBe('Firstplan.dwgopen');
+    expect(plans()[1].textContent).toBe('L01 First+4.00 mplan.dwgopen');
   });
 
   it('Show on plan (from the SLD) shows the level\'s drawing, picks the board and zooms to a window round it', async () => {
@@ -1920,13 +1920,13 @@ describe('file tabs', () => {
   it('the Plans list marks the plans in tabs and goes to a tab without reading the file again', async () => {
     act(() => root.render(<Host start={twoPlans} />));
     await flush();
-    const plans = () => [...document.querySelectorAll('[aria-label="Plans of this project"] button')] as HTMLButtonElement[];
-    expect(plans().map((b) => b.textContent)).toEqual([`Ground${GF}open`, `First${FF}`]);
+    const plans = () => [...document.querySelectorAll('[aria-label="Plans of this project"] button.cad-lyr')] as HTMLButtonElement[];
+    expect(plans().map((b) => b.textContent)).toEqual([`G Ground0.00 m${GF}open`, `L01 First+4.00 m${FF}`]);
     expect(plans()[0].disabled).toBe(true);
     await act(async () => { plans()[1].click(); });
     await flush();
     expect(tabs()).toEqual([`Ground · ${GF}`, `First · ${FF}`]);
-    expect(plans().map((b) => b.textContent)).toEqual([`Ground${GF}open`, `First${FF}open`]);
+    expect(plans().map((b) => b.textContent)).toEqual([`G Ground0.00 m${GF}open`, `L01 First+4.00 m${FF}open`]);
     const reads = sampleReads();
     expect(plans()[0].disabled).toBe(false);
     await act(async () => { plans()[0].click(); });
@@ -1935,7 +1935,38 @@ describe('file tabs', () => {
     expect(sampleReads()).toBe(reads);
     expect(state.drawings).toHaveLength(2);
     act(() => closeOf(FF).click());
-    expect(plans().map((b) => b.textContent)).toEqual([`Ground${GF}open`, `First${FF}`]);
+    expect(plans().map((b) => b.textContent)).toEqual([`G Ground0.00 m${GF}open`, `L01 First+4.00 m${FF}`]);
+  });
+
+  it('PLANBASE sets the base point of the level shown', async () => {
+    act(() => root.render(<Host start={twoPlans} />));
+    await flush();
+    act(() => state.toggle('osnap'));
+    await command('PLANBASE');
+    expect(document.body.textContent).toContain('PLANBASE  Pick the same grid point on every level');
+    await clickAt(5000, 5000);
+    const base = project.cadPlans!.find((x) => x.file === GF)!.base!;
+    expect([Math.abs(base.x - 5000) < 100, Math.abs(base.y - 5000) < 100]).toEqual([true, true]);
+    expect(onChange.mock.calls[onChange.mock.calls.length - 1][1]).toBe('Base point of Ground set · ⌘Z to undo');
+    expect(state.tool).toBe('none');
+  });
+
+  it('LEVELBELOW is kept on this computer and says which level has no base point', async () => {
+    localStorage.removeItem('lvds.cad.levelBelow');
+    act(() => root.render(<Host start={twoPlans} />));
+    await flush();
+    const plans = () => [...document.querySelectorAll('[aria-label="Plans of this project"] button.cad-lyr')] as HTMLButtonElement[];
+    await act(async () => { plans()[1].click(); });
+    await flush();
+    expect(shown()).toBe(`First · ${FF}`);
+    await command('LEVELBELOW');
+    await flush();
+    expect(localStorage.getItem('lvds.cad.levelBelow')).toBe('1');
+    expect(document.body.textContent).toContain('LEVELBELOW  The level below shows in grey.');
+    await until(() => (document.body.textContent ?? '').includes('LEVELBELOW  no base point on Ground'));
+    await command('LEVELBELOW');
+    expect(localStorage.getItem('lvds.cad.levelBelow')).toBe('0');
+    expect(document.body.textContent).toContain('LEVELBELOW  The level below is hidden.');
   });
 
   it('the sample floor list goes to the tab of a sample already open', async () => {
@@ -4701,6 +4732,57 @@ describe('CAD 2D gap plan: zoom, quick select and radial / angular dimensions', 
     expect(last()).toBe('DIMSTYLE  There is no dimension style NOPE. D opens the styles.');
   });
 
+  it('STYLE R makes a text style current by name, whatever its case (v2.324)', async () => {
+    const styles = { styles: [{ name: 'Standard', font: 'Arial', heightMm: 0 }, { name: 'Notes 3.5', font: 'Arial', heightMm: 3.5 }], current: 'Standard' } as Project['cadTextStyles'];
+    const start: Project = { ...villa, cadTextStyles: styles, cadSketch: [{ file: F, items: [] }] };
+    act(() => root.render(<Host start={start} />));
+    await flush();
+    expect(state.ribbonInfo!.textStyles).toEqual({ names: ['Standard', 'Notes 3.5'], current: 'Standard' });
+    await command('STYLE R notes 3.5');
+    expect(project.cadTextStyles!.current).toBe('Notes 3.5');
+    expect(last()).toBe('STYLE  Notes 3.5 is the current text style · ⌘Z to undo');
+    expect(state.ribbonInfo!.textStyles!.current).toBe('Notes 3.5');
+    expect(state.ribbonInfo!.textH).toEqual({ mm: 3.5, picked: false });
+    await command('-STYLE R Standard');
+    expect(project.cadTextStyles?.current ?? 'Standard').toBe('Standard');
+    await command('STYLE R NOPE');
+    expect(last()).toBe('STYLE  There is no text style NOPE. ST opens the styles.');
+  });
+
+  it('TH and mm sets the height of new text, or of the texts picked; the ribbon shows it, varies when they differ (v2.324)', async () => {
+    const start: Project = { ...villa, cadSketch: [{ file: F, items: [
+      { id: 'T1', kind: 'text', layer: 'LV-ANNO', pts: [[X, 0]], text: 'A', h: 250 }, { id: 'T2', kind: 'text', layer: 'LV-ANNO', pts: [[X, 5000]], text: 'B', h: 350 }] }] };
+    act(() => root.render(<Host start={start} />));
+    await flush();
+    act(() => state.toggle('osnap'));
+    expect(state.ribbonInfo!.textH).toEqual({ mm: 2.5, picked: false });
+    await command('TH 3.5');
+    expect(last()).toContain('TXTHEIGHT  New text 3.5 mm on paper');
+    expect(project.cadAnno?.textMm).toBe(3.5);
+    expect(state.ribbonInfo!.textH).toEqual({ mm: 3.5, picked: false });
+    await command('TH abc'); // not a number: as before, not this command
+    expect(project.cadAnno?.textMm).toBe(3.5);
+    await command('SELECTALL');
+    expect(state.ribbonInfo!.textH).toEqual({ mm: 'varies', picked: true });
+    await command('TH 5');
+    expect(last()).toContain('TXTHEIGHT  2 objects 5 mm on paper');
+    expect(project.cadSketch![0].items.map((it) => it.h)).toEqual([500, 500]);
+    expect(state.ribbonInfo!.textH).toEqual({ mm: 5, picked: true });
+  });
+
+  it('FIND and words finds them at once, then asks what replaces them (v2.324)', async () => {
+    const start: Project = { ...villa, cadSketch: [{ file: F, items: [{ id: 'T1', kind: 'text', layer: '0', pts: [[X, 0]], text: 'DB-1 panel', h: 250 }] }] };
+    act(() => root.render(<Host start={start} />));
+    await flush();
+    await command('FIND nothing here');
+    expect(last()).toBe('FIND  "nothing here" is not in the texts drawn here.');
+    await command('FINDREPLACE DB-1');
+    expect(last()).toBe('FIND  1 found for "DB-1". Replace with (Enter: leave them):');
+    await command('DB-2');
+    expect(project.cadSketch![0].items[0].text).toBe('DB-2 panel');
+    expect(last()).toBe('FIND  1 replaced: "DB-1" → "DB-2" in 1 object · ⌘Z to undo');
+  });
+
   it('QDIM dimensions a pick in one row: Baseline or Continuous, horizontal above it, each place once (v2.305)', async () => {
     const start: Project = { ...villa, cadLayerFile: undefined, cadSketch: [{ file: F, items: [
       { id: 'L1', kind: 'line', layer: 'LV-SKETCH', pts: [[X, 0], [X + 6000, 0]] },
@@ -6791,6 +6873,29 @@ describe('Objects of an opened drawing edit like drawn ones (taken over on the f
     expect(onChange.mock.calls[1][2]).toBe(true); // joins the take-over: one ⌘Z for both
     expect(items()[0].pts[0][0]).toBeCloseTo(was[0] + 500, 3);
     expect(onUndo).not.toHaveBeenCalled();
+  });
+
+  const LIGHT: [number, number] = [6687.5, 7375]; // a light symbol, the block "L1" with its circuit attribute
+
+  it('a block of the drawing is taken over as one block (an insert and its definition) by Move', async () => {
+    await begin();
+    await clickAt(...LIGHT);
+    await command('M');
+    await until(() => onChange.mock.calls.length > 0);
+    expect(onChange.mock.calls[0][1]).toBe(`MOVE  1 object of ${F} taken over as drawn objects`);
+    expect(project.cadErased?.[F]).toHaveLength(1);
+    expect(items().map((x) => [x.kind, x.block, x.layer, x.attrs, x.pts])).toEqual([['insert', 'L1', 'E-LIGHT', { CCT: 'DB-GF1/R1' }, [LIGHT]]]);
+    const def = project.cadBlockDefs?.find((t) => t.file === F)?.defs.find((d) => d.name === 'L1');
+    expect(def?.items.map((x) => x.kind)).toEqual(['circle', 'line', 'line', 'attdef']);
+  });
+
+  it('Offset takes a block of the drawing over as its pieces, as before', async () => {
+    await begin();
+    await clickAt(...LIGHT);
+    await command('O');
+    await until(() => onChange.mock.calls.length > 0);
+    expect(items().map((x) => x.kind)).toEqual(['circle', 'line', 'line', 'text']);
+    expect(project.cadBlockDefs?.find((t) => t.file === F)).toBeUndefined();
   });
 
   /** The next explode answers with these pieces for the object asked about (the take-over asks for the exact ones). */

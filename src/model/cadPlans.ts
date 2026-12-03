@@ -36,9 +36,11 @@ export function withLevelPlan(p: Project, file: string, level: LevelRef, units?:
  * was drawn over the earlier plan moves to the new one, and so do its layer settings (styles, current layer, layers
  * added, layer states). Devices are kept per level, so they stay as they are. */
 export function replacePlan(p: Project, file: string, level: LevelRef, units?: number): { project: Project; replaced?: string } {
-  const before = p.cadPlans?.find((x) => onLevel(x, level))?.file;
+  const prev = p.cadPlans?.find((x) => onLevel(x, level)), before = prev?.file;
   let next = withLevelPlan(p, file, level, units);
   if (!before || same(before, file)) return { project: next };
+  // The next revision keeps the level's base point (the architect's origin does not move between revisions).
+  if (prev?.base) next = { ...next, cadPlans: next.cadPlans!.map((x) => (onLevel(x, level) ? { ...x, base: prev.base } : x)) };
   next = { ...next, ...moveKey(next.cadLayerStyle, before, file, 'cadLayerStyle'), ...moveKey(next.cadLayerFile, before, file, 'cadLayerFile') };
   const old = next.cadSketch?.find((x) => same(x.file, before));
   if (!old || next.cadSketch?.some((x) => same(x.file, file))) return { project: next, replaced: before };
@@ -52,6 +54,16 @@ function moveKey<K extends 'cadLayerStyle' | 'cadLayerFile'>(rec: Project[K], fr
   if (!all || !(a in all) || b in all) return {};
   const { [a]: moved, ...rest } = all;
   return { [key]: { ...rest, [b]: moved } } as Partial<Project>;
+}
+
+/** The project with the base point of `level`'s plan (drawing units of that plan), or without one (`undefined`). */
+export function withPlanBase(p: Project, level: LevelRef, base: { x: number; y: number } | undefined): Project {
+  if (!planOfLevel(p, level)) return p;
+  return { ...p, cadPlans: p.cadPlans!.map((x) => {
+    if (!onLevel(x, level)) return x;
+    const { base: _old, ...rest } = x;
+    return base ? { ...rest, base: { x: base.x, y: base.y } } : rest;
+  }) };
 }
 
 /** The project without a plan for `level`. */

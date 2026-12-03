@@ -1,7 +1,7 @@
 {
   "name": "lv-design-studio",
   "productName": "LV Design Studio",
-  "version": "2.323.0",
+  "version": "2.337.0",
   "license": "(MIT OR Apache-2.0)",
   "description": "Open-source offline low-voltage electrical design and calculation desktop app",
   "homepage": "https://pdhruv15.github.io/LV-Design-Studio/",
@@ -96,7 +96,11 @@
     },
     "@electron/get": {
       "global-agent": "4.1.3"
-    }
+    },
+    "minimatch@^10.2.5": "11.0.10",
+    "minimatch@^9.0.3": "11.0.10",
+    "tar@^7.5.4": "8.0.5",
+    "tar@^7.5.7": "8.0.5"
   },
   "build": {
     "appId": "com.lvdesignstudio.app",

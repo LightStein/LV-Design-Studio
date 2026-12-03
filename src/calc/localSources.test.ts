@@ -26,6 +26,23 @@ const zMotor = (f: Feeder): Impedance => {
   return add({ r: 0.42 * x, x }, cab(f));
 };
 
+describe('X″d of a standby set in parallel', () => {
+  const at = (standby: Board['standby']) => { const p = project([toMcc, toDb2], {}, boards({ MDB: { standby } })); return ka(impedanceToBoard(p, 'MDB')); };
+  it('blank gives exactly the 15 % default', () => {
+    expect(at({ kva: 800, parallel: true })).toBe(at({ kva: 800, parallel: true, xdPct: 15 }));
+  });
+  it('a typed X″d changes the contribution: 20 % gives less than 15 %, 10 % more', () => {
+    const base = at({ kva: 800, parallel: true });
+    expect(at({ kva: 800, parallel: true, xdPct: 20 })).toBeLessThan(base);
+    expect(at({ kva: 800, parallel: true, xdPct: 10 })).toBeGreaterThan(base);
+    const p = project([toMcc, toDb2], {}, boards({ MDB: { standby: { kva: 800, parallel: true, xdPct: 20 } } }));
+    expect(ka(impedanceToBoard(p, 'MDB'))).toBeCloseTo(ka(parallelZ([ZT, transformerImpedance(800, 20, V, 10)])), 9);
+  });
+  it('X′d is stored and does not change the maximum fault level', () => {
+    expect(at({ kva: 800, parallel: true, xdTransientPct: 30 })).toBe(at({ kva: 800, parallel: true }));
+  });
+});
+
 describe('a generator in parallel with the supply', () => {
   it('is not a fault source unless marked as running in parallel', () => {
     const p = project([toMcc, toDb2], {}, boards({ MDB: { standby: { kva: 800 } } }));

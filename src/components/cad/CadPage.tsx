@@ -34,7 +34,7 @@ import CadTextEdit from './CadTextEdit';
 import CadNoteEdit from './CadNoteEdit';
 import { above, sameOrder, textToFront, toBack, toFront, under, type TextKind } from '../../model/cadDrawOrder';
 import { canDivide, pointsAlong, pointsEvery, pointShapeLabel, pointStyleOf } from '../../model/cadPoints';
-import { askedAttdefs, attdefsOf, blockable, blockDefOf, blockDefsOf, blockNameError, defineBlock, expandInsert, explodeInsert, withBlockDef, type CadBlockDef } from '../../model/cadBlocks';
+import { askedAttdefs, attdefsOf, blockable, blockDefOf, blockDefsOf, blockNameError, defineBlock, expandInsert, explodeInsert, insertedNames, withBlockDef, type CadBlockDef } from '../../model/cadBlocks';
 import { ATTRIBUTE_HEAD, attributeRows, attributesCsv, cleanTag } from '../../model/cadAttributes';
 import { blockNameFromFile, defFromGeometry, defFromPieces, loadRecentBlocks, pushRecentBlock } from '../../model/cadBlockLibrary';
 import BlocksPalette, { INSERT_DEFAULTS, type InsertSettings, type LibraryFile } from './BlocksPalette';
@@ -43,7 +43,7 @@ import { attachLabel, attachOf, noteAttached, noteBox, noteWithWidth, parseAttac
 import { ATT_DRAFT, AttDefDialog, AttEditDialog, AttPromptDialog, BlockDialog, DIALOG_TOOLS, DimStyleDialog, EditDialog, MleaderStyleDialog, PointStyleDialog, TextStyleDialog, type AttDraft, type BlockDraft } from './CadDialogs';
 import { autoDimGap, breaksDim, ordDatumOf, ordinateDir, withOrdDatum, dimBreaksAt, dimTextAlong, dimTextAngle, dimTextAt, dimTextHome, movesDimText, styleTextAlong, withBreaks, dimDirFor, dimLayerOf, dimLayerSetting, dimPicksObject, pickedDimStyle, qdimPointsOf, qdimPointsOfDrawing, quickDims, restyledDims, spacedDims, USE_CURRENT, withDimLayer, type QdimMode } from '../../model/cadDimTools';
 import { currentDimStyle, currentMleaderStyle, currentTextStyle, dimLookOf, mleaderStylesOf, mleaderStylesToStore, dimStandardAsBefore, dimStylesOf, dimStylesToStore, lookOf, STANDARD, textStylesOf, textStylesToStore } from '../../model/cadStyles';
-import { chooseDrawing, drawingWithDevices, explodeObjects, openDrawing, readRefGeometry, reopenDrawing, sampleDrawing, type CadObject, type CadView, type DeviceOut } from '../../engines/cad/cadEngine';
+import { blockInsertsOf, chooseDrawing, drawingWithDevices, explodeObjects, openDrawing, readRefGeometry, refGeometryOf, reopenDrawing, sampleDrawing, type CadObject, type CadView, type DeviceOut } from '../../engines/cad/cadEngine';
 import { planSymbolShapes, symbolBox } from '../../model/planSymbols';
 import type { ShapeOut } from '../../model/cadSketch';
 import { newDrawingDxf, newDrawingName } from '../../model/cadNewDrawing';
@@ -68,7 +68,12 @@ import { layerStatsOf, objectPath, outlinePoints, planOfView } from '../../model
 import { planDrawings, scheduleSummary, updateSchedules } from '../../model/cadPlanSchedules';
 import { arcPoints, isWired, levelWiring, toggleWiring, wireBoard, wireLevel, type WiringArc } from '../../model/cadWiring';
 import { buildingInfoOf, roomTypesOf } from '../../calc/building';
-import { plansOf } from '../../model/cadPlans';
+import { planOfLevel, plansOf, replacePlan, withoutLevelPlan, withPlanBase } from '../../model/cadPlans';
+import { belowPlacement, levelBelowOf } from '../../model/levelBelow';
+import { newerInFolder, withFolderPlans } from '../../model/planFolder';
+import PlansFromFolder from './PlansFromFolder';
+import { levelTree, type LevelNode } from '../../model/levelTree';
+import CadLevelTree from './CadLevelTree';
 import type { PlanTarget } from '../../model/planTarget';
 import { CAD_UNITS, planScale } from '../../model/cadUnits';
 import CadLayerTable from '../CadLayerTable';
@@ -92,8 +97,8 @@ import { placeEmergency } from '../../model/emergencyPlace';
 import { lengthBreakdown, pullCadLengths } from '../../model/cadLengths';
 import { LV_ROUTE_LIMITS, planLvRoutes, type LvRoutePlan, type LvRoutePrecision } from '../../model/lvRoutePlanner';
 import { EMERGENCY_ITEMS } from '../../model/cadDevices';
-import { planLevel, setPlanLevel } from './cadFileMenu';
-import { pathOfPlan, type CadExport, type SavedCopy } from './cadState';
+import { openFor, planLevel, setPlanLevel } from './cadFileMenu';
+import { pathOfPlan, rememberPath, type CadExport, type SavedCopy } from './cadState';
 import CadOptions from './CadOptions';
 import { keepLibraries } from './cadSettingsFile';
 import type { OptAt } from '../../model/cadOptions';
@@ -133,14 +138,15 @@ import DeviceToolbar from './DeviceToolbar';
 import { AnnoPanel, type HatchOpts } from './AnnotatePanel';
 import { HatchStrip, type HatchOriginAt, type HatchPick } from './HatchStrip';
 import { annoOf, centreOf, hatchArea, hatchBox, hatchBoundaryItems, hatchItem, hatchOutline, hatchOutlinePts, islandsIn, HATCH_START, leaderItems, northArrowItems, roomTagItems, symbolUnits, SYMBOL_R_MM, textUnits, unitsPerPaperMm, type HatchSpec } from '../../model/cadAnnotate';
-import { alignedTo, alignEdge, cased, centredAt, ISO_TEXT_MM, justLabel, keynoteItems, legendNext, nextKeynote, numberText, oriented, padOf, parseFrame, parseJust, rejustified, spaced, textBox, textWidth, untaggedRooms, withTextHeight, type AlignMode, type CaseMode, type OrientMode } from '../../model/cadText';
+import { alignedTo, alignEdge, cased, centredAt, ISO_TEXT_MM, justLabel, keynoteItems, legendNext, nextKeynote, numberText, oriented, padOf, parseFrame, parseJust, rejustified, spaced, textBox, textHeightInfo, textWidth, untaggedRooms, withTextHeight, type AlignMode, type CaseMode, type OrientMode } from '../../model/cadText';
 import { LayerPalette, layerRows, type LayerRow } from './CadLayerManager';
 import { PropertiesPalette } from './CadProperties';
 import { isTbFile, LOGO_BOX, logoItems, saveTitleBlockFromCad, TB_FIELDS, TB_LAYERS, tbIdOf } from '../../model/titleBlockCad';
 import { LOGO_FIELD } from '../../model/titleBlock';
 import { AttachDialog, RefLayersList, RefManager, useCadRefs } from './CadRefs';
-import { placeRef, placeRefExtras, refGeometry, refNear, type CadRef } from '../../model/cadRefs';
-import { standInHandle, standInsFor, takeOverNote, takeOverSummary, type TakeOverCtx } from '../../model/cadTakeOver';
+import { placeRef, placeRefExtras, refGeometry, refNear, type CadRef, type RefGeometry } from '../../model/cadRefs';
+import { readRefFile } from './refFiles';
+import { blockStandIn, standInHandle, standInsFor, takeOverNote, takeOverSummary, type BlockInfo, type TakeOverCtx } from '../../model/cadTakeOver';
 import { drawnLayers, effective, layerStylesOf, LINETYPES, matchedProps, styleOf, withProps, type ObjectProps } from '../../model/cadLayerStyle';
 import { colourCss, colourLabel } from '../../model/cadColours';
 import { applyLayerPatch, archOnOf, currentLayerOf, extentsOf, isolate, layerFileOf, layersToChange, newLayerName, newPropsOf, renameLayer, restoreState, unisolate, withCurrentLayer, withNewLayer, withNewProps, withoutLayer, withoutState, withSavedState, type LayerPatch } from '../../model/cadLayerState';
@@ -165,7 +171,7 @@ const hex = (rgb: number) => (rgb === 0xff000007 ? 'var(--cad-ink)' : `#${rgb.to
 const DOCK_W = 280, DOCK_MIN = 220, DOCK_MAX = 480, DOCK_KEY = 'lvds.cad.dock';
 /** Tools whose next point has a length and angle from the last one: the boxes of dynamic input. */
 const POINT_TOOLS: CadTool[] = ['line', 'xline', 'ray', 'pline', 'tray', 'cable', 'dim', 'dimlin', 'dimal', 'move', 'copy', 'dist', 'area', 'trace', 'leader'];
-const HELP = 'Commands: OPEN · CLOSE · CLOSEALL · SAVE (DXF) · SAVEDWG · ROOMS (add found rooms) · RA (click inside a room) · TRACE (trace a room) · PN (pick its name) · CT (cable tray run) · CR (cable route) · LR (link a line as a cable route) · SCHED (update schedules) · WC (wire circuits) · W1 (wire one) · TAGS · FILL (fill a room with an ELV device) · LUX (light a room by the lumen method) · RDT (room device template) · EM (emergency lighting) · SEL (select devices: Shift-click, or a window) · QS (quick select) · SELECTSIMILAR · ARL (array on line) · MA (match) · ALIGNH / ALIGNV / SPACE (the devices selected) · AL (align objects by points) · TR (trim) · EX (extend) · O (offset) · F (fillet) · CHA (chamfer) · BR (break) · J (join) · X (explode) · B (block from drawn objects: the dialog; -BLOCK on the command line) · I (the Blocks palette: this drawing, Recent, Library; -INSERT by name) · ATT (attribute definition for a block) · ATE (edit a block\'s attributes; or double-click it) · ATTEXT (the attributes as a table) · PO (point) · DIV (points at the divisions of an object) · ME (points every length along it) · PTYPE (point style) · DR (draw order: Front, Back, Above or Under an object) · TEXTTOFRONT (texts, dimensions, leaders over the rest) · MI (mirror) · SC (scale) · S (stretch) · AR (array) · CROP (BCROP, cut a block along an outline) · MP (match properties) · H (hatch) · HE (edit a hatch: pattern, spacing, angle, origin, islands; or double-click it) · BO (boundary: a closed polyline round an area) · LE (leader) · RT (room tag) · NORTH · LA (layer palette) · CLAYER (current layer) · LAYISO / LAYUNISO · RESTOREDWG (erased drawing objects back) · COV (coverage) · L (line) · XL (XLINE, construction line) · RAY · PL (polyline, C closes) · REC · C (circle) · A (arc, 3 points) · T (text) · MT (notes in a box, lines wrapped to its width) · MLD (multileader) · MLEADERADD / MLEADERREMOVE · MLA (align multileaders) · MLC (collect them) · MLS (multileader style) · ED (edit a text, dimension or multileader in place, or double-click it) · TJ (justify texts) · TH (text height) · TA (align or space texts) · TC (text case) · TPREFIX / TSUFFIX · TOR (readable text) · TCEN (centre between two points) · TCOPY (words of another text) · TFRAME (circle, box or hexagon round texts) · TMASK (mask under texts) · TCOUNT (numbered texts) · KN (keynote with a legend) · RTALL (tag all rooms) · DIM (click a line, arc or circle, or two points) · DLI (linear) · DAL (aligned) · DRA (radius) · DDI (diameter) · DAN (angular) · DAR (arc length) · DJO (jogged radius) · DOR (ordinate; D sets its datum) · QDIM (a row of dimensions over a pick) · DIMSPACE (space rows of dimensions) · DIMBREAK (gaps where lines cross a dimension) · DIMTEDIT (move or turn a dimension\'s text) · DIMLAYER (layer of new dimensions) · ST (text style) · D (dimension style; DIMSTYLE A updates the dimensions picked) · M (move) · CO (copy) · COPYCLIP (Ctrl+C) · COPYBASE (Ctrl+Shift+C) · PASTECLIP (Ctrl+V) · PASTEORIG · RO (rotate) · E (erase) · DI (distance) · AREA (O = object) · RA (room area) · DEV (add device) · M (move) · E (delete) · LI (inspect) · FIT (ZE) · Z (zoom: W window, P previous, S scale) · LAYERS (layers panel) · OSNAP (F3) · GRID (F7) · ORTHO (F8) · SNAP (F9) · POLAR (F10) · OTRACK (F11) · DYN (F12) · LWT · DS (drafting settings) · LEGEND (LG) / NOTES (a legend or notes table on a layout, moved by its frame) · SAVEAS · EXPORT · PUBLISH · F2 history · Esc cancels, Enter or Space ends a step or repeats the last command.';
+const HELP = 'Commands: OPEN · CLOSE · CLOSEALL · SAVE (DXF) · SAVEDWG · ROOMS (add found rooms) · RA (click inside a room) · TRACE (trace a room) · PN (pick its name) · CT (cable tray run) · CR (cable route) · LR (link a line as a cable route) · SCHED (update schedules) · WC (wire circuits) · W1 (wire one) · TAGS · FILL (fill a room with an ELV device) · LUX (light a room by the lumen method) · RDT (room device template) · EM (emergency lighting) · SEL (select devices: Shift-click, or a window) · QS (quick select) · SELECTSIMILAR · ARL (array on line) · MA (match) · ALIGNH / ALIGNV / SPACE (the devices selected) · AL (align objects by points) · TR (trim) · EX (extend) · O (offset) · F (fillet) · CHA (chamfer) · BR (break) · J (join) · X (explode) · B (block from drawn objects: the dialog; -BLOCK on the command line) · I (the Blocks palette: this drawing, Recent, Library; -INSERT by name) · ATT (attribute definition for a block) · ATE (edit a block\'s attributes; or double-click it) · ATTEXT (the attributes as a table) · PO (point) · DIV (points at the divisions of an object) · ME (points every length along it) · PTYPE (point style) · DR (draw order: Front, Back, Above or Under an object) · TEXTTOFRONT (texts, dimensions, leaders over the rest) · MI (mirror) · SC (scale) · S (stretch) · AR (array) · CROP (BCROP, cut a block along an outline) · MP (match properties) · H (hatch) · HE (edit a hatch: pattern, spacing, angle, origin, islands; or double-click it) · BO (boundary: a closed polyline round an area) · LE (leader) · RT (room tag) · NORTH · PLANBASE (base point of the level) · LEVELBELOW (the level below, in grey) · LA (layer palette) · CLAYER (current layer) · LAYISO / LAYUNISO · RESTOREDWG (erased drawing objects back) · COV (coverage) · L (line) · XL (XLINE, construction line) · RAY · PL (polyline, C closes) · REC · C (circle) · A (arc, 3 points) · T (text) · MT (notes in a box, lines wrapped to its width) · MLD (multileader) · MLEADERADD / MLEADERREMOVE · MLA (align multileaders) · MLC (collect them) · MLS (multileader style) · ED (edit a text, dimension or multileader in place, or double-click it) · TJ (justify texts) · TH (text height; TH and mm sets new text or the texts picked) · FIND (find and replace words in the texts; FIND and words) · TA (align or space texts) · TC (text case) · TPREFIX / TSUFFIX · TOR (readable text) · TCEN (centre between two points) · TCOPY (words of another text) · TFRAME (circle, box or hexagon round texts) · TMASK (mask under texts) · TCOUNT (numbered texts) · KN (keynote with a legend) · RTALL (tag all rooms) · DIM (click a line, arc or circle, or two points) · DLI (linear) · DAL (aligned) · DRA (radius) · DDI (diameter) · DAN (angular) · DAR (arc length) · DJO (jogged radius) · DOR (ordinate; D sets its datum) · QDIM (a row of dimensions over a pick) · DIMSPACE (space rows of dimensions) · DIMBREAK (gaps where lines cross a dimension) · DIMTEDIT (move or turn a dimension\'s text) · DIMLAYER (layer of new dimensions) · ST (text style; STYLE R and a name makes it current) · D (dimension style; DIMSTYLE A updates the dimensions picked) · M (move) · CO (copy) · COPYCLIP (Ctrl+C) · COPYBASE (Ctrl+Shift+C) · PASTECLIP (Ctrl+V) · PASTEORIG · RO (rotate) · E (erase) · DI (distance) · AREA (O = object) · RA (room area) · DEV (add device) · M (move) · E (delete) · LI (inspect) · FIT (ZE) · Z (zoom: W window, P previous, S scale) · LAYERS (layers panel) · OSNAP (F3) · GRID (F7) · ORTHO (F8) · SNAP (F9) · POLAR (F10) · OTRACK (F11) · DYN (F12) · LWT · DS (drafting settings) · LEGEND (LG) / NOTES (a legend or notes table on a layout, moved by its frame) · SAVEAS · EXPORT · PUBLISH · F2 history · Esc cancels, Enter or Space ends a step or repeats the last command.';
 /** Bind's count in the Save line: reference lines, texts and hatches. */
 const boundText = (shapes: { kind: string }[]) => {
   const n = (k: string) => shapes.filter((x) => x.kind === k).length, en = (v: number) => v.toLocaleString('en-GB');
@@ -218,6 +224,7 @@ const PROMPT: Record<CadTool, string> = {
   keynote: 'KEYNOTE  Number (Enter: the next):',
   th: 'TXTHEIGHT  Select texts and dimensions, then Enter (Enter with none: the height for new text):',
   north: 'NORTH  Specify insertion point:',
+  planbase: 'PLANBASE  Pick the same grid point on every level (for example grid A/1):',
   wire: 'WIRE  Click a device: its circuit is wired (or its wiring taken off):',
   move: 'MOVE  Select object, then specify base point:',
   copy: 'COPY  Select object, then specify base point:',
@@ -348,6 +355,9 @@ const TAKE_OVER_TOOLS: CadTool[] = ['move', 'rotate', 'scale', 'stretch', 'offse
 /** Edits of the toolbar and the menus that start a tool (the tool takes the objects over), and those that change nothing of the objects:
  * neither takes objects of the opened drawing over in `editSketch`. */
 const TOOL_EDITS: SketchEdit[] = ['move', 'copy', 'rotate', 'mirror', 'scale', 'array', 'trim', 'extend', 'offset', 'fillet', 'chamfer', 'break', 'jointool'];
+/** What takes a block of the opened drawing over whole (as one insert); every other tool and edit takes over its pieces. */
+const WHOLE_TOOLS: CadTool[] = ['move', 'rotate', 'scale', 'stretch', 'align', 'matchprop', 'draworder'];
+const WHOLE_EDITS: SketchEdit[] = ['edatt', 'bedit', 'refedit', 'blkreplace', 'blkreset', 'blkexplode', 'blkcount', 'selblock'];
 const NO_TAKE_OVER: SketchEdit[] = ['erase', 'deselect', 'props', 'isolate', 'count', 'qmeasure', 'similar', 'filter', 'clipboard', 'addsel', 'repeat', 'find', 'qselect', 'selblock', 'blkcount'];
 /** Edits that open a box or a dialog of their own: the take-over stays as a step of its own. */
 const OWN_STEP: SketchEdit[] = ['mkblock', 'ntwidth', 'edatt', 'bedit', 'refedit', 'hedit', 'horigin'];
@@ -372,6 +382,8 @@ const TALIGN_PROMPT = 'TALIGN  Align [Left/Right/Centre/Top/Bottom/Spacing] <Lef
 const TCASE_PROMPT = 'TCASE  Case [Upper/Lower/Title/Sentence] <Upper>:';
 const TORIENT_PROMPT = 'TORIENT  Readable from [Bottom/Right/Both] <Both>:';
 const TJUST_PROMPT = (now: string) => `TJUST  Justify [Left/Centre/Right/TL/TC/TR/ML/MC/MR/BL/BC/BR] <${now}>:`;
+/** The objects TXTHEIGHT sets the height of. */
+const hasTextHeight = (it: SketchItem) => it.kind === 'text' || it.kind === 'mtext' || it.kind === 'dim';
 const TH_PROMPT = (mm: number, forNew: boolean) => `TXTHEIGHT  Height on paper (mm)${forNew ? ' for new text' : ''} ${ISO_TEXT_MM.join(' · ')} <${mm}>:`;
 const DRAW_TOOLS: CadTool[] = ['point', 'line', 'xline', 'ray', 'pline', 'tray', 'cable', 'rect', 'circle', 'arc', 'text', 'dim', 'dimlin', 'dimal', 'dimcont', 'dimbase', 'move', 'copy', 'rotate', 'polygon', 'ellipse', 'circle2p', 'circle3p', 'circled', 'arcsce', 'revcloud'];
 
@@ -432,6 +444,8 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
   const standCache = useRef(new Map<string, SketchItem[]>());
   /** What each cached object could not keep as it was (splines and partial ellipses as polylines…), for the take-over's message. */
   const standNotes = useRef(new Map<string, ReturnType<typeof takeOverSummary>>());
+  /** The insert and block definition read for each cached Block object (none: not an insert, or unreadable); whether it stands in as one block is decided at each use. */
+  const blockCache = useRef(new Map<string, BlockInfo | null>());
   /** The last reason a take-over was refused, said again once the tool it stopped has ended. */
   const refused = useRef('');
   // Objects of the drawing erased by CROP: the engine no longer picks or snaps to them, the canvas leaves them out, and
@@ -828,6 +842,132 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
   const floors = floorList(project.building).filter((f) => !f.ref.index);
   const { floor, set: levelSet } = planLevel(project, view?.file);
   const plans = plansOf(project);
+  const tree = useMemo(() => levelTree(project), [project]);
+  // The level tree's right-click menu, and Check level asked for a level whose plan is not shown yet.
+  const [levelMenu, setLevelMenu] = useState<{ n: LevelNode; at: { x: number; y: number } } | null>(null);
+  const [checkAfter, setCheckAfter] = useState<string | null>(null);
+  const checkArmed = useRef(false);
+  const checkLevelOf = (n: LevelNode) => {
+    if (view && levelSet && floor?.key === n.key) { cad.setTool('check'); return; }
+    if (!n.file) { onStatus(`${n.floor.name} has no plan yet: open a drawing for it first`); return; }
+    checkArmed.current = false;
+    setCheckAfter(n.key);
+    openPlan(n.file, n.floor);
+  };
+  useEffect(() => {
+    if (!checkAfter) return;
+    if (view && levelSet && floor?.key === checkAfter) { setCheckAfter(null); cad.setTool('check'); }
+    else if (busy) checkArmed.current = true;
+    else if (checkArmed.current) setCheckAfter(null); // the plan could not be shown
+  }, [checkAfter, view, busy, levelSet, floor?.key]); // eslint-disable-line react-hooks/exhaustive-deps -- once the level's drawing is shown
+  useEffect(() => {
+    if (!levelMenu) return;
+    const off = (e: PointerEvent) => { if (!(e.target as Element | null)?.closest('.cad-menu')) setLevelMenu(null); };
+    window.addEventListener('pointerdown', off, true);
+    return () => window.removeEventListener('pointerdown', off, true);
+  }, [levelMenu]);
+  // Show level below: the plan under the one shown, read like a reference and drawn in grey, lined up by the base points.
+  // Kept per computer.
+  const [belowOn, setBelowOn] = useState(() => { try { return localStorage.getItem('lvds.cad.levelBelow') === '1'; } catch { return false; } });
+  const toggleBelow = () => {
+    const on = !belowOn;
+    setBelowOn(on);
+    try { localStorage.setItem('lvds.cad.levelBelow', on ? '1' : '0'); } catch { /* not kept */ }
+    cad.say(`LEVELBELOW  ${on ? 'The level below shows in grey.' : 'The level below is hidden.'}`);
+  };
+  const [belowG, setBelowG] = useState<{ g: RefGeometry; file: string; units?: number; level: Floor } | null>(null);
+  const belowSaid = useRef('');
+  const belowFloor = view && levelSet ? levelBelowOf(project, floor) : undefined;
+  const belowPlan = belowFloor ? planOfLevel(project, belowFloor.ref) : undefined;
+  useEffect(() => {
+    if (!belowOn || !belowFloor || !belowPlan) { setBelowG(null); return; }
+    let alive = true;
+    const say = (m: string) => { if (belowSaid.current !== m) { belowSaid.current = m; cad.say(`LEVELBELOW  ${m}`); } };
+    void (async () => {
+      const tab = cad.tabOf(belowPlan.file);
+      const g = tab ? refGeometryOf(tab) : await readRefFile(project.id, belowPlan.file).catch(() => null);
+      if (!alive) return;
+      if (!g) { say(`${belowFloor.name}'s plan (${belowPlan.file}) cannot be read here: open it, or its folder is not known on this computer.`); setBelowG(null); return; }
+      setBelowG({ g, file: belowPlan.file, units: tab?.info.units ?? belowPlan.units, level: belowFloor });
+    })();
+    return () => { alive = false; };
+  }, [belowOn, belowFloor?.key, belowPlan?.file, view?.file]); // eslint-disable-line react-hooks/exhaustive-deps -- read again when the level or its plan changes
+  /** The level below placed on the plan shown (plan units), with what to say when a base point is missing. */
+  const belowPlaced = useMemo(() => {
+    if (!belowOn || !belowG || !view || !floor || !levelSet) return undefined;
+    const at = belowPlacement(project, { level: floor.ref, file: view.file, units: view.info.units }, { level: belowG.level.ref, file: belowG.file, units: belowG.units });
+    const ref: CadRef = { name: 'Level below', file: belowG.file, type: 'overlay', at: at.at, scale: at.scale, rot: 0, fade: 70, print: false };
+    return { ...placeRef(belowG.g, ref), missing: at.missing, below: belowG.level };
+  }, [belowOn, belowG, view, floor, levelSet, project.cadPlans]); // eslint-disable-line react-hooks/exhaustive-deps -- by the plans' base points and units
+  useEffect(() => {
+    if (!belowPlaced?.missing || !floor) return;
+    const name = belowPlaced.missing === 'below' ? belowPlaced.below.name : floor.name;
+    const m = `no base point on ${name}: PLANBASE sets it. The two origins are laid together.`;
+    if (belowSaid.current !== m) { belowSaid.current = m; cad.say(`LEVELBELOW  ${m}`); }
+  }, [belowPlaced?.missing, belowPlaced?.below.key]); // eslint-disable-line react-hooks/exhaustive-deps -- said once
+  // Plans from a folder (desktop): the folder chosen, and the levels whose folder holds a newer revision of their plan.
+  const [folderDlg, setFolderDlg] = useState<{ folder: string; files: { file: string; path: string }[] } | null>(null);
+  const chooseFolder = async () => { const r = await window.lvds?.cadFile?.choosePlanFolder?.(); if (r) setFolderDlg(r); };
+  const applyFolder = (rows: { file: string; path: string; floor: Floor }[]) => {
+    const r = withFolderPlans(project, rows);
+    for (const x of rows) rememberPath(project.id, x.file, x.path);
+    change(r.project, `${rows.length} plan${rows.length === 1 ? '' : 's'} set from ${folderDlg?.folder.split(/[\\/]/).filter(Boolean).pop() ?? 'the folder'} · ⌘Z to undo`);
+    setFolderDlg(null);
+  };
+  const [newer, setNewer] = useState<Record<string, { file: string; path: string }>>({});
+  const newerChecked = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    const list = window.lvds?.cadFile?.listFolder;
+    if (!list || newerChecked.current === project.id) return;
+    newerChecked.current = project.id;
+    const folders = new Map<string, string[]>(); // folder → the levels whose plan is in it
+    for (const x of plansOf(project)) {
+      const path = x.file ? pathOfPlan(project.id, x.file) : undefined;
+      if (path) { const dir = path.replace(/[\\/][^\\/]*$/, ''); folders.set(dir, [...(folders.get(dir) ?? []), x.floor.key]); }
+    }
+    void (async () => {
+      const found: Record<string, { file: string; path: string }> = {};
+      for (const [dir, keys] of folders) {
+        const listed = await list(dir).catch(() => null);
+        if (!listed) continue;
+        for (const h of newerInFolder(project, listed.files)) if (keys.includes(h.levelKey)) found[h.levelKey] = { file: h.file, path: listed.files.find((f) => f.file === h.file)!.path };
+      }
+      setNewer(found);
+    })();
+  }, [project.id]); // eslint-disable-line react-hooks/exhaustive-deps -- once per project, when the page opens it
+  const levelMenuItems = (n: LevelNode): CtxEntry[] => {
+    const path = n.file ? pathOfPlan(project.id, n.file) : undefined;
+    return [
+      { label: 'Open plan', arg: 'open', off: !n.file || !canOpenPlan(n.file) },
+      { label: 'Choose plan…', arg: 'choose' },
+      ...(newer[n.key] ? [{ label: `Replace with ${newer[n.key].file}`, arg: 'newer' } as CtxItem] : []),
+      { label: 'Replace plan…', arg: 'replace', off: !n.file },
+      { label: 'Remove plan link', arg: 'remove', off: !n.file },
+      ...(path && window.lvds?.cadFile?.showInFolder ? [{ label: 'Show in folder', arg: 'folder' } as CtxItem] : []),
+      '-',
+      ...(view && levelSet && floor?.key === n.key ? [{ label: 'Set base point…', arg: 'base' } as CtxItem, { label: 'Show level below', arg: 'below', on: belowOn, off: !levelBelowOf(project, n.floor) } as CtxItem] : []),
+      { label: 'Check level', arg: 'check', off: !n.file }
+    ];
+  };
+  const pickLevelMenu = (x: CtxItem) => {
+    const n = levelMenu?.n;
+    setLevelMenu(null);
+    if (!n) return;
+    if (x.arg === 'open') openPlan(n.file, n.floor);
+    else if (x.arg === 'choose') void openFor(project, cad, change, onStatus, n.floor, undefined, false);
+    else if (x.arg === 'replace') void openFor(project, cad, change, onStatus, n.floor, n.file, true);
+    else if (x.arg === 'newer' && newer[n.key]) {
+      const f = newer[n.key], r = replacePlan(project, f.file, n.floor.ref);
+      rememberPath(project.id, f.file, f.path);
+      change(r.project, `${f.file} is the plan of ${n.floor.name}${r.replaced ? ` in place of ${r.replaced} (what you drew moved to it)` : ''} · ⌘Z to undo`);
+      setNewer(({ [n.key]: _gone, ...rest }) => rest);
+    }
+    else if (x.arg === 'remove') change(withoutLevelPlan(project, n.floor.ref), `${n.file} is no longer the plan of ${n.floor.name} · ⌘Z to undo`);
+    else if (x.arg === 'folder') { const path = n.file ? pathOfPlan(project.id, n.file) : undefined; if (path) void window.lvds?.cadFile?.showInFolder?.(path); }
+    else if (x.arg === 'base') cad.setTool('planbase');
+    else if (x.arg === 'below') toggleBelow();
+    else if (x.arg === 'check') checkLevelOf(n);
+  };
   const placed: PlacedItem[] = useMemo(() => (floor ? [...placedOn(project, floor.ref), ...elvPlacedOn(project, floor.ref)] : []), [project, floor]);
   const palette: PaletteItem[] = [...LV_PALETTE, ...ELV_PALETTE];
   const item = palette.find((x) => x.id === cad.device) ?? palette[0];
@@ -887,15 +1027,21 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
   // drawing with the engine's explode (about 30 ms on a drawing of 260 000 lines), so the menu, toolbar, Properties and the
   // grips work on them as on drawn ones. The first edit takes them over.
   const dwKey = pickedDw.map((o) => o.handle).join(',');
-  const [dwStand, setDwStand] = useState<{ key: string; items: SketchItem[] }>({ key: '', items: [] });
-  useEffect(() => { standCache.current.clear(); standNotes.current.clear(); }, [view, projErased]);
+  // A block of the drawing that the app's insert shows exactly stands in as one insert (one grip, taken over whole); its
+  // definition is `defs` here, `loose` are the pieces of every object (what the tools that cut or flip take over).
+  const [dwStand, setDwStand] = useState<{ key: string; items: SketchItem[]; loose: SketchItem[]; defs: CadBlockDef[] }>({ key: '', items: [], loose: [], defs: [] });
+  useEffect(() => { standCache.current.clear(); standNotes.current.clear(); blockCache.current.clear(); }, [view, projErased]);
   useEffect(() => {
-    if (!view || !pickedDw.length) { setDwStand((c) => (c.key ? { key: '', items: [] } : c)); return; }
+    if (!view || !pickedDw.length) { setDwStand((c) => (c.key ? { key: '', items: [], loose: [], defs: [] } : c)); return; }
     let live = true;
-    void standInsOf(pickedDw).then((r) => { if (live) setDwStand({ key: dwKey, items: r.items }); }, () => {});
+    void standInsOf(pickedDw).then((r) => { if (live) setDwStand({ key: dwKey, items: r.items, loose: r.loose, defs: r.defs }); }, () => {});
     return () => { live = false; };
   }, [dwKey, view, projErased]); // eslint-disable-line react-hooks/exhaustive-deps -- by value
   const dwItems = useMemo(() => (dwKey && dwStand.key === dwKey ? dwStand.items : []), [dwKey, dwStand]);
+  const dwLoose = useMemo(() => (dwKey && dwStand.key === dwKey ? dwStand.loose : []), [dwKey, dwStand]);
+  const dwDefs = useMemo(() => (dwKey && dwStand.key === dwKey ? dwStand.defs : []), [dwKey, dwStand]);
+  /** The project's blocks and those the stand-ins use (not in the project until taken over). */
+  const defsAll = useMemo(() => (dwDefs.length ? [...defs, ...dwDefs.filter((d) => !blockDefOf(defs, d.name))] : defs), [defs, dwDefs]);
   /** The drawn objects picked, and those the objects of the drawing picked stand in as. */
   const srcSk = useMemo(() => [...pickedSk, ...dwItems], [pickedSk, dwItems]);
   /** Every drawn object of the page and the stand-ins of the drawing's objects picked (for grips). */
@@ -1139,12 +1285,13 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
   const xr = useCadRefs({ project, view, tabOf: cad.tabOf, change, say: cad.say });
   // XCOMPARE: the lines removed (the theme's bad colour, red) and added (its ok colour, green) over the references.
   const cmpRefs = useMemo(() => {
-    if (!cmp) return xr.placed;
     const tone = (name: string, fallback: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
-    return [...xr.placed,
+    const below = belowPlaced ? [{ segs: belowPlaced.segs, segLayers: new Uint16Array(belowPlaced.segs.length / 4), colours: [tone('--mut', 'grey')], fade: 70 }] : [];
+    if (!cmp) return below.length ? [...xr.placed, ...below] : xr.placed;
+    return [...xr.placed, ...below,
       { segs: cmp.d.removed, segLayers: new Uint16Array(cmp.d.removed.length / 4), colours: [tone('--bad', 'red')], fade: 0 },
       { segs: cmp.d.added, segLayers: new Uint16Array(cmp.d.added.length / 4), colours: [tone('--ok', 'green')], fade: 0 }];
-  }, [xr.placed, cmp]);
+  }, [xr.placed, cmp, belowPlaced]);
   const snapRef = snapOnce ? (x: number, y: number, r: number) => { const q = xr.snap(x, y, r); return q && q.kind & snapBit ? q : undefined; } : xr.snap;
 
   // Layer palette (LM): the drawing's layer record (current layer, layers added, states), its rows, and the changes made
@@ -1311,9 +1458,10 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
       layers: lRows.filter((r) => r.group === 'drawn').map((r) => ({ name: r.name, color: colourCss(r.color), on: r.on, freeze: r.freeze, lock: r.lock })), current: curLayer, picked: pickedSk.length, blocks: defs.map((d) => d.name),
       props: pickedSk.length ? { color: shared('color'), lt: shared('lt'), lw: shared('lw') } : newProps, mleaderStyles: { names: mleaderStylesOf(project).styles.map((x) => x.name), current: mleaderStylesOf(project).current },
       dimStyles: { names: dimStylesOf(project).styles.map((x) => x.name), current: dimStylesOf(project).current, ...(pickedDimStyle(pickedSk) ? { picked: pickedDimStyle(pickedSk) } : {}) },
+      textStyles: { names: textStylesOf(project).styles.map((x) => x.name), current: textStylesOf(project).current }, textH: textHeightInfo(pickedSk, currentTextStyle(project).heightMm || anno.textMm, unitsPerPaperMm(anno, units.factor)),
       dimLayer: dimLayerSetting(project, view.file), scales: scalesOf(project), vp: vpState
     };
-  }, [view, lRows, curLayer, pickedSk, newProps, defs, project.plot?.scales, project.cadMleaderStyles, project.cadDimStyles, project.cadLayerFile, vpState?.locked, vpState?.frame]); // eslint-disable-line react-hooks/exhaustive-deps -- the scale list, not the whole project
+  }, [view, lRows, curLayer, pickedSk, newProps, defs, project.plot?.scales, project.cadMleaderStyles, project.cadDimStyles, project.cadTextStyles, project.cadAnno, units.factor, project.cadLayerFile, vpState?.locked, vpState?.frame]); // eslint-disable-line react-hooks/exhaustive-deps -- the scale list, not the whole project
   // Set by what it says, not by identity: the page draws on every mouse move, and the ribbon redraws with what it sets.
   const ribbonKey = JSON.stringify(ribbonInfo);
   useEffect(() => { cad.setRibbonInfo(ribbonInfo); }, [ribbonKey]); // eslint-disable-line react-hooks/exhaustive-deps -- by value
@@ -1838,23 +1986,43 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
   }
   /** What an object of the opened drawing is called in a message: "Line on A-WALL", "Block L1 on E-LIGHT". */
   const dwLabel = (o: CadObject) => `${o.kind}${o.block ? ` ${o.block}` : ''} on ${view?.info.layers[o.layer]?.name ?? '?'}`;
-  /** The pieces of these objects of the drawing as drawn stand-ins (read once per object, kept while the file and its erased list stay). */
-  async function standInsOf(objs: CadObject[]): Promise<{ items: SketchItem[]; by: Map<string, SketchItem[]>; note: string }> {
+  /** The pieces of these objects of the drawing as drawn stand-ins (read once per object, kept while the file and its erased list stay).
+   * `items` / `by`: a block that the app's insert shows exactly as one insert (with its definition in `defs`), every other object as its
+   * pieces; `loose` / `byLoose`: the pieces of every object. */
+  async function standInsOf(objs: CadObject[]): Promise<{ items: SketchItem[]; by: Map<string, SketchItem[]>; loose: SketchItem[]; byLoose: Map<string, SketchItem[]>; defs: CadBlockDef[]; note: string }> {
     const cache = standCache.current, need = objs.filter((o) => !cache.has(o.handle));
     if (need.length && view) {
       // Exact pieces: ellipses, notes, hatch patterns and dimensions come whole; sized in the current annotation scale and dimension style.
-      const { pieces } = await explodeObjects(view, need.map((o) => o.handle), { exact: true });
+      const blocks = need.filter((o) => o.kind === 'Block');
+      const [{ pieces }, infos] = await Promise.all([explodeObjects(view, need.map((o) => o.handle), { exact: true }), blocks.length ? blockInsertsOf(view, blocks.map((o) => o.handle)).catch(() => ({} as Record<string, BlockInfo>)) : Promise.resolve({} as Record<string, BlockInfo>)]);
       const p = projRef.current, st = currentDimStyle(p), k = unitsPerPaperMm(annoOf(p), units.factor), ctx: TakeOverCtx = { unit: k, dim: { look: lookOf(st, k), textH: st.textMm * k } };
       for (const o of need) {
         const mine = pieces[o.handle] ?? pieces[o.handle.toUpperCase()] ?? (need.length === 1 ? Object.values(pieces).flat() : []);
         cache.set(o.handle, standInsFor(o.handle, mine, ctx));
         standNotes.current.set(o.handle, takeOverSummary(mine, ctx));
+        blockCache.current.set(o.handle, infos[o.handle] ?? infos[o.handle.toUpperCase()] ?? null);
       }
     }
-    const by = new Map(objs.map((o): [string, SketchItem[]] => [o.handle, cache.get(o.handle) ?? []]));
+    const byLoose = new Map(objs.map((o): [string, SketchItem[]] => [o.handle, cache.get(o.handle) ?? []]));
+    const whole = new Map<string, NonNullable<ReturnType<typeof blockStandIn>>>();
+    for (const o of objs) {
+      const info = blockCache.current.get(o.handle), w = info && view ? blockStandIn(o.handle, info, blockDefsOf(projRef.current, view.file), view.info.units) : null;
+      if (w) whole.set(o.handle, w);
+    }
+    const by = new Map(objs.map((o): [string, SketchItem[]] => [o.handle, whole.has(o.handle) ? [whole.get(o.handle)!.insert] : byLoose.get(o.handle)!]));
     const sum = { splines: 0, ellipses: 0, hatches: 0 };
-    for (const o of objs) { const n = standNotes.current.get(o.handle); if (n) { sum.splines += n.splines; sum.ellipses += n.ellipses; sum.hatches += n.hatches; } }
-    return { items: objs.flatMap((o) => by.get(o.handle)!), by, note: takeOverNote(sum) };
+    for (const o of objs) { const n = !whole.has(o.handle) && standNotes.current.get(o.handle); if (n) { sum.splines += n.splines; sum.ellipses += n.ellipses; sum.hatches += n.hatches; } }
+    const defs = [...new Map([...whole.values()].map((w): [string, CadBlockDef] => [w.def.name.toLowerCase(), w.def])).values()];
+    return { items: objs.flatMap((o) => by.get(o.handle)!), by, loose: objs.flatMap((o) => byLoose.get(o.handle)!), byLoose, defs, note: takeOverNote(sum) };
+  }
+  /** The project with the blocks that inserts among `items` use (stand-ins of the drawing's blocks) defined, where it lacks them. */
+  function withStandDefs(p: Project, items: readonly SketchItem[], pool: CadBlockDef[]): Project {
+    let next = p;
+    for (const name of insertedNames(items as SketchItem[])) {
+      const d = blockDefOf(pool, name);
+      if (d && !blockDefOf(blockDefsOf(next, fileOf()), name)) next = withBlockDef(next, fileOf(), d);
+    }
+    return next;
   }
   /** Why objects of the drawing cannot become drawn ones now (nothing the app can draw, or a locked layer), said on the command line. */
   function takeOverRefusal(cmd: string, objs: CadObject[], by: Map<string, SketchItem[]>): boolean {
@@ -1866,24 +2034,26 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
     return !!why;
   }
   /** The project with objects of the drawing taken over: their handles erased, their stand-ins (those in `edited` as edited) added as drawn objects. */
-  function withTakenOver(base: Project, objs: CadObject[], by: Map<string, SketchItem[]>, edited?: Map<string, SketchItem>) {
+  function withTakenOver(base: Project, objs: CadObject[], by: Map<string, SketchItem[]>, edited?: Map<string, SketchItem>, pool: CadBlockDef[] = []) {
     let next = withErased(base, fileOf(), objs.map((o) => o.handle));
     const items: SketchItem[] = [];
     for (const it of objs.flatMap((o) => by.get(o.handle) ?? [])) {
       const { id: _id, ...x } = edited?.get(it.id) ?? it;
       const a = addSketch(next, fileOf(), x); next = a.project; items.push({ ...x, id: a.id } as SketchItem);
     }
-    return { next, items };
+    return { next: withStandDefs(next, items, pool), items };
   }
   /** The first edit of objects of the opened drawing: they become drawn objects where they stand (same layer, colour, linetype,
    * lineweight and arcs), the handles erased, in one change; the pick moves to the new objects. Refused, with nothing changed,
-   * on a locked layer or when an object has nothing the app can draw. The edit after it joins this step (one ⌘Z). */
-  async function takeOver(cmd: string, objs: CadObject[] = pickedDw): Promise<{ next: Project; items: SketchItem[] } | null> {
+   * on a locked layer or when an object has nothing the app can draw. The edit after it joins this step (one ⌘Z).
+   * A block of the drawing that the app shows exactly stays one block (an insert, its definition added to the project's blocks);
+   * `loose` takes every object over as its pieces (the tools that cut, flip or explode). */
+  async function takeOver(cmd: string, objs: CadObject[] = pickedDw, loose = false): Promise<{ next: Project; items: SketchItem[] } | null> {
     if (!view || !objs.length) return null;
     try {
-      const r = await standInsOf(objs);
-      if (takeOverRefusal(cmd, objs, r.by)) return null;
-      const t = withTakenOver(projRef.current, objs, r.by);
+      const r = await standInsOf(objs), by = loose ? r.byLoose : r.by;
+      if (takeOverRefusal(cmd, objs, by)) return null;
+      const t = withTakenOver(projRef.current, objs, by, undefined, loose ? [] : r.defs);
       change(t.next, `${cmd}  ${objs.length} object${objs.length === 1 ? '' : 's'} of ${view.file} taken over as drawn objects${r.note ? ` · ${r.note}` : ''}`, true);
       takenRef.current = { file: view.file, handle: objs[0].handle.toUpperCase(), cmd, seen: false };
       pick(pickedItems, [...pickedSk, ...t.items]);
@@ -1903,7 +2073,7 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
     if (tool === 'explode' && pickedDw.length === 1 && pickedDw[0].kind === 'Block') { ctxObj.current = { dw: pickedDw[0] }; void dwAct('explode'); cad.setTool('none'); return; }
     refused.current = '';
     cad.say(`TAKE OVER  ${pickedDw.length} object${pickedDw.length === 1 ? '' : 's'} of ${fileOf()} become drawn objects…`);
-    void takeOver(cmd).then((r) => {
+    void takeOver(cmd, pickedDw, !WHOLE_TOOLS.includes(tool)).then((r) => {
       if (!r) { const why = refused.current; cad.setTool('none'); if (why) setTimeout(() => cad.say(why)); }
       else if (tool === 'explode') { takenRef.current = null; cad.setTool('none'); } else setToolTick((n) => n + 1);
     });
@@ -1914,7 +2084,7 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
     const handles = new Set(edited.map((x) => standInHandle(x.id)).filter((h): h is string => !!h)), objs = pickedDw.filter((o) => handles.has(o.handle));
     const by = new Map(objs.map((o): [string, SketchItem[]] => [o.handle, dwItems.filter((x) => standInHandle(x.id) === o.handle)]));
     if (!objs.length || takeOverRefusal(message.split(' ')[0], objs, by)) return false;
-    const t = withTakenOver(alsoDrawn.reduce((q, it) => updateSketch(q, fileOf(), it), project), objs, by, new Map(edited.map((x) => [x.id, x])));
+    const t = withTakenOver(alsoDrawn.reduce((q, it) => updateSketch(q, fileOf(), it), project), objs, by, new Map(edited.map((x) => [x.id, x])), dwDefs);
     change(t.next, message);
     pick(pickedItems, [...pickedSk, ...t.items]);
     return true;
@@ -2054,7 +2224,7 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
   const [optAt, setOptAt] = useState<OptAt | null>(null);
   const [publishing, setPublishing] = useState(false)
 ;
-  cad.actions.current = { newDrawing: newFile, save: () => void saveNow(), saveDwg: () => startSaveAs('dwg'), saveAs: () => startSaveAs(), exportAs: (k) => void exportAs(k), publish: () => setPublishing(true), settings: (t) => setOptAt(t ?? 'snap'), close: () => { if (view) closeDrawings([view]); }, closeOthers: () => { if (view) closeDrawings(cad.drawings.filter((v) => v !== view)); }, remove: removeSelected, addFound: () => addFound(), schedules: () => schedules(), copyLevels: () => copyLevels(), wireAll: () => wireAll(), layerManager: () => { if (view) setShowLM((v) => !v); else cad.say('LAYER  Open a drawing first.'); }, refs: () => { if (view) setShowXR(true); else cad.say('XREF  Open a drawing first.'); }, layoutCmd: (c) => { if (!layoutCmd(c)) cad.say(`${c}  Open a layout tab first.`); }, command: (t) => run(t), setProps, showOnPlan, reopen: () => { if (last) void load(() => reopenDrawing(last), 'That drawing is no longer where it was. Open it again.'); } };
+  cad.actions.current = { newDrawing: newFile, save: () => void saveNow(), saveDwg: () => startSaveAs('dwg'), saveAs: () => startSaveAs(), exportAs: (k) => void exportAs(k), publish: () => setPublishing(true), settings: (t) => setOptAt(t ?? 'snap'), close: () => { if (view) closeDrawings([view]); }, closeOthers: () => { if (view) closeDrawings(cad.drawings.filter((v) => v !== view)); }, remove: removeSelected, addFound: () => addFound(), schedules: () => schedules(), copyLevels: () => copyLevels(), wireAll: () => wireAll(), layerManager: () => { if (view) setShowLM((v) => !v); else cad.say('LAYER  Open a drawing first.'); }, refs: () => { if (view) setShowXR(true); else cad.say('XREF  Open a drawing first.'); }, layoutCmd: (c) => { if (!layoutCmd(c)) cad.say(`${c}  Open a layout tab first.`); }, command: (t) => run(t), setProps, showOnPlan, plansFromFolder: () => void chooseFolder(), reopen: () => { if (last) void load(() => reopenDrawing(last), 'That drawing is no longer where it was. Open it again.'); } };
   // While the page is not shown the ribbon's actions do nothing (they would work on a project as it was).
   useEffect(() => () => { cad.actions.current = NO_ACTIONS; }, []); // eslint-disable-line react-hooks/exhaustive-deps -- on leaving the page
   // Show on plan: once the target's drawing is the one shown, pick the target and zoom to it.
@@ -2601,11 +2771,11 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
         const objs = o && !pickedKeys.has(`dw:${o.handle}`) ? [o] : pickedDw, one = objs.length === 1 ? objs[0] : undefined, n = objs.length;
         ctxObj.current = { dw: one };
         const zoomSel = !!one && !!view && one.seg_end > one.seg_start, layer = one ? view?.info.layers[one.layer]?.name : undefined;
-        const stand = await standInsOf(objs).then((r) => r.items, () => [] as SketchItem[]);
+        const sr = await standInsOf(objs).then((r) => r, () => undefined), stand = sr?.items ?? [], standDefs = sr ? [...defs, ...sr.defs.filter((d) => !blockDefOf(defs, d.name))] : defs;
         if (stand.length) {
           const only = stand.length === 1 ? stand[0] : undefined, block = one?.kind === 'Block' ? one.block ?? '' : undefined;
           const st = { ...mc, items: stand, devices: 0, repeat: recent[0]?.label, canShow: !!onShow, blocks: defs.map((x) => x.name), dimStyles: dimStylesOf(project).styles.map((x) => x.name),
-            withAtts: (it: SketchItem) => attdefsOf(blockDefOf(defs, it.block)).length > 0, lengthM: only && isPath(only) ? toM(pathLength(only.pts)) : undefined, dwBlock: block };
+            withAtts: (it: SketchItem) => attdefsOf(blockDefOf(standDefs, it.block)).length > 0, lengthM: only && isPath(only) ? toM(pathLength(only.pts)) : undefined, dwBlock: block };
           setPromptMenu({ at: screen, items: drawnMenu(st), head: only && block === undefined ? { ...drawnHead(st), detail: `opened drawing · ${layer ?? ''}` } : drawingObjectHead({ kind: one?.kind ?? 'Object', layer, picked: n }), label: 'Edit drawn objects' }); return;
         }
         setPromptMenu({ at: screen, items: drawingObjectMenu({ ...mc, block: one?.kind === 'Block' ? one.block : undefined, picked: n, zoomSel }), head: drawingObjectHead({ kind: one?.kind ?? 'Object', layer, picked: n }) }); return;
@@ -2972,7 +3142,7 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
     // Objects of the opened drawing picked: a tool takes them over as it starts; a change of them takes them over first, then runs.
     if (pickedDw.length && !NO_TAKE_OVER.includes(e)) {
       if (TOOL_EDITS.includes(e)) { cad.setTool(e === 'jointool' ? 'join' : e as CadTool); return; }
-      void takeOver(e.toUpperCase()).then((r) => { if (r) { pendingEdit.current = { e, arg, cmd: e.toUpperCase() }; setEditTick((n) => n + 1); } });
+      void takeOver(e.toUpperCase(), pickedDw, !WHOLE_EDITS.includes(e)).then((r) => { if (r) { pendingEdit.current = { e, arg, cmd: e.toUpperCase() }; setEditTick((n) => n + 1); } });
       return;
     }
     if (e === 'width' && one?.tray && arg) { change(updateSketch(project, fileOf(), { ...one, tray: { ...one.tray, widthMm: Number(arg) } }), `Cable tray ${arg} mm · ⌘Z to undo`); return; }
@@ -3221,7 +3391,10 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
       const { pieces } = await explodeObjects(view, [ins.handle]);
       const list = pieces[ins.handle] ?? Object.values(pieces).flat();
       if (!list.length) { cad.say(`INSERT  "${name}" has nothing the app can draw.`); return; }
-      startInsert(defFromPieces(name, list, undefined, view.info.units));
+      // A block the app's insert shows exactly: the same definition as when the block is taken over, base point and attributes kept.
+      const info = (await blockInsertsOf(view, [ins.handle]).catch(() => ({} as Record<string, BlockInfo>)))[ins.handle.toUpperCase()];
+      const exact = info ? blockStandIn(ins.handle, info, blockDefsOf(project, view.file), view.info.units)?.def : undefined;
+      startInsert(exact ?? defFromPieces(name, list, undefined, view.info.units));
     } catch (e) { cad.say(`INSERT  ${e instanceof Error ? e.message : String(e)}`); }
   }
   /** A drawing file of the library as one block named after it. */
@@ -3296,14 +3469,14 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
     const f = units.factor, n = (s: string, d: number) => (Number.isFinite(Number(s)) && s.trim() !== '' ? Number(s) : d);
     const copies = srcSk.flatMap((it) => (polar ? arrayPolar(it, centre!, n(edSet.n, 6), n(edSet.angle, 360), edSet.rotate) : arrayRect(it, n(edSet.rows, 2), n(edSet.cols, 3), n(edSet.dx, 1) / f, n(edSet.dy, 1) / f)));
     if (!copies.length) { cad.say('ARRAY  Nothing to copy: more rows, columns or items.'); return; }
-    change(added(project, copies), `ARRAY  ${copies.length} cop${copies.length === 1 ? 'y' : 'ies'} made · ⌘Z to undo`);
+    change(withStandDefs(added(project, copies), srcSk, dwDefs), `ARRAY  ${copies.length} cop${copies.length === 1 ? 'y' : 'ies'} made · ⌘Z to undo`);
     pick([], []); cad.setTool('none');
   }
   /** Mirror: the drawn objects picked about the line from `a` to `b`, the originals erased or kept. */
   async function applyMirror(a: Pt, b: Pt, erase: boolean) {
     // Originals of the opened drawing kept: copied as they are. Erased: taken over first (one ⌘Z with the mirroring).
-    let base = project, src = erase ? pickedSk : srcSk;
-    if (erase && pickedDw.length) { const t = await takeOver('MIRROR'); if (!t) return; base = t.next; src = [...pickedSk, ...t.items]; }
+    let base = project, src = erase ? pickedSk : [...pickedSk, ...dwLoose];
+    if (erase && pickedDw.length) { const t = await takeOver('MIRROR', pickedDw, true); if (!t) return; base = t.next; src = [...pickedSk, ...t.items]; }
     const flipped = src.map((it) => mirrored(it, a, b));
     let next = base;
     src.forEach((it, i) => { next = erase ? updateSketch(next, fileOf(), { ...flipped[i], id: it.id } as SketchItem) : addSketch(next, fileOf(), flipped[i]).project; });
@@ -3578,14 +3751,14 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
   function copyClip(base?: Pt) {
     const name = base ? 'COPYBASE' : 'COPYCLIP';
     if (clipRefusal(name) || !view) return;
-    putClip(clipText(clipPayload(project, view.file, srcSk, base ?? lowerLeft(srcSk), unitCode)));
+    putClip(clipText(clipPayload(withStandDefs(project, srcSk, dwDefs), view.file, srcSk, base ?? lowerLeft(srcSk), unitCode)));
     const n = pickedSk.length + pickedDw.length, d = pickedItems.length;
     cad.say(`${name}  ${n} object${n === 1 ? '' : 's'} copied${d ? ` · ${d} device${d === 1 ? '' : 's'} not copied (devices stay on their plan)` : ''}`);
   }
   /** CUTCLIP (Ctrl+X): the drawn objects picked to the clipboard, then erased (one undo step); devices stay. */
   function cutClip() {
     if (clipRefusal('CUTCLIP') || !view) return;
-    putClip(clipText(clipPayload(project, view.file, srcSk, lowerLeft(srcSk), unitCode)));
+    putClip(clipText(clipPayload(withStandDefs(project, srcSk, dwDefs), view.file, srcSk, lowerLeft(srcSk), unitCode)));
     const n = pickedSk.length + pickedDw.length, d = pickedItems.length;
     change(pickedSk.reduce((q, it) => removeSketch(q, view.file, it.id), pickedDw.length ? withErased(project, view.file, pickedDw.map((o) => o.handle)) : project), `CUTCLIP  ${n} object${n === 1 ? '' : 's'} cut to the clipboard${d ? ` · ${d} device${d === 1 ? '' : 's'} left (devices stay on their plan)` : ''} · ⌘Z to undo`);
     setPicked([]); cad.setSelected(null); setResult(null);
@@ -3860,7 +4033,7 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
       if (!dwItems.length) { cad.say('COPY  Reading the objects of the drawing…'); return; }
       if (!points.length) { setPoints([at]); cad.say('COPY  Specify second point:'); return; }
       const [ux, uy] = [at[0] - points[0][0], at[1] - points[0][1]], src = srcSk;
-      change(added(project, src.map((it) => { const { id: _id, ...rest } = moved(it, ux, uy); return rest; })), `COPY  ${pickedDw.length + pickedSk.length} object${pickedDw.length + pickedSk.length === 1 ? '' : 's'} copied as drawn objects, the drawing's own stay · Enter stops · ⌘Z to undo`);
+      change(withStandDefs(added(project, src.map((it) => { const { id: _id, ...rest } = moved(it, ux, uy); return rest; })), src, dwDefs), `COPY  ${pickedDw.length + pickedSk.length} object${pickedDw.length + pickedSk.length === 1 ? '' : 's'} copied as drawn objects, the drawing's own stay · Enter stops · ⌘Z to undo`);
       return;
     }
     if ((tool === 'move' || tool === 'copy') && many && (floor || !pickedItems.length)) {
@@ -4113,6 +4286,12 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
       if (!room) { cad.say('ROOMTAG  No room with an outline there: add it first (Room area, Trace or Rooms).'); return; }
       const c = centreOf(room.outline!.map(([x, y]): Pt => [x / units.factor, y / units.factor]));
       if (view) change(roomTagItems(room.name, room.areaM2, c, textH).reduce((q, x) => addSketch(q, view.file, x).project, project), `Room tag ${room.name} · ⌘Z to undo`);
+      return;
+    }
+    if (tool === 'planbase') {
+      cad.setTool('none');
+      if (!view || !floor || !levelSet) { cad.say('PLANBASE  This drawing is not a level\'s plan yet: choose its Level first.'); return; }
+      change(withPlanBase(project, floor.ref, { x: at[0], y: at[1] }), `Base point of ${floorLabel(project.building, floor)} set · ⌘Z to undo`);
       return;
     }
     if (tool === 'north') { if (view) change(northArrowItems(at, textH).reduce((q, x) => addSketch(q, view.file, x).project, project), 'North arrow · ⌘Z to undo'); cad.setTool('none'); return; }
@@ -4546,6 +4725,12 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
   /** Runs a recent command again (Enter or Space with no tool, Repeat in the right-click menu). */
   const repeat = (x: { tool?: CadTool; text?: string }) => { if (x.tool) cad.setTool(x.tool); else if (x.text) run(x.text); };
 
+  /** FIND's first answer: how many of the words are drawn here, then what replaces them. */
+  function findWhat(what: string) {
+    const n = findCount(sketch, what);
+    if (!n) { setFindAsk(null); cad.say(`FIND  "${what}" is not in the texts drawn here.`); return; }
+    setFindAsk({ step: 'with', what }); cad.say(`FIND  ${n} found for "${what}". Replace with (Enter: leave them):`);
+  }
   function run(text: string) {
     const raw = text.trim();
     const typedC = raw.toUpperCase().replace(/\s+/g, ' ');
@@ -4596,11 +4781,7 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
     }
     if (findAsk) {
       if (!raw) { setFindAsk(null); cad.say(findAsk.step === 'with' ? 'FIND  Nothing replaced.' : '*Cancel*'); return; }
-      if (findAsk.step === 'what') {
-        const n = findCount(sketch, raw);
-        if (!n) { setFindAsk(null); cad.say(`FIND  "${raw}" is not in the texts drawn here.`); return; }
-        setFindAsk({ step: 'with', what: raw }); cad.say(`FIND  ${n} found for "${raw}". Replace with (Enter: leave them):`); return;
-      }
+      if (findAsk.step === 'what') { findWhat(raw); return; }
       const r = findReplace(sketch, findAsk.what, raw);
       setFindAsk(null);
       change(r.changed.reduce((q, x) => updateSketch(q, fileOf(), x), project), `FIND  ${r.n} replaced: "${findAsk.what}" → "${raw}" in ${r.changed.length} object${r.changed.length === 1 ? '' : 's'} · ⌘Z to undo`); return;
@@ -4800,6 +4981,26 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
       if (!row) cad.say(`CMLEADERSTYLE  There is no multileader style ${want}. MLS opens the styles.`);
       else if (row.name !== st.current) { const keep = mleaderStylesToStore({ ...st, current: row.name }), { cadMleaderStyles: _m, ...rest } = project; change(keep ? { ...project, cadMleaderStyles: keep } : rest, `CMLEADERSTYLE  Current multileader style: ${row.name} · ⌘Z to undo`); }
       return;
+    }
+    // STYLE R and a name: new text takes that text style (the Text panel's list). TH and mm: the height on paper of the
+    // texts picked, or of new text. FIND and words: as FIND with the words answered.
+    const tst = /^-?(?:STYLE|ST)\s+(?:R|RESTORE)\s+(.+)$/i.exec(raw.trim());
+    if (tst && view) {
+      const st = textStylesOf(project), want = tst[1].trim(), row = st.styles.find((x) => x.name.toLowerCase() === want.toLowerCase());
+      cad.say(`Command: ${raw.trim()}`);
+      if (!row) { cad.say(`STYLE  There is no text style ${want}. ST opens the styles.`); return; }
+      const keep = textStylesToStore({ ...st, current: row.name }), { cadTextStyles: _t, ...rest } = project;
+      if (JSON.stringify(keep) === JSON.stringify(project.cadTextStyles)) cad.say(`STYLE  ${row.name} is the current text style.`);
+      else change(keep ? { ...project, cadTextStyles: keep } : rest, `STYLE  ${row.name} is the current text style · ⌘Z to undo`);
+      return;
+    }
+    const thm = /^(?:TH|TXTHEIGHT|TEXTHEIGHT)\s+(\S+)$/i.exec(raw.trim());
+    if (thm && view && isNumber(thm[1]) && Number(thm[1]) > 0) { cad.say(`Command: ${raw.trim()}`); applyTextHeight(Number(thm[1])); return; }
+    const fnd = /^(?:FIND|FINDREPLACE)\s+(.+)$/i.exec(raw.trim());
+    if (fnd) {
+      cad.say(`Command: ${raw.trim()}`);
+      if (!view) { cad.say('FIND  Open a drawing first.'); return; }
+      findWhat(fnd[1].trim()); input.current?.focus(); return;
     }
     // DIMSTYLE A (Update): the dimensions picked take the current style, or the one named; DIMSTYLE R and a name: new
     // dimensions take it. The ribbon's style list runs these.
@@ -5029,6 +5230,7 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
       hideObjects: () => hideObjects('hide'),
       unisolateObjects: () => { if (objHide && objHide.file === view?.file) { setObjHide(null); setDwHide(null); cad.say('UNISOLATEOBJECTS  All objects shown again.'); } else cad.say('UNISOLATEOBJECTS  No objects are isolated or hidden.'); },
       addSelected: () => addSelected(),
+      levelBelow: () => toggleBelow(),
       xcompare: () => { const live = xr.refs.filter((x) => !x.unloaded); if (live.length === 1) void startCompare(live[0]); else cad.say(live.length ? 'XCOMPARE  Right-click the reference to compare: Compare with new revision…' : 'XCOMPARE  This drawing has no reference loaded (XA attaches one).'); },
       refedit: () => refEdit(),
       refclose: () => refClose(),
@@ -5057,7 +5259,7 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
     const texts = pickedSk.filter((it) => it.kind === 'text');
     if (t === 'tjust') return TJUST_PROMPT(justLabel(texts[0]?.just));
     if (t === 'th') {
-      const sized = pickedSk.filter((it) => it.kind === 'text' || it.kind === 'dim'), h = sized[0]?.h;
+      const sized = pickedSk.filter(hasTextHeight), h = sized[0]?.h;
       return TH_PROMPT(h ? Math.round((h / unitsPerPaperMm(anno, units.factor)) * 100) / 100 : anno.textMm, !sized.length);
     }
     if (t === 'talign') return TALIGN_PROMPT;
@@ -5125,9 +5327,15 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
       changeTexts('TMASK', texts.map((it) => { const { mask: _m, ...rest } = it; return on ? { ...rest, mask: true } : rest; }), on ? 'masked' : 'unmasked'); return;
     }
     if (tool === 'tcen' || tool === 'tcopy') { cad.say(textToolPrompt(tool)); return; }
-    const sized = pickedSk.filter((it) => it.kind === 'text' || it.kind === 'dim');
+    const sized = pickedSk.filter(hasTextHeight);
     const mm = c ? Number(c) : sized[0]?.h ? Math.round((sized[0].h / unitsPerPaperMm(anno, units.factor)) * 100) / 100 : anno.textMm;
     if (c && (!isNumber(c) || !(mm > 0))) { cad.say(`TXTHEIGHT  Type the height on paper in mm. ${textToolPrompt(tool)}`); return; }
+    applyTextHeight(mm);
+  }
+  /** TXTHEIGHT's result (also TH and mm typed): the texts, notes and dimensions picked take the height on paper, or with
+   * none picked it is the height for new text. One undo step. */
+  function applyTextHeight(mm: number) {
+    const sized = pickedSk.filter(hasTextHeight), left = (n: number) => (n ? ` (${n} other object${n === 1 ? '' : 's'} left as ${n === 1 ? 'it is' : 'they are'})` : '');
     if (!sized.length) { change({ ...project, cadAnno: { ...anno, textMm: mm } }, `TXTHEIGHT  New text ${mm} mm on paper at 1:${anno.scale} · ⌘Z to undo`); cad.setTool('none'); return; }
     const h = textUnits({ ...anno, textMm: mm }, units.factor);
     let next = project;
@@ -5368,7 +5576,7 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
     }
     // Mirror: about the line from its first point to the cursor, then to its second point while Yes / No is asked; the
     // objects of the opened drawing picked mirror as their stand-ins.
-    if (tool === 'mirror' && edPhase === 'points') { const b1 = points[1] ?? c; return distance(b0, b1) > 1e-9 ? out(srcSk.map((it, i) => ({ ...mirrored(it, b0, b1), id: `_m${i}` })), []) : null; }
+    if (tool === 'mirror' && edPhase === 'points') { const b1 = points[1] ?? c; return distance(b0, b1) > 1e-9 ? out([...pickedSk, ...dwLoose].map((it, i) => ({ ...mirrored(it, b0, b1), id: `_m${i}` })), []) : null; }
     // Scale: at the factor being typed (on the command line or at the cursor), else the one in < >.
     if (tool === 'scale' && edAsk === 'factor') { const t = [dynVals[0], cmd].map((x) => (x ?? '').trim()).find((x) => x && isNumber(x)), k = Number(t ?? edSet.factor); return k > 0 ? out(pickedSk.map((it) => scaled(it, b0, k)), []) : null; }
     if (tool === 'stretch' && stretchBox && caught) { const [a, b] = stretchBox, dx = c[0] - b0[0], dy = c[1] - b0[1]; return out(caught.sk.map((it) => stretched(it, a, b, dx, dy)!), caught.devs.map(by(dx, dy))); }
@@ -5500,7 +5708,7 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
 
   /** The drawing: on the Model tab, or inside the viewport worked in on a layout (fitted to its window). */
   const drawCanvas = (vpProps?: Pick<React.ComponentProps<typeof CadCanvas>, 'fitBox' | 'fixed' | 'onView'>) => (
-            <CadCanvas view={view!} fadeExcept={reWork} draft={snapDraft} cursorMode={cursorMode} hover={hover} cutAway={cutPiece && edgeLine ? [{ ...cutPiece, id: edgeLine.id }] : undefined} meets={addPiece ? [addPiece[1]] : undefined} shadowDevices={shadow?.devs.length ? shadow.devs : undefined} movingPoints={stretchLook?.pts} panLeft={tool === 'pan'} pointStyle={pointStyleOf(project)} blocks={defs} onDrop={dropBlock} hidden={hidden} layersOn={layersOn} extents={fitExtents} toggles={snapToggles} gridDots={cad.gridDots} fitKey={cad.fitKey} onCursor={(at, snap, pixel) => setCursor({ at, snap, pixel })} onClick={click} marks={objectArea ? { points: result.points, closed: true } : marks} highlight={highlight} devices={devices} wiring={canvasWiring} sketch={sketch} selectedSketch={[...pickedSk.map((it) => it.id), ...(stretchLook?.sk.map((it) => it.id) ?? []), ...(tool === 'containment' && containmentSegment ? [containmentSegment] : [])]} extraSnaps={snapExtra} preview={[...preview, ...approvedElvRoutes, ...activeRoutePreview, ...emRoutes, ...sockSkipLines, ...(grip && cursor.at ? srcAll.filter((x) => x.id === grip.id).map((x) => gripMoved(x, grip.i, cursor.at!)) : []), ...(arlLine.length === 2 ? [{ id: '_arl', layer: '', kind: 'line' as const, pts: arlLine }] : [])]} unitsPerMm={0.001 / units.factor} labels={routeLabels} covers={elv?.covers} gaps={elv?.gaps}
+            <CadCanvas view={view!} fadeExcept={reWork} draft={snapDraft} cursorMode={cursorMode} hover={hover} cutAway={cutPiece && edgeLine ? [{ ...cutPiece, id: edgeLine.id }] : undefined} meets={addPiece ? [addPiece[1]] : undefined} shadowDevices={shadow?.devs.length ? shadow.devs : undefined} movingPoints={stretchLook?.pts} panLeft={tool === 'pan'} pointStyle={pointStyleOf(project)} blocks={defsAll} onDrop={dropBlock} hidden={hidden} layersOn={layersOn} extents={fitExtents} toggles={snapToggles} gridDots={cad.gridDots} fitKey={cad.fitKey} onCursor={(at, snap, pixel) => setCursor({ at, snap, pixel })} onClick={click} marks={objectArea ? { points: result.points, closed: true } : marks} highlight={highlight} devices={devices} wiring={canvasWiring} sketch={sketch} selectedSketch={[...pickedSk.map((it) => it.id), ...(stretchLook?.sk.map((it) => it.id) ?? []), ...(tool === 'containment' && containmentSegment ? [containmentSegment] : [])]} extraSnaps={snapExtra} preview={[...preview, ...approvedElvRoutes, ...activeRoutePreview, ...emRoutes, ...sockSkipLines, ...(grip && cursor.at ? srcAll.filter((x) => x.id === grip.id).map((x) => gripMoved(x, grip.i, cursor.at!)) : []), ...(arlLine.length === 2 ? [{ id: '_arl', layer: '', kind: 'line' as const, pts: arlLine }] : [])]} unitsPerMm={0.001 / units.factor} labels={routeLabels} covers={elv?.covers} gaps={elv?.gaps}
               numbersTyped={valuesTyped} layerStyle={styles} refs={cmpRefs} refSnap={snapRef} windowSelect={tool === 'none' || tool === 'stretch' || tool === 'zoomwin' || tool === 'selsim' || (PICK_FIRST.includes(tool) && edPhase === 'pick') || ((tool === 'mleaderalign' || tool === 'mleadercollect') && ml?.step === 'pick') || ((tool === 'qdim' || tool === 'dimspace' || tool === 'dimbreak') && dq?.step === 'pick') || (tool === 'tcount' && tc?.step === 'pick')} onWindow={pickWindow} onContext={contextAt} onDouble={doubleClick} zoom={zoomReq} onZoomMenu={zoomMenu}
               grips={gripList} hotGrip={gripOf(hotGrip)} pickedObjects={pickedDwIds} onGripStart={(k) => setGrip(gripList[k] ? { id: gripList[k].id, i: gripList[k].i } : null)}
               onGripEnd={(k, at, moved) => {
@@ -5554,7 +5762,7 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
                 if (promptMenu && !moving) return <CadMenu left={promptMenu.at[0] + 4} top={promptMenu.at[1] + 4} head={promptMenu.head} items={promptMenu.items} label={promptMenu.label ?? 'Command menu'} onPick={ctxPick} onClose={() => setPromptMenu(null)} />;
                 if (tool !== 'none' || moving || grip !== null || (!pickedItems.length && !srcSk.length)) return dyn;
                 if (!srcSk.length && (!floor || !cad.showDevices)) return null;
-                const skPts = srcSk.flatMap((it) => { const sg = segmentsOf(it, 0.001, defs); return sg.length ? sg.flat() : it.pts; });
+                const skPts = srcSk.flatMap((it) => { const sg = segmentsOf(it, 0.001, defsAll); return sg.length ? sg.flat() : it.pts; });
                 const [bx0, by0, , by1] = boxOf([...pickedItems.map((d): Pt => [d.x / units.factor, d.y / units.factor]), ...skPts])!, pad = rUnits * 2;
                 const [l, t] = toScreen([bx0 - pad, by1 + pad]), [, b] = toScreen([0, by0 - pad]);
                 const at = t < 60 ? { left: Math.max(4, l), top: b + 8, place: 'below' as const } : { left: Math.max(4, l), top: t - 8, place: 'above' as const };
@@ -5595,7 +5803,7 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
             {sheetL && selV && <ViewportPanel project={project} sheet={sheetL} vp={selV} refs={xr.refs.map((r) => r.name)} onChange={(patch, what) => patchVp(selV, patch, what)}
             onDelete={() => { setVps((l) => l.filter((x) => x.id !== selV.id), `${vpName(vps, selV.id)} deleted${vps.length === 1 ? ' (the layout shows the level as worked out again)' : ''}`); cad.setVpSel(null); cad.setMsVp(null); }}
             onLayers={() => setShowLM(true)} onClip={() => clipStart(selV.id)} onUnclip={() => clipOff(selV.id)} />}
-          {view && (srcSk.length > 0 || !pickedName) && <PropertiesPalette blocks={defs} key={srcSk.map((it) => it.id).join()} items={srcSk} devices={pickedItems.length} layers={drawnLayers(sketch, [...(layerFile.layers ?? []), curLayer])} styles={styles} current={curLayer} textMm={anno.textMm} k={units.factor}
+          {view && (srcSk.length > 0 || !pickedName) && <PropertiesPalette blocks={defsAll} key={srcSk.map((it) => it.id).join()} items={srcSk} devices={pickedItems.length} layers={drawnLayers(sketch, [...(layerFile.layers ?? []), curLayer])} styles={styles} current={curLayer} textMm={anno.textMm} k={units.factor}
                   onItems={(next, what) => {
                     // Objects of the opened drawing changed are taken over with their changes, in the one change.
                     const mine = next.filter((it) => !standInHandle(it.id)), theirs = next.filter((it) => standInHandle(it.id));
@@ -5790,21 +5998,14 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
           )}
           {plans.length > 0 && (
             <>
-              <h4>Plans</h4>
-              <div className="cad-layers" role="list" aria-label="Plans of this project">
-                {plans.map((x) => {
-                  const here = !!view && levelSet && floor?.key === x.floor.key;
-                  const inTab = !!x.file && !!cad.tabOf(x.file);
-                  const canOpen = !!x.file && canOpenPlan(x.file);
-                  return (
-                    <button key={x.floor.key} role="listitem" className={`cad-lyr${x.file ? '' : ' off'}`} aria-current={here || undefined} disabled={busy || here || (!!x.file && !canOpen)}
-                      title={x.file ? (canOpen ? `Open ${x.file}` : `${x.file}: open it from Plans (its folder is not known on this computer)`) : `Open a drawing as the plan of ${x.label}`}
-                      onClick={() => openPlan(x.file, x.floor)}>
-                      <b>{x.label}</b>{x.file ?? 'no plan'}<span className="m">{here || inTab ? 'open' : x.file ? '' : 'open…'}</span>
-                    </button>
-                  );
-                })}
-              </div>
+              <h4>Plans<span className="m">{tree.withPlan} of {tree.total} levels</span>{window.lvds?.cadFile?.choosePlanFolder && <button className="chip" disabled={busy} title="Match a folder of level drawings to the levels by their names" onClick={() => void chooseFolder()}>Plans from a folder…</button>}</h4>
+              <CadLevelTree project={project} tree={tree} shownKey={view && levelSet ? floor?.key : undefined} busy={busy} canOpen={canOpenPlan} isOpen={(f) => !!cad.tabOf(f)}
+                layouts={[...(view?.layouts ?? []).map((l) => ({ id: fileLayoutId(l.name), name: l.name })), ...dwgLayouts.map((l) => ({ id: drawingLayoutId(l.name), name: l.name }))]}
+                toLook={tool === 'check' ? levelCheck?.toLook : undefined}
+                onOpen={(n) => openPlan(n.file, n.floor)} onLocate={(n) => void openFor(project, cad, change, onStatus, n.floor, n.file, true)}
+                onShow={(n, t) => showOnPlan(t)} onLayout={(id) => cad.setLayout(id)} onCheck={checkLevelOf} newer={(n) => newer[n.key]?.file}
+                onContext={(n, at) => setLevelMenu({ n, at })} />
+              {levelMenu && <CadMenu left={levelMenu.at.x + 4} top={levelMenu.at.y + 4} head={{ icon: 'layers', title: levelMenu.n.label, detail: levelMenu.n.file ?? 'no plan' }} items={levelMenuItems(levelMenu.n)} label="Level menu" onPick={pickLevelMenu} onClose={() => setLevelMenu(null)} />}
             </>
           )}
           {view && cad.showRoles && (
@@ -6073,6 +6274,7 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
         onOpen={pickLayout} onRename={managerActs.rename} onCopy={managerActs.copy} onMove={managerActs.move} onDelete={managerActs.remove} onApplySetup={managerActs.apply} onNew={() => addDrawingLayout(true)} onClose={() => setLayoutDlg(null)} />}
       {layoutDlg === 'scales' && <ScaleListDialog scales={scalesOf(project)} onClose={() => setLayoutDlg(null)} onSave={(list) => change(withScales(project, list), `SCALELISTEDIT  ${list.length} scales in the list · ⌘Z to undo`)} />}
       {publishing && <PublishDialog project={project} run={calcRun} current={sheetL?.id} ticked={layouts.map((x) => x.id)} onClose={() => setPublishing(false)} onChange={(p) => onChange(p, 'Sheets issued · ⌘Z to undo')} onStatus={onStatus} onOpen={(id) => { setPublishing(false); onSheet?.(id); }} />}
+      {folderDlg && <PlansFromFolder project={project} folder={folderDlg.folder} files={folderDlg.files} onApply={applyFolder} onClose={() => setFolderDlg(null)} />}
       {showXR && view && <RefManager file={view.file} level={floor ? floorLabel(project.building, floor) : undefined} x={xr} onAttach={() => void startAttach()} onClip={startClip} onBind={() => { setShowXR(false); const c = copyOf(/^DXF/i.test(view.info.format) ? 'dxf' : 'dwg', true); if (c) void writeCopy({ ...c, path: undefined }, false, false); }} onClose={() => setShowXR(false)} />}
       {xDraft && tool !== 'xattach' && view && (
         <AttachDialog key={`${xDraft.at[0]},${xDraft.at[1]}`} draft={xDraft} level={floor ? floorLabel(project.building, floor) : undefined} units={{ ref: unitName(refGeometry(xDraft.file)?.units), plan: unitName(view.info.units) }}

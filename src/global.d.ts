@@ -100,8 +100,12 @@ declare global {
         sampleBytes?: (name: string) => Promise<{ file: string; bytes: Uint8Array } | null>;
         /** The Blocks palette's library: a folder of DWG / DXF files chosen in a dialog (null when cancelled), or one listed again by its path (null when gone). */
         chooseBlockFolder?: () => Promise<{ folder: string; files: { file: string; path: string }[] } | null>;
+        /** Plans from a folder: a folder chosen in a dialog and its drawings (null when cancelled). */
+        choosePlanFolder?: () => Promise<{ folder: string; files: { file: string; path: string }[] } | null>;
         listFolder?: (folder: string) => Promise<{ folder: string; files: { file: string; path: string }[] } | null>;
         /** When a drawing file was last changed and its size; null when it is not there (references: Changed / Not found). */
+        /** Shows a drawing in Finder / Explorer; false when it is not there. */
+        showInFolder?: (path: string) => Promise<boolean>;
         stat?: (path: string) => Promise<{ mtimeMs: number; size: number } | null>;
         /** The next drawing opened from Finder / Explorer, read; null when there is none. */
         takePending?: () => Promise<{ file: string; path: string; bytes: Uint8Array } | null>;

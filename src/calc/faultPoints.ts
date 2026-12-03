@@ -1,9 +1,11 @@
-import { C_MAX, cableImpedance, impedanceToBoard, runsOf } from './electrical';
+import { C_MAX, C_MV, DEFAULT_GRID_XR, cableImpedance, gridFaultMva, gridSourceOf, impedanceToBoard, runsOf } from './electrical';
+import { rmuRecord, rmuSource } from './hvSupply';
+import { txTag } from '../model/transformers';
 import { feederFamily } from './cableFamily';
 import { earthFaultAtA } from './earthing';
 import { boardOf, feedersOn } from './network';
-import { lvBase, peakFactor, toPu, type PuValue } from './perUnit';
-import type { FaultPoint, Feeder, Project } from '../types';
+import { baseMvaOf, lvBase, peakFactor, puBase, toPu, type PuValue } from './perUnit';
+import type { FaultPoint, Feeder, GridSource, Project } from '../types';
 
 // Fault points: places the engineer marks on the SLD (a busbar, or a point along a cable) to get the fault there
 // as one table: per-unit path impedance, X/R, Ik″, the peak current, the minimum line-to-earth current and the
@@ -42,7 +44,27 @@ const m = (v: number): string => String(+v.toFixed(1));
 /** How far along its cable a point on a circuit sits, in metres (the far end when no distance is given). */
 export const faultPointDistanceM = (point: FaultPoint, f: Pick<Feeder, 'lengthM'>): number => point.distanceM ?? f.lengthM;
 
+/** A mark on an RMU or on a transformer's primary: the fault level of the MV source through the MV path (the
+ * network impedance, c · U² ÷ S″kQ, split by its X/R), in per unit on the project's base power at the MV voltage. */
+function mvFaultPointResult(project: Project, point: FaultPoint): FaultPointResult {
+  const board = point.txBoardId ? boardOf(project, point.txBoardId) : undefined;
+  if (point.txBoardId && !board?.sourceKva) return { point, place: `${point.txBoardId} transformer primary`, problem: `${point.txBoardId} has no transformer in the project`, ...NONE };
+  const rmu = point.rmuName?.trim();
+  if (rmu && !rmuRecord(project, rmu) && !project.boards.some((b) => b.rmu?.trim() === rmu)) return { point, place: `${rmu} (MV)`, problem: `${rmu} is not in the project`, ...NONE };
+  const place = board ? `${txTag(project, board.id) ?? 'Transformer'} primary (MV), ${board.id}` : `${rmu} busbar (MV)`;
+  const g: GridSource | undefined = board ? gridSourceOf(project, board) : rmuSource(project, rmu!);
+  const s = g ? gridFaultMva(g) : undefined;
+  if (!g || !s) return { point, place, problem: 'no MV supply fault level is entered (MV supply and RMUs)', ...NONE };
+  const kv = g.kv, mva = baseMvaOf(project);
+  const zPu = (C_MV * mva) / s, xr = g.xr && g.xr > 0 ? g.xr : DEFAULT_GRID_XR;
+  const r = zPu / Math.sqrt(1 + xr * xr), pu = { r, x: r * xr, z: zPu };
+  const ikKa = (C_MV * puBase(mva, kv).ika) / zPu, kappa = peakFactor(pu.r, pu.x);
+  const rated = rmu ? rmuRecord(project, rmu)?.ikKa : undefined;
+  return { point, place, kv, pu, xr, ikKa, kappa, ipKa: kappa * Math.SQRT2 * ikKa, ...(rated && rated > 0 ? { icuKa: rated, icuOk: rated >= ikKa } : {}) };
+}
+
 export function faultPointResult(project: Project, point: FaultPoint): FaultPointResult {
+  if (point.rmuName || point.txBoardId) return mvFaultPointResult(project, point);
   const base = lvBase(project);
   const f = point.feederId ? project.feeders.find((x) => x.id === point.feederId) : undefined;
   const boardId = f ? f.boardId : point.boardId;
@@ -80,8 +102,8 @@ export function faultPointResults(project: Project): FaultPointResult[] {
   return [...(project.faultPoints ?? [])].sort((a, b) => num(a.id) - num(b.id) || a.id.localeCompare(b.id)).map((p) => faultPointResult(project, p));
 }
 
-/** Adds a fault point on a board's busbar or on a circuit's cable; the mark takes the next free number. */
-export function addFaultPoint(project: Project, at: { boardId: string } | { feederId: string; distanceM?: number }): Project {
+/** Adds a fault point on a board's busbar, on a circuit's cable, on an RMU or on a transformer's primary; the mark takes the next free number. */
+export function addFaultPoint(project: Project, at: { boardId: string } | { feederId: string; distanceM?: number } | { rmuName: string } | { txBoardId: string }): Project {
   const kept = pruneFaultPoints(project).faultPoints ?? []; // marks left behind by a deleted board or circuit go first
   const point: FaultPoint = { id: nextFaultPointId(kept), ...at };
   return { ...project, faultPoints: [...kept, point] };
@@ -95,6 +117,7 @@ export const updateFaultPoint = (project: Project, id: string, patch: Partial<Om
 /** Marks whose board or circuit is gone are dropped (after a delete). */
 export function pruneFaultPoints(project: Project): Project {
   const boards = new Set(project.boards.map((b) => b.id)), feeders = new Set(project.feeders.map((f) => f.id));
-  const kept = (project.faultPoints ?? []).filter((p) => (p.feederId ? feeders.has(p.feederId) : !!p.boardId && boards.has(p.boardId)));
+  const rmus = new Set([...(project.rmus ?? []).map((r) => r.name.trim()), ...project.boards.map((b) => b.rmu?.trim() ?? '')]);
+  const kept = (project.faultPoints ?? []).filter((p) => (p.rmuName ? rmus.has(p.rmuName.trim()) : p.txBoardId ? boards.has(p.txBoardId) : p.feederId ? feeders.has(p.feederId) : !!p.boardId && boards.has(p.boardId)));
   return kept.length === (project.faultPoints ?? []).length ? project : { ...project, faultPoints: kept.length ? kept : undefined };
 }

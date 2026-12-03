@@ -410,10 +410,18 @@ handle('cad:openBytes', async (evt, opts) => {
   return { file: path.basename(file), path: file, bytes: cadFile.readDrawingBytes(file, templates) };
 });
 handle('cad:readBytes', (_evt, file) => (isPlanFile(file) && fs.existsSync(file) ? { file: path.basename(file), path: file, bytes: cadFile.readDrawingBytes(file) } : null));
+// Show a plan in Finder / Explorer (Plans → right-click → Show in folder).
+handle('cad:showInFolder', (_evt, file) => { if (!isPlanFile(file) || !fs.existsSync(file)) return false; shell.showItemInFolder(file); return true; });
 handle('cad:stat', (_evt, file) => { if (!isPlanFile(file) || !fs.existsSync(file)) return null; const st = fs.statSync(file); return { mtimeMs: st.mtimeMs, size: st.size }; });
 // The Blocks palette's library: a folder of DWG / DXF files chosen in a dialog, or listed again by its path.
 handle('cad:chooseBlockFolder', async (evt) => {
   const result = await dialog.showOpenDialog(ownerOf(evt), { title: 'Choose the folder of block drawings (one DWG or DXF per block)', properties: ['openDirectory'] });
+  if (result.canceled || result.filePaths.length === 0) return null;
+  return cadFile.listDrawingFolder(result.filePaths[0]);
+});
+// Plans from a folder: the folder with the architect's level drawings, listed (DWG / DXF, names and paths only).
+handle('cad:choosePlanFolder', async (evt) => {
+  const result = await dialog.showOpenDialog(ownerOf(evt), { title: 'Folder with the level plans', properties: ['openDirectory'] });
   if (result.canceled || result.filePaths.length === 0) return null;
   return cadFile.listDrawingFolder(result.filePaths[0]);
 });

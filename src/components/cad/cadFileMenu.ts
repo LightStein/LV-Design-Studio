@@ -21,6 +21,27 @@ export function setPlanLevel(p: Project, file: string, f: Floor, apply: Apply, u
   apply(withLevelPlan(p, file, f.ref, units), `${file} is the plan of ${label}${before && before.toLowerCase() !== file.toLowerCase() ? ` (was ${before})` : ''} · ⌘Z to undo`);
 }
 
+/** Opens a level's plan (its tab, a sample, or the file from its remembered folder), or asks for a drawing: one for a
+ * level without a plan, or the architect's next revision (`replace`), which becomes the level's plan with what was drawn
+ * moved to it. */
+export async function openFor(p: Project, cad: CadState, apply: Apply, status: (m: string) => void, f: Floor, file: string | undefined, replace: boolean) {
+  const tab = file ? cad.tabOf(file) : undefined;
+  if (tab && !replace) { cad.show(tab); return; }
+  const path = file ? pathOfPlan(p.id, file) : undefined;
+  let v: CadView | null;
+  try {
+    v = !replace && file && isSample(file) ? await sampleDrawing(file)
+      : !replace && path && window.lvds?.cadFile?.readBytes ? await reopenDrawing(path)
+      : await chooseDrawing();
+  } catch (e) { const msg = e instanceof Error ? e.message : String(e); cad.say(msg); status(msg); return; }
+  if (!v) return;
+  cad.open(v, tab);
+  status(`${v.file} opened`);
+  if (levelOfPlan(p, v.file)?.key === f.key) return;
+  const r = replacePlan(p, v.file, f.ref, v.info.units);
+  apply(r.project, `${v.file} is the plan of ${floorLabel(p.building, f)}${r.replaced ? ` in place of ${r.replaced} (what you drew moved to it)` : ''} · ⌘Z to undo`);
+}
+
 /** Design CAD's File group: Plans (each level's drawing: open it, or open one for a level without), Level, Units. */
 export function cadFileMenu(p: Project, cad: CadState, apply: Apply, status: (m: string) => void) {
   const view = cad.view;
@@ -28,31 +49,16 @@ export function cadFileMenu(p: Project, cad: CadState, apply: Apply, status: (m:
   const { floor, set } = planLevel(p, view?.file);
   const scale = view ? planScale(p, view.file, view.info.units) : undefined;
 
-  async function openFor(f: Floor, file: string | undefined, replace: boolean) {
-    const tab = file ? cad.tabOf(file) : undefined;
-    if (tab && !replace) { cad.show(tab); return; }
-    const path = file ? pathOfPlan(p.id, file) : undefined;
-    let v: CadView | null;
-    try {
-      v = !replace && file && isSample(file) ? await sampleDrawing(file)
-        : !replace && path && window.lvds?.cadFile?.readBytes ? await reopenDrawing(path)
-        : await chooseDrawing();
-    } catch (e) { const msg = e instanceof Error ? e.message : String(e); cad.say(msg); status(msg); return; }
-    if (!v) return;
-    cad.open(v, tab);
-    status(`${v.file} opened`);
-    if (levelOfPlan(p, v.file)?.key === f.key) return;
-    const r = replacePlan(p, v.file, f.ref, v.info.units);
-    apply(r.project, `${v.file} is the plan of ${floorLabel(p.building, f)}${r.replaced ? ` in place of ${r.replaced} (what you drew moved to it)` : ''} · ⌘Z to undo`);
-  }
-
   const plansMenu: MenuItem[] = plans.map((x) => ({
     label: `${x.label} · ${x.file ?? 'no plan — open…'}`,
     title: x.file ? `Open ${x.file}, the plan of ${x.label}` : `Open a drawing as the plan of ${x.label}`,
-    onClick: () => void openFor(x.floor, x.file, false)
+    onClick: () => void openFor(p, cad, apply, status, x.floor, x.file, false)
   }));
   if (view && set && floor) {
-    plansMenu.push({ label: `Replace ${floorLabel(p.building, floor)}'s plan…`, title: 'Open the architect\'s next revision for this level: what you drew moves to it, devices stay', onClick: () => void openFor(floor, view.file, true), sep: true });
+    plansMenu.push({ label: `Replace ${floorLabel(p.building, floor)}'s plan…`, title: 'Open the architect\'s next revision for this level: what you drew moves to it, devices stay', onClick: () => void openFor(p, cad, apply, status, floor, view.file, true), sep: true });
+  }
+  if (window.lvds?.cadFile?.choosePlanFolder) {
+    plansMenu.push({ label: 'Plans from a folder…', title: 'Match a folder of level drawings to the levels by their names', onClick: () => cad.actions.current.plansFromFolder(), sep: true });
   }
   const unitsMenu: MenuItem[] = CAD_UNITS.map((u) => ({
     label: `${u.label}${scale?.unit === u.id && !scale.assumed ? ' ✓' : ''}`,
