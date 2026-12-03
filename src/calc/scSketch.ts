@@ -118,8 +118,9 @@ function build(sketch: ScSketch, mode: ScMode): Network {
     const v = base.kv * 1000, xr = pos(g.xr) ? g.xr : GENERATOR_XR;
     let z: Impedance, text: string;
     if (mode === 'min' && pos(g.sustainedMultiple)) {
-      const iRated = (g.kva * 1000) / (SQRT3 * v), c = isLv(base.kv) ? C_MIN_LV : C_MIN_MV;
-      z = { r: (c * v) / (SQRT3 * g.sustainedMultiple * iRated), x: 0 };
+      // |Z| = U ÷ (√3 · k · I_rated), mostly reactive (the set's X/R): the study's c then gives c · k · I_rated at the terminals.
+      const iRated = (g.kva * 1000) / (SQRT3 * v), zAbs = v / (SQRT3 * g.sustainedMultiple * iRated), r = zAbs / Math.sqrt(1 + xr * xr);
+      z = { r, x: r * xr };
       text = `sustained ${n(g.sustainedMultiple)} × rated`;
     } else if (mode === 'min') {
       const xd = pos(g.xdTransPct) ? g.xdTransPct : GENERATOR_XD_TRANSIENT_DEFAULT_PCT;

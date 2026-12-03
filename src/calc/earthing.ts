@@ -104,7 +104,7 @@ function supplyEarthLoop(project: Project, board: Board): { z: Impedance; missin
   // A calculated source (rating typed, no fault level): its impedance is the Ze estimate, said by what it rests on.
   const inverter = level.z.x === 0;
   // A generator: its transient reactance (or typed sustained current), not the sub-transient level.
-  const gen = generatorMinSource(project, board, C_MIN);
+  const gen = generatorMinSource(project, board);
   const from = inverter || !gen ? `the inverter fault current at ${board.id}` : `the generator's ${gen.text} at ${board.id}${gen.assumed ? ' (assumed: type X′d, the sustained fault current or the minimum fault level)' : ''}`;
   const base = ze !== undefined ? { z: { r: ze, x: 0 } } : ka || kaMin
     ? { z: supplyImpedance(kaMin ?? ka!, project.voltageV, supplyXr(board)), estimated: `Ze estimated from the supply ${kaMin ? 'minimum ' : ''}fault level at ${board.id}` }

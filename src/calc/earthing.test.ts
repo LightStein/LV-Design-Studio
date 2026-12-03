@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { defaultCpcMm2, disconnectionLabel, earthLoopPath, earthLoopToBoard, evaluateEarthing, evaluateEarthingAll, evaluateStandbyEarthingAll, instantaneousTripA, requiredDisconnectionS } from './earthing';
-import { supplyImpedance, supplySourceLevel, transformerImpedance, zMagnitude } from './electrical';
+import { C_MIN, defaultCpcMm2, disconnectionLabel, earthLoopPath, earthLoopToBoard, evaluateEarthing, evaluateEarthingAll, evaluateStandbyEarthingAll, instantaneousTripA, requiredDisconnectionS } from './earthing';
+import { generatorMinSource, supplyImpedance, supplySourceLevel, transformerImpedance, zMagnitude } from './electrical';
 import type { Feeder, Project } from '../types';
 
 const U0 = 415 / Math.sqrt(3);
@@ -158,12 +158,20 @@ describe('earth fault loop from a source rating (calculated fault level)', () =>
     expect(e.estimated).toBe("Ze estimated from the generator's transient reactance X′d 20 % at MDB");
     expect(e.subTransient).toBeUndefined();
   });
-  it('a typed sustained fault current replaces X′d: 3 × 347.8 A gives |Z| = 0.95 × 415 ÷ (√3 × 1043.4 A) = 0.21815 Ω, resistive', () => {
+  it('a typed sustained fault current replaces X′d: 3 × 347.8 A gives |Z| = 415 ÷ (√3 × 1043.4 A) = 0.22964 Ω at X/R 10 (R 0.022851, X 0.22851)', () => {
     const e = earthLoopPath(lv({ kind: 'generator', ratedKva: 250, xdTransientPct: 20, sustainedMultiple: 3 }), 'MDB');
-    expect(e.z.r).toBeCloseTo(0.21815, 4);
-    expect(e.z.x).toBe(0);
+    expect(Math.hypot(e.z.r, e.z.x)).toBeCloseTo(0.22964, 4);
+    expect(e.z.r).toBeCloseTo(0.022851, 5);
+    expect(e.z.x).toBeCloseTo(0.22851, 4);
     expect(e.estimated).toBe("Ze estimated from the generator's sustained fault current 3 × rated at MDB");
     expect(e.subTransient).toBeUndefined();
+  });
+  it('the sustained current is a reactance at the set X/R: 3000 kVA, 400 V, k 3, X/R 15 gives |Z| 17.778 mΩ and c min × 3 × In = 12.34 kA at the terminals', () => {
+    const p = { ...lv({ kind: 'generator', ratedKva: 3000, sustainedMultiple: 3, xr: 15 }), voltageV: 400 };
+    const g = generatorMinSource(p, p.boards[0])!;
+    expect(Math.hypot(g.z.r, g.z.x) * 1000).toBeCloseTo(17.778, 3);
+    expect(g.z.x / g.z.r).toBeCloseTo(15, 9);
+    expect((C_MIN * 400) / (Math.sqrt(3) * Math.hypot(g.z.r, g.z.x)) / 1000).toBeCloseTo(0.95 * 3 * 4330.13 / 1000, 2); // 12.34 kA
   });
   it('the sub-transient level still sets the maximum fault: X″d is not changed by X′d', () => {
     const a = lv({ kind: 'generator', ratedKva: 250 }), b = lv({ kind: 'generator', ratedKva: 250, xdTransientPct: 30, sustainedMultiple: 3 });

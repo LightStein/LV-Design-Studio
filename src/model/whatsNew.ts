@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.348', date: '2026-12-03',
+    items: [
+      { title: 'Generator minimum fault current', text: 'With a sustained fault current typed for a generator, the minimum fault current downstream of the set is now taken on a reactance, so it is no longer overstated. The set\'s own terminal current is c min × the typed multiple × rated.' },
+    ]
+  },
+  {
     version: '2.347', date: '2026-12-03',
     items: [
       { title: 'Fault point tool on an RMU and a transformer', text: 'The Fault point tool on the SLD ribbon now also marks an RMU, or a transformer\'s MV primary: click the RMU or the transformer. It gives the same mark as the right-click Fault point.' },
