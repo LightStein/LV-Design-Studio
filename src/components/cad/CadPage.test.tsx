@@ -5579,7 +5579,7 @@ describe('CAD 2D gap plan: BLOCK, a block from drawn objects', () => {
     await rightClickAt(X + 2500, 0);
     expect(menuRows('[aria-label="Edit drawn objects"]').slice(0, 3)).toEqual(['Line tools', 'Clipboard', 'Undo']);
     await chooseMenu('Line tools');
-    expect(menuRows('[aria-label="Line tools"]').slice(-3)).toEqual(['Quick measure', 'Add selected', 'Make block…']);
+    expect(menuRows('[aria-label="Line tools"]').slice(-6)).toEqual(['Quick measure', 'Add selected', 'Make block…', 'Length labels', 'Label…', 'Sum lengths']);
     await chooseMenu('Make block…');
     expect(dlg()).not.toBeNull();
     expect(document.querySelector('[aria-label="Objects selected"]')!.textContent).toBe('1 selected');

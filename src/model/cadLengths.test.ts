@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyCadLengths, lengthBreakdown, metresPerUnit, pullCadLengths } from './cadLengths';
+import { applyCadLengths, cableLengthM, lengthBreakdown, metresPerUnit, pullCadLengths } from './cadLengths';
 import type { Project } from '../types';
 
 function project(extra: Partial<Project> = {}): Project {
@@ -17,6 +17,12 @@ function project(extra: Partial<Project> = {}): Project {
 }
 
 describe('cable lengths from the CAD floor plan', () => {
+  it('cableLengthM adds vertical and terminations, then waste, and rounds up', () => {
+    expect(cableLengthM(31.2, 6, { terminationM: 3, wastePct: 5 })).toBe(43);
+    expect(cableLengthM(31.2, 2, { terminationM: 3, wastePct: 5 })).toBe(39);
+    expect(cableLengthM(10, 0, { terminationM: 0, wastePct: 0 })).toBe(10);
+  });
+
   it('converts drawing units from INSUNITS, else from the project setting', () => {
     expect(metresPerUnit(4, undefined)).toEqual({ factor: 0.001, source: 'drawing in mm' });
     expect(metresPerUnit(6, { units: 'mm' }).factor).toBe(1);
