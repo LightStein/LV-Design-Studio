@@ -186,6 +186,7 @@ import type { Release, WhatsNewAction } from './model/whatsNew';
 import { markSeen, mayHaveUnseen } from './model/whatsNewSeen';
 import { fmtTime } from './util/format';
 import type { CadShow } from './components/cad/cadObjectMenus';
+import { isHtmlEl } from './components/detached/ownerWindow';
 type DiagramMode = 'system' | 'board' | 'earthing' | 'riser';
 
 /** Fixed, read-only start position used only by the offline manual capture command. */
@@ -1390,7 +1391,7 @@ export default function App() {
         else saveProject();
         return;
       }
-      const t = e.target instanceof HTMLElement ? e.target : null;
+      const t = isHtmlEl(e.target) ? e.target : null;
       // Table cells save straight into the project, so ⌘Z there is the app's
       // undo (a whole paste or fill is one step); other fields keep their own.
       const inGrid = !!t?.closest('.gx-wrap, .ls-wrap');

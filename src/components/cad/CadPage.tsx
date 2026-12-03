@@ -148,6 +148,7 @@ import { DrawnSelectionPanel, ED_START, EditToolPanel, kindOf, SketchToolbar, ty
 import { arrayPolar, arrayRect, breakAt, chamfer, crossingsOf, edgesFor, explode, extend, extendPiece, fillet, gripMoved, gripsOf, isPath, join, aligned, alignOf, mirrored, offset, scaled, reachesOf, sketchInWindow, stretched, stretchPoints, throughDistance, trim, trimPiece, type Edit } from '../../model/cadEdit';
 import { ArrayPanel, ARL_START, MatchPanel, MATCH_START, SelectionPanel, type ArlSettings, type MatchSettings } from './DeviceEditPanel';
 import { alongLine, arranged, circuitAfter, copyDevices, deleteDevices, editsFor, inWindow, matchDevice, moveDevices, onBoard, placeAlong, renameBoard, replaceDevices, replacements, rotateDevices, toCircuit, typeOf, type DeviceEdit } from '../../model/deviceEdit';
+import { isEl, isInput, isSelect, isTextArea } from '../detached/ownerWindow';
 
 type Pt = [number, number];
 /** What Edit hatch asks of a click: the pattern's origin, an island to keep clear (add) or hatch again (remove), a hatch to copy. */
@@ -5235,7 +5236,7 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
     void contextAt(at, k > 0 ? 1 / k : 1e-3, ts(at), false, true);
   }
   keyRef.current = (e: KeyboardEvent) => {
-    const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement;
+    const typing = isInput(e.target) || isTextArea(e.target) || isSelect(e.target);
     const mods = e.metaKey || e.ctrlKey || e.altKey;
     const fn: Record<string, keyof CadToggles> = { F3: 'osnap', F7: 'grid', F8: 'ortho', F9: 'snap', F10: 'polar', F11: 'otrack', F12: 'dyn' };
     // A key of the user's own (Options → Shortcuts & aliases), before the standard keys: F8 with Shift is the user's
@@ -5250,16 +5251,16 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
       if (act === 'grid') cad.cycleGrid();
       else if (act === 'osnap' || act === 'ortho' || act === 'snap' || act === 'polar' || act === 'otrack' || act === 'dyn' || act === 'lwt') cad.toggle(act);
       else if (act === 'properties') setShowProps((v) => !v);
-      else if (e.target instanceof Element && e.target.closest('[aria-modal="true"], [role="dialog"]')) return;
+      else if (isEl(e.target) && e.target.closest('[aria-modal="true"], [role="dialog"]')) return;
       else if (act === 'help' || act === 'history') { if (!typing || e.target === input.current) setLog(log === act ? null : act); }
       else if (!typing || (e.target === input.current && !cmd.trim())) run(commandFullName(ownCmd));
       return;
     }
     if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key === '1') { e.preventDefault(); setShowProps((v) => !v); return; }
-    if ((e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) && !typing && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target instanceof Element && e.target.closest('[aria-modal="true"], [role="dialog"]'))) { e.preventDefault(); if (!e.repeat) menuFromKeyboard(); return; }
+    if ((e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) && !typing && !e.ctrlKey && !e.metaKey && !e.altKey && !(isEl(e.target) && e.target.closest('[aria-modal="true"], [role="dialog"]'))) { e.preventDefault(); if (!e.repeat) menuFromKeyboard(); return; }
     if (fn[e.key]) { e.preventDefault(); if (fn[e.key] === 'grid') cad.cycleGrid(); else cad.toggle(fn[e.key]); return; }
     // Keys in a dialog over the page (the layer manager, references…) are the dialog's.
-    if (e.defaultPrevented || (e.target instanceof Element && e.target.closest('[aria-modal="true"], [role="dialog"]'))) return;
+    if (e.defaultPrevented || (isEl(e.target) && e.target.closest('[aria-modal="true"], [role="dialog"]'))) return;
     // Add device with its circuit full: Tab goes on to the next circuit with room.
     if (e.key === 'Tab' && !mods && !e.shiftKey && tool === 'dev' && devNext && (!typing || (e.target === input.current && !input.current.value))) {
       e.preventDefault();
@@ -5280,8 +5281,8 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
     // picked Ctrl+C leaves the page's text selection to copy).
     const ck = e.key.toLowerCase();
     // Ctrl/⌘+A: SELECTALL (a field keeps its own).
-    if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && !typing && ck === 'a' && view && !(e.target instanceof Element && e.target.closest('[contenteditable="true"]'))) { e.preventDefault(); if (!e.repeat) run('SELECTALL'); return; }
-    if ((e.metaKey || e.ctrlKey) && !e.altKey && !typing && (ck === 'c' || ck === 'v' || ck === 'x') && !(e.target instanceof Element && e.target.closest('[contenteditable="true"]'))) {
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && !typing && ck === 'a' && view && !(isEl(e.target) && e.target.closest('[contenteditable="true"]'))) { e.preventDefault(); if (!e.repeat) run('SELECTALL'); return; }
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && !typing && (ck === 'c' || ck === 'v' || ck === 'x') && !(isEl(e.target) && e.target.closest('[contenteditable="true"]'))) {
       if ((ck === 'c' || ck === 'x') && !pickedSk.length && !pickedItems.length) return;
       e.preventDefault();
       if (e.repeat) return;
@@ -5294,7 +5295,7 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
     if ((e.key === 'Delete' || e.key === 'Backspace') && !typing && (selectedItem || selSketch || many || pickedDw.length)) { e.preventDefault(); removeSelected(); return; }
     // Enter or Space on the drawing (not on a button, a field or a palette) works as Enter on the empty command line:
     // Enter at once, Space when it is let go (see spaceTap); once per press.
-    const onControl = e.target instanceof Element && !!e.target.closest('button, a, [role="tab"], [role="menuitem"], [contenteditable="true"], .cad-lpal, .cad-ppal');
+    const onControl = isEl(e.target) && !!e.target.closest('button, a, [role="tab"], [role="menuitem"], [contenteditable="true"], .cad-lpal, .cad-ppal');
     if (e.key === ' ' && spaceMode !== 'text' && !typing && !onControl && !mods) {
       e.preventDefault();
       if (!e.repeat) spaceTap.current = { dragged: false, repeated: false }; else if (spaceTap.current) spaceTap.current.repeated = true;
