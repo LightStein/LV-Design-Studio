@@ -60,6 +60,8 @@ const OPEN: Record<string, CtxItem> = {
   join: sk('Join…', 'jointool', undefined, 'J', { icon: 'join' }), reverse: sk('Reverse direction', 'reverse', undefined, undefined, { icon: 'reverse' })
 };
 const qm = (): CtxItem => sk('Quick measure', 'qmeasure', undefined, 'QM', { icon: 'qmeasure' });
+/** Length labels, a label along a segment, and the sum of the lengths (LENTXT, TRAYTAG on trays, LBL, LENSUM; src/model/cadLengthTools.ts), after a bar. */
+const lengthTools = (label = 'Label…', tags = false): CtxEntry[] => ['-', { label: 'Length labels', cmd: 'LENTXT', key: 'LENTXT' }, ...(tags ? [{ label: 'Tags along…', cmd: 'TRAYTAG', key: 'TRAYTAG' }] : []), { label, cmd: 'LBL', key: 'LBL' }, { label: 'Sum lengths', cmd: 'LENSUM', key: 'LENSUM' }];
 
 /** The tools of a block of the opened drawing picked: counted, taken apart, copied as a block of the app, cropped, or all of it selected (act 'dw'). */
 function dwBlockTools(): CtxEntry[] {
@@ -73,21 +75,21 @@ function kindTools(s: DrawnMenuState, it: SketchItem): CtxEntry[] {
   if (it.tray) {
     return [sk('Size tray from cables', 'traysize', undefined, undefined, { icon: 'tray', lv: true }), sk('Fill ratio check', 'trayfill', undefined, undefined, { icon: 'status', lv: true }), sk('Cables in this route', 'traycables', undefined, undefined, { icon: 'route', lv: true }),
       choice('Width', 'width', TRAY_WIDTHS.map((w) => ({ id: String(w), label: `${w} mm` })), String(it.tray.widthMm), 'stretch', true),
-      { label: 'Tray tools', icon: 'tools', lv: true, sub: [OPEN.offset, OPEN.break, OPEN.fillet, OPEN.reverse, '-', qm()] }];
+      { label: 'Tray tools', icon: 'tools', lv: true, sub: [OPEN.offset, OPEN.break, OPEN.fillet, OPEN.reverse, '-', qm(), ...lengthTools('Label…', true)] }];
   }
   if (it.cable) {
     return [sk('Trace circuit', 'trace', undefined, undefined, { icon: 'circuit', lv: true }), ...(s.canShow ? [sk('Show in SLD', 'routesld', undefined, undefined, { icon: 'sld', lv: true })] : []), sk('Reverse direction', 'reverse', undefined, undefined, { icon: 'reverse', lv: true }),
-      { label: 'Route tools', icon: 'tools', lv: true, sub: [OPEN.trim, OPEN.extend, OPEN.offset, OPEN.fillet, OPEN.break, OPEN.join, '-', qm()] }];
+      { label: 'Route tools', icon: 'tools', lv: true, sub: [OPEN.trim, OPEN.extend, OPEN.offset, OPEN.fillet, OPEN.break, OPEN.join, '-', qm(), ...lengthTools('Cable label…')] }];
   }
   const tail = (...x: CtxEntry[]): CtxEntry[] => ['-', ...x];
   switch (it.kind) {
     case 'line':
       if (it.infinite) return addSelectedTool(it) ? list(`${kindOf(it)} tools`, [addSel()]) : [];
-      return list('Line tools', [OPEN.trim, OPEN.extend, OPEN.offset, OPEN.fillet, OPEN.chamfer, OPEN.break, OPEN.join, '-', OPEN.reverse, sk('Convert to cable route', 'tocable', undefined, undefined, { icon: 'tocable', lv: true }), ...tail(qm(), addSel(), mkBlock())]);
+      return list('Line tools', [OPEN.trim, OPEN.extend, OPEN.offset, OPEN.fillet, OPEN.chamfer, OPEN.break, OPEN.join, '-', OPEN.reverse, sk('Convert to cable route', 'tocable', undefined, undefined, { icon: 'tocable', lv: true }), ...tail(qm(), addSel(), mkBlock()), ...lengthTools()]);
     case 'pline':
       if (it.cloud) return list(`${kindOf(it)} tools`, [qm(), addSel(), mkBlock()]);
       return list('Polyline tools', [OPEN.offset, OPEN.fillet, OPEN.chamfer, OPEN.trim, OPEN.extend, OPEN.break, OPEN.join, ...(it.pts.length > 2 ? [sk(it.closed ? 'Open' : 'Close', 'plclose')] : []), sk('Explode', 'explode1', undefined, 'X', { icon: 'explode' }), '-',
-        OPEN.reverse, ...(it.closed ? [sk('Use as room boundary', 'roomfrom', undefined, undefined, { icon: 'room', lv: true })] : []), sk('Convert to cable route', 'tocable', undefined, undefined, { icon: 'tocable', lv: true }), ...tail(qm(), addSel(), mkBlock())]);
+        OPEN.reverse, ...(it.closed ? [sk('Use as room boundary', 'roomfrom', undefined, undefined, { icon: 'room', lv: true })] : []), sk('Convert to cable route', 'tocable', undefined, undefined, { icon: 'tocable', lv: true }), ...tail(qm(), addSel(), mkBlock()), ...lengthTools()]);
     case 'circle': case 'arc': return list(`${kindOf(it)} tools`, [OPEN.offset, ...tail(qm(), addSel(), mkBlock())]);
     case 'ellipse': return list('Ellipse tools', [qm(), addSel(), mkBlock()]);
     case 'point': return list('Point tools', [addSel(), mkBlock()]);
@@ -106,7 +108,7 @@ function kindTools(s: DrawnMenuState, it: SketchItem): CtxEntry[] {
         choice('Precision', 'dimprec', [0, 1, 2, 3].map((d) => ({ id: String(d), label: d ? `0.${'0'.repeat(d)}` : '0' })), String(it.look?.decimals ?? 2)),
         ...(it.dimKind === 'angular' ? [] : [choice('Text position', 'dimpos', DIM_TEXT_POS, it.look?.textPos ?? 'outside')]), ...tail(addSel(), mkBlock())]);
     case 'insert':
-      return list('Block tools', [...(it.attrs || s.withAtts?.(it) ? [sk('Edit attributes', 'edatt'), sk('Reset attributes', 'blkreset')] : []), sk('Open block editor', 'bedit', undefined, 'BE'), sk('Edit block in place', 'refedit', undefined, 'REFEDIT'),
+      return list('Block tools', [...(it.attrs || it.attrAt || s.withAtts?.(it) ? [sk('Edit attributes', 'edatt'), sk('Reset attributes', 'blkreset')] : []), sk('Open block editor', 'bedit', undefined, 'BE'), sk('Edit block in place', 'refedit', undefined, 'REFEDIT'),
         sk('Select all of this block', 'selblock'), sk('Count instances', 'blkcount'), ...(s.blocks.some((b) => b !== it.block) ? [choice('Replace with another block', 'blkreplace', s.blocks.filter((b) => b !== it.block).map((b) => ({ id: b, label: b })))] : []),
         sk('Explode', 'blkexplode', undefined, 'X', { icon: 'explode' }), ...tail(addSel())]);
     default: return [];

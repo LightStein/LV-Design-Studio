@@ -152,9 +152,9 @@ const turnsTo = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), M
 
 /** A block of the opened drawing as one app block: an insert (`dw:<handle>:0`) of a copy of the drawing's definition, so
  * it has one grip at its base point and stays a block when taken over. None (the object is taken as its pieces) when the
- * app's insert cannot show it exactly: an anonymous or dynamic block (`*` name), a MINSERT array, a mirrored or
- * unevenly scaled insert (an insert has one positive scale), an empty block, an attribute that does not sit where its
- * definition lands (or a changeable attribute definition with no attribute), pieces the definition cannot keep (their
+ * app's insert cannot show it exactly (an attribute that was moved, turned, resized, re-justified or hidden on its own is kept as the insert's `attrAt`): an anonymous or dynamic block (`*` name), a MINSERT array, a mirrored or
+ * unevenly scaled insert (an insert has one positive scale), an empty block, an attribute with no definition of its tag
+ * (or a changeable attribute definition with no attribute), pieces the definition cannot keep (their
  * own linetype or lineweight, a dimension, a patterned hatch), or another block of that name already in the project.
  * An equal block of that name in the project is reused. Pure: no React. */
 export function blockStandIn(handle: string, info: BlockInfo, projectDefs: CadBlockDef[], units?: number): { insert: SketchItem; def: CadBlockDef } | null {
@@ -165,13 +165,22 @@ export function blockStandIn(handle: string, info: BlockInfo, projectDefs: CadBl
   if (pieces.some((p) => p.lt || p.lw !== undefined || p.kind === 'group' || (p.kind === 'hatch' && !p.solid && p.scale !== undefined))) return null;
   const tags = info.attdefs.map((d) => d.tag.toLowerCase());
   if (info.attdefs.some((d) => !d.tag.trim() || d.s.lt || d.s.lw !== undefined) || new Set(tags).size !== tags.length) return null;
-  // Each attribute must sit where its definition lands on this insert; a changeable definition needs its attribute.
+  // An attribute that sits elsewhere than its definition lands is kept as the insert's own placement (`attrAt`); one with
+  // no definition of its tag cannot be; a changeable definition needs its attribute.
   const [c, r] = [Math.cos(info.rot), Math.sin(info.rot)];
+  const attrAt: NonNullable<SketchItem['attrAt']> = {};
   for (const a of info.attribs) {
     const d = info.attdefs[tags.indexOf(a.tag.toLowerCase())];
-    if (!d) return null;
+    if (!d || info.attribs.some((q) => q !== a && q.tag.toLowerCase() === a.tag.toLowerCase())) return null;
     const h = d.h * sx, at: [number, number] = [info.at[0] + sx * (d.at[0] * c - d.at[1] * r), info.at[1] + sx * (d.at[0] * r + d.at[1] * c)];
-    if (Math.hypot(a.at[0] - at[0], a.at[1] - at[1]) > 0.01 * h || Math.abs(a.h - h) > 0.01 * h || a.invisible !== d.invisible || !turnsTo(a.rot, d.rot + info.rot) || a.just !== d.just) return null;
+    const away = Math.hypot(a.at[0] - at[0], a.at[1] - at[1]) > 0.01 * h, tall = Math.abs(a.h - h) > 0.01 * h, turned = !turnsTo(a.rot, d.rot + info.rot);
+    if (!away && !tall && !turned && a.invisible === d.invisible && a.just === d.just) continue;
+    const dx = (a.at[0] - info.at[0]) / sx, dy = (a.at[1] - info.at[1]) / sx;
+    attrAt[d.tag] = {
+      at: away ? [dx * c + dy * r, -dx * r + dy * c] : [d.at[0], d.at[1]],
+      ...(tall ? { h: a.h / sx } : {}), ...(turned ? { rot: a.rot - info.rot } : {}),
+      ...(a.just !== d.just ? { just: a.just ?? 'L' } : {}), ...(a.invisible !== d.invisible ? { invisible: a.invisible } : {})
+    };
   }
   if (info.attdefs.some((d) => !d.constant && !info.attribs.some((a) => a.tag.toLowerCase() === d.tag.toLowerCase()))) return null;
   const made = defFromPieces(info.name, info.items, [0, 0], units);
@@ -192,7 +201,7 @@ export function blockStandIn(handle: string, info: BlockInfo, projectDefs: CadBl
   for (const d of info.attdefs) { const a = info.attribs.find((q) => q.tag.toLowerCase() === d.tag.toLowerCase()); if (a && !d.constant) attrs[d.tag] = a.value; }
   const insert: SketchItem = {
     id: `dw:${handle}:0`, kind: 'insert', layer: st.layer, pts: [[info.at[0], info.at[1]]], block: info.name,
-    ...(Math.abs(sx - 1) > 1e-12 ? { sc: sx } : {}), ...(info.rot ? { rot: info.rot } : {}), ...(Object.keys(attrs).length ? { attrs } : {}),
+    ...(Math.abs(sx - 1) > 1e-12 ? { sc: sx } : {}), ...(info.rot ? { rot: info.rot } : {}), ...(Object.keys(attrs).length ? { attrs } : {}), ...(Object.keys(attrAt).length ? { attrAt } : {}),
     ...(st.color ? { color: st.color } : {}), ...(st.lt ? { lt: st.lt } : {}), ...(st.ltName ? { ltName: st.ltName } : {}), ...(st.lw !== undefined ? { lw: st.lw } : {})
   };
   return { insert, def: have ?? def };
