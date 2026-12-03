@@ -24,7 +24,7 @@ function lostText(b: Board, to: FedFrom): string {
 
 /** The Supply fields of a first board: what feeds it, then the values that choice needs. Edits apply through
  * `onChange` as typed (the side panel) or into the dialog's draft. */
-export default function SupplyFields({ project, board, onChange }: { project: Project; board: Board; onChange: (b: Board) => void }) {
+export default function SupplyFields({ project, board, onChange, shortCircuit }: { project: Project; board: Board; onChange: (b: Board) => void; /** Short circuit study: only the fault data and the cable size and length. */ shortCircuit?: boolean }) {
   // Holds the transformer fields while the rating is blank (cleared to retype it), so they are not unmounted.
   const [held, setHeld] = useState<string>();
   const dataMode = fedFromOfBoard(board);
@@ -75,7 +75,7 @@ export default function SupplyFields({ project, board, onChange }: { project: Pr
         {num('Fault level Ik″ (kA)', 'faultKa', 0.1, `${levelKaText(level.ka)} ${level.basis === 'calculated' ? 'calculated' : 'assumed'}`)}
         {num('X/R', 'xr', 0.5, level.basis === 'calculated' ? (level.z.x === 0 ? 'not used' : String(GENERATOR_XR)) : String(DEFAULT_TRANSFORMER_XR))}
         {num('Minimum Ik (kA)', 'faultKaMin', 0.1, 'not given')}
-        {num('Drop already used (%)', 'vdUsedPct', 0.1, '0')}
+        {!shortCircuit && <>{num('Drop already used (%)', 'vdUsedPct', 0.1, '0')}
         {num('Earth loop Ze (Ω)', 'zeOhm', 0.01, 'estimated from Ik')}
         {num('Allowed load (A)', 'allowedA', 1, allowedFromRating !== undefined ? `${fmtFixed(allowedFromRating, 1)} from the rating` : 'not given')}
         <h4 className="kv-head">Upstream device</h4>
@@ -94,7 +94,7 @@ export default function SupplyFields({ project, board, onChange }: { project: Pr
               {METER_TYPES.map((m) => <option key={m} value={m}>{m}</option>)}
             </select>
           </label>
-        )}
+        )}</>}
         <h4 className="kv-head">Incoming cable</h4>
         <label>Size (mm²)
           <select aria-label="Size (mm²)" value={inc?.cableCsaMm2 || ''} onChange={(e) => onChange(setIncomerValue(board, 'cableCsaMm2', numOrU(e.target.value)))}>
@@ -111,6 +111,7 @@ export default function SupplyFields({ project, board, onChange }: { project: Pr
             <option value="4">4</option>
           </select>
         </label>
+        {!shortCircuit && <>
         <label>Protective conductor (mm²)
           <select aria-label="Protective conductor (mm²)" value={inc?.cpcMm2 ?? ''} onChange={(e) => onChange(setIncomerValue(board, 'cpcMm2', numOrU(e.target.value)))}>
             <option value="">by the standard</option>
@@ -123,6 +124,7 @@ export default function SupplyFields({ project, board, onChange }: { project: Pr
             {INSTALL_METHODS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
           </select>
         </label>
+        </>}
     </>
   );
   const cableHint = <p className="m">Checked like a feeder: current, voltage drop and fault level at the board.</p>;
