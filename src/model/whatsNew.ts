@@ -18,9 +18,15 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.327', date: '2026-12-02',
+    version: '2.333', date: '2026-12-03',
     items: [
       { title: 'Short circuit sketch page removed', text: 'The SC sketch page is gone. A short-circuit-only project on the SLD is planned instead.' }
+    ]
+  },
+  {
+    version: '2.329', date: '2026-12-02',
+    items: [
+      { title: 'Design CAD: the Plans list is now a level tree', text: 'Buildings, levels with elevation and plan file, and each level\'s rooms, boards, devices and sheets. Right-click a level to open, replace, locate or remove its plan.', action: 'cad', actionLabel: 'Open Design CAD' }
     ]
   },
   {
