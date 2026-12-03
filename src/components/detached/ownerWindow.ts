@@ -2,7 +2,8 @@ import { createContext, useContext } from 'react';
 
 // Design CAD can run in its own window. Code under src/components/cad, Ribbon, MenuButton and ui must reach
 // the window and document through the owner window (the window the component is drawn in), never the globals.
-export const OwnerWindow = createContext<Window>(window);
+// (Tests of plain code run without a window: the context then has none until a provider gives one.)
+export const OwnerWindow = createContext<Window>(typeof window === 'undefined' ? (undefined as unknown as Window) : window);
 
 export function useOwnerWindow(): Window { return useContext(OwnerWindow); }
 export function useOwnerDocument(): Document { return useContext(OwnerWindow).document; }

@@ -277,7 +277,7 @@ export function Modal({ onClose, onSubmit, className = 'modal', style, role = 'd
   const ref = useRef<HTMLElement | null>(null);
   // Who had focus before the dialog: read while rendering, as an autoFocus field takes focus before effects run.
   const ow = useOwnerWindow();
-  const [opener] = useState(() => (isHtmlEl(ow.document.activeElement) ? ow.document.activeElement : null));
+  const [opener] = useState(() => { const at = ow?.document?.activeElement; return isHtmlEl(at) ? at : null; });
   const setBox = (el: HTMLElement | null) => {
     ref.current = el;
     if (typeof boxRef === 'function') (boxRef as (e: HTMLElement | null) => void)(el);

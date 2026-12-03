@@ -10,10 +10,10 @@ import DetachedWindow from './DetachedWindow';
 afterEach(() => { document.body.innerHTML = ''; document.head.innerHTML = ''; document.documentElement.removeAttribute('data-theme'); document.documentElement.removeAttribute('class'); });
 
 /** A second window (realm): an iframe's. */
-function otherWindow(): Window {
+function otherWindow(): Window & typeof globalThis {
   const f = document.createElement('iframe');
   document.body.appendChild(f);
-  return f.contentWindow as Window;
+  return f.contentWindow as Window & typeof globalThis;
 }
 const tick = () => new Promise<void>((r) => setTimeout(r, 0));
 
