@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.350', date: '2026-12-03',
+    items: [
+      { title: 'An SLD tab in its own window', text: 'A tab of the SLD page (System diagram, Board, Earthing or Riser) can move to a window of its own: right-click the tab, or use the button at the end of the tab row. Picking a board in one window shows it in the other. Put back, or close the window, to return the tab.' }
+    ]
+  },
+  {
     version: '2.349', date: '2026-12-03',
     items: [
       { title: 'Short circuit study: fewer tabs and tools', text: 'In a short circuit study the ribbon shows only Project, SLD and Short circuit (the study reports and the report), and the equipment strip lists only the transformer, generator, board, cable and motor.' },
