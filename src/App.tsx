@@ -28,6 +28,7 @@ import SystemDiagram, { canvasDrawing, type ShownPart } from './components/Syste
 import { partInfo, partKey, partProject, partSteps, parsePart, shownPart, showRows, WHOLE_NETWORK, type SldPart } from './diagram/mvShow';
 import BoardSheetView from './components/BoardSheetView';
 import SystemSummaryCards from './components/SystemSummaryCards';
+import { FaultPointsTable } from './components/FaultPointsTable';
 import BoardPanel from './components/BoardPanel';
 const EarthingStudy = lazy(() => import('./components/studies/EarthingStudy'));
 const SelectionStudy = lazy(() => import('./components/studies/SelectionStudy'));
@@ -273,7 +274,7 @@ export default function App() {
     onLegend: () => setProject({ ...project, drawing: { ...project.drawing, legend: project.drawing?.legend === false } }, { step: true })
   };
   // Results under the SLD: open / closed (remembered); a row click centres the drawing on it.
-  const [resTab, setResTab] = useState<'summary' | 'buses' | 'feeders' | null>(() => { try { const v = localStorage.getItem('lvds.resTab'); return v === 'summary' || v === 'buses' || v === 'feeders' ? v : null; } catch { return null; } });
+  const [resTab, setResTab] = useState<'summary' | 'buses' | 'feeders' | 'faults' | null>(() => { try { const v = localStorage.getItem('lvds.resTab'); return v === 'summary' || v === 'buses' || v === 'feeders' || v === 'faults' ? v : null; } catch { return null; } });
   const [sldFocus, setSldFocus] = useState<{ kind: 'board' | 'feeder'; id: string; n: number } | undefined>();
   // SLD ribbon: Fit asked for (a new number each time), and Panels opened on its Transformers tab.
   const [sldFit, setSldFit] = useState(0);
@@ -352,6 +353,11 @@ export default function App() {
   const [helpOpen, setHelpOpen] = useState(false);
   const [editBoardId, setEditBoardId] = useState<string | null>(null);
   const [layers, setLayers] = useState<ResultLayers>(DEFAULT_LAYERS);
+  // A short circuit study draws the fault values (Ik″, ip) on its boards; the fault mark picked in the fault table.
+  const scStudy = isShortCircuit(project);
+  const sldLayers = useMemo(() => (scStudy && !layers.fault ? { ...layers, fault: true } : layers), [scStudy, layers]);
+  const [faultSel, setFaultSel] = useState<string | null>(null);
+  const resTabEff = resTab === 'faults' && !scStudy ? null : resTab;
   const [resultSource, setResultSource] = useState<ResultSource>('builtin');
   const [engineRun, setEngineRun] = useState<{ project: Project; results: StudyResults } | null>(null);
   const [simRunning, setSimRunning] = useState(false);
@@ -1858,7 +1864,8 @@ export default function App() {
                     onSelectBoard={selectBoard}
                     tool={tool}
                     annotations={genAnnotations ?? annotations}
-                    layers={layers}
+                    layers={sldLayers}
+                    selectedFaultId={scStudy ? faultSel : null}
                     onEditFeeder={editFeeder}
                     onEditBoard={(id) => { selectBoard(id); setEditBoardId(id); }}
                     onOpenSchedule={(id) => { setActiveBoardId(id); setView('load-schedule'); }}
@@ -1919,10 +1926,10 @@ export default function App() {
                   <EarthingView embedded project={project} onChange={(p) => setProject(p, { step: true })} onSheets={openEarthSheet} />
                 ) : null}
               </section>
-              <section className={`res-drawer${resTab ? ' open' : ''}`} data-doc-id="sld-results">
+              <section className={`res-drawer${resTabEff ? ' open' : ''}`} data-doc-id="sld-results">
                 <div className="rd-tabs" role="tablist" aria-label="Results">
-                  {([['summary', 'System summary'], ['buses', 'Bus voltages & loading'], ['feeders', `Feeders on ${board.id}`]] as const).map(([k, label]) => (
-                    <button key={k} role="tab" aria-selected={resTab === k} className={resTab === k ? 'on' : ''}
+                  {([['summary', 'System summary'], ['buses', 'Bus voltages & loading'], ['feeders', `Feeders on ${board.id}`], ...(scStudy ? [['faults', 'Fault points'] as const] : [])] as const).map(([k, label]) => (
+                    <button key={k} role="tab" aria-selected={resTabEff === k} className={resTabEff === k ? 'on' : ''}
                       onClick={() => setResTab((t) => { const v = t === k ? null : k; try { localStorage.setItem('lvds.resTab', v ?? ''); } catch { /* ignore */ } return v; })}>{label}</button>
                   ))}
                   <span className="sp" />
@@ -1936,13 +1943,15 @@ export default function App() {
                       {!bad.length && !warn.length && <span className="rd-chip">all within limits</span>}
                     </>;
                   })()}
-                  {resTab && <button className="icon-btn" title="Close" aria-label="Close the results" onClick={() => { setResTab(null); try { localStorage.setItem('lvds.resTab', ''); } catch { /* ignore */ } }}><X size={14} aria-hidden /></button>}
+                  {resTabEff && <button className="icon-btn" title="Close" aria-label="Close the results" onClick={() => { setResTab(null); try { localStorage.setItem('lvds.resTab', ''); } catch { /* ignore */ } }}><X size={14} aria-hidden /></button>}
                 </div>
-                {resTab && (
+                {resTabEff && (
                   <div className="rd-body">
-                    {resTab !== 'feeders' ? (
+                    {resTabEff === 'faults' ? (
+                      <FaultPointsTable project={project} selectedId={faultSel} onSelect={setFaultSel} />
+                    ) : resTabEff !== 'feeders' ? (
                       <SystemSummaryCards
-                        only={resTab}
+                        only={resTabEff}
                         project={calcProject}
                         selectedBoardId={panel === 'board' ? board.id : null}
                         onSelectBoard={(id) => { selectBoard(id); setSldFocus({ kind: 'board', id, n: Date.now() }); }}

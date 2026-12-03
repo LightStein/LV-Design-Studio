@@ -6,7 +6,7 @@ import { MV_ROWS as Y, MV_SLOT, RING_Y, sourceLabels, type MvGeom, type RmuGeom 
 /** The 11 kV side of the system SLD in its ring arrangement (see mvArrangement.ts): substation frames, the ring from each
  * grid source through the RMUs' ring switches, each RMU's tee-offs down to its transformers, and stubs to what is
  * drawn elsewhere. The transformers themselves are drawn with their main boards, under the tee-offs. */
-export default function MvRing({ geom, rmuTitle, sourceTitle, onFrameOpen, faultPoints }: {
+export default function MvRing({ geom, rmuTitle, sourceTitle, onFrameOpen, faultPoints, faultIk, selectedFault }: {
   geom: MvGeom;
   /** Tooltip of an RMU: its label, what it feeds and its ratings. */
   rmuTitle: (name: string) => string;
@@ -16,6 +16,9 @@ export default function MvRing({ geom, rmuTitle, sourceTitle, onFrameOpen, fault
   onFrameOpen?: (name: string) => void;
   /** Fault points on an RMU or on a transformer's primary, marked as on a busbar. */
   faultPoints?: FaultPoint[];
+  /** Ik″ (kA) printed beside each mark, by mark number, and the mark picked in the fault table. */
+  faultIk?: Record<string, number>;
+  selectedFault?: string | null;
 }) {
   const s = SYM_SCALE.switch;
   return (
@@ -64,8 +67,8 @@ export default function MvRing({ geom, rmuTitle, sourceTitle, onFrameOpen, fault
       ))}
       {geom.taps.map((t) => <line key={`tap-${t.boardId}`} x1={t.x} y1={RING_Y} x2={t.x} y2={Y.txTop} className="ln mv" />)}
       {geom.rmus.map((g) => <Rmu key={`rmu-${g.item.name}`} g={g} s={s} title={rmuTitle(g.item.name)} />)}
-      {geom.rmus.flatMap((g) => (faultPoints ?? []).filter((p) => p.rmuName?.trim() === g.item.name).map((p, i) => <FaultMark key={p.id} point={p} x={g.x1 + 14 + i * 80} y={Y.bus} />))}
-      {geom.taps.flatMap((t) => (faultPoints ?? []).filter((p) => p.txBoardId === t.boardId).map((p) => <FaultMark key={p.id} point={p} x={t.x} y={Y.txTop} />))}
+      {geom.rmus.flatMap((g) => (faultPoints ?? []).filter((p) => p.rmuName?.trim() === g.item.name).map((p, i) => <FaultMark key={p.id} point={p} x={g.x1 + 14 + i * 80} y={Y.bus} ik={faultIk?.[p.id]} sel={selectedFault === p.id} />))}
+      {geom.taps.flatMap((t) => (faultPoints ?? []).filter((p) => p.txBoardId === t.boardId).map((p) => <FaultMark key={p.id} point={p} x={t.x} y={Y.txTop} ik={faultIk?.[p.id]} sel={selectedFault === p.id} />))}
     </g>
   );
 }

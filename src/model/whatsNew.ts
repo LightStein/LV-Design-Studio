@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.352', date: '2026-12-03',
+    items: [
+      { title: 'Short circuit study: fault table and labels', text: 'Each board shows Ik″ and ip beside its name, and each fault mark shows its Ik″. A Fault points table under the SLD lists every mark live from the drawing; click a row to pick its mark. The report and the SLD sheet print the marks with their Ik″.' }
+    ]
+  },
+  {
     version: '2.349', date: '2026-12-03',
     items: [
       { title: 'Short circuit study: fewer tabs and tools', text: 'In a short circuit study the ribbon shows only Project, SLD and Short circuit (the study reports and the report), and the equipment strip lists only the transformer, generator, board, cable and motor.' },

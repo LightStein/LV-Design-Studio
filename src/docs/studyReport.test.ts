@@ -148,3 +148,23 @@ describe('short circuit report: fault points', () => {
     expect(points.rows[0][8]).toEqual(row[8]); // ip
   });
 });
+
+describe('short circuit report in a short circuit study project (print)', () => {
+  const study = { ...sampleProject, purpose: 'shortCircuit' as const, faultPoints: [{ id: 'F1', boardId: sub.id }, { id: 'F2', txBoardId: sampleProject.boards.find((b) => !b.upstreamId)!.id }] };
+  const r = runCalculations(study);
+  const d: CalcData = { project: r.project, results: r.results, earthing: r.earthing, selectivity: r.selectivity };
+  it('prints the marks with their Ik″ and the SLD of the study carries the fault layer, black and white', () => {
+    const scope = scopeOf(study, { boards: [], downstream: true });
+    const points = buildSection('sc', d, scope).tables.find((t) => t.title === 'Fault points')!;
+    expect(points.rows.map((row) => row[0])).toEqual(['F1', 'F2']);
+    expect(points.rows[0][7]).not.toBe('—');
+    expect(STUDIES.find((s) => s.key === 'sc')!.sld!.layers.fault).toBe(true);
+    // The drawing printed with the report keeps the study purpose and its marks, so the labels are drawn.
+    const drawn = drawingProject(study, scope);
+    expect(drawn.purpose).toBe('shortCircuit');
+    expect(drawn.faultPoints).toEqual(study.faultPoints);
+    const html = buildStudyReportHtml(study, scope, [buildSection('sc', d, scope)], { title: 'Short circuit', docNo: 'E-CALC-003' }, { sc: '<svg id="x"></svg>' });
+    expect(html).toContain('Fault points');
+    expect(html).toContain('<svg id="x">');
+  });
+});
