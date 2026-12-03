@@ -3,11 +3,12 @@ import { cableBuildText, feederBuild } from './cableRefs';
 import { CAD_LENGTH_DEFAULTS, cableLengthM } from './cadLengths';
 import { ANNO } from './cadAnnotate';
 import { itemLength } from './cadCrop';
-import { cableLabel } from './cadDevices';
+import { cableLabel, LV_PALETTE } from './cadDevices';
+import { ELV_PALETTE } from '../components/elv/elvLabels';
 import { trayLabel } from './cadSketch';
 import { readableAngle, textWidth, type TextJust } from './cadText';
 
-/** Design CAD → lengths and labels (LENSUM, LENTXT, LBL): what a pick of trays, routes and lines adds up to, as lines for
+/** Design CAD → lengths and labels (LENSUM, LENTXT, LBL, TRAYTAG) and COUNT's names and rows: what a pick of trays, routes and lines adds up to, as lines for
  * the command history, rows for a drawn or copied table, and the texts that carry a length or a label along a line. */
 
 type Pt = [number, number];
@@ -152,4 +153,63 @@ export function segmentAt(it: SketchItem, at: Pt): [Pt, Pt] | undefined {
     if (d < bestD) { bestD = d; best = [a, b]; }
   }
   return best;
+}
+
+const dist2 = (a: Pt, b: Pt) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+
+/**
+ * TRAYTAG: the tray's label repeated along one run every `everyM` metres from its first point (`factor` is metres per
+ * drawing unit, `h` the text height). None within 3 m of the live label at the middle of the run, none whose text (and
+ * half a text height each side) would not lie wholly on the one piece it sits on (so none past a bend). Each is centred
+ * beside the line, above it as it reads.
+ */
+export function trayTags(it: SketchItem, everyM: number, factor: number, h: number): Item[] {
+  if (!it.tray || it.pts.length < 2 || !(everyM > 0) || !(factor > 0)) return [];
+  const cum = it.pts.reduce<number[]>((a, p, i) => (i ? [...a, a[i - 1] + dist2(it.pts[i - 1], p)] : [0]), []);
+  const total = cum[cum.length - 1], step = everyM / factor, near = 3 / factor + 1e-9;
+  const mid = Math.max(0, Math.floor((it.pts.length - 2) / 2)), live = cum[mid] + (cum[mid + 1] - cum[mid]) / 2;
+  const text = trayLabel(it).text, w = textWidth(text, h) + h;
+  const out: Item[] = [];
+  for (let k = 1; k * step < total; k += 1) {
+    const d = k * step;
+    if (Math.abs(d - live) <= near) continue;
+    let i = 0;
+    while (i < cum.length - 2 && cum[i + 1] < d) i += 1;
+    if (d - w / 2 < cum[i] - 1e-9 || d + w / 2 > cum[i + 1] + 1e-9) continue;
+    const a = it.pts[i], b = it.pts[i + 1], f = (d - cum[i]) / (cum[i + 1] - cum[i]);
+    const rot = readableAngle(Math.atan2(b[1] - a[1], b[0] - a[0]), 'both');
+    out.push({ kind: 'text', layer: ANNO, pts: [beside([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f], rot, 'above', 0.8 * h)], text, h, just: 'MC', ...turned(rot) });
+  }
+  return out;
+}
+
+/** What is typed for TRAYTAG's spacing: nothing is the last one, else metres ("6", "4,5", "6 m"); anything else, zero or less is none. */
+export function parseEvery(raw: string, last: number): number | undefined {
+  const t = raw.trim().replace(/m$/i, '').trim().replace(',', '.');
+  if (!t) return last;
+  const n = /^\d*\.?\d+$/.test(t) ? Number(t) : NaN;
+  return n > 0 ? n : undefined;
+}
+
+/** The name the device library gives a type ("ltg" is Light, "s13t" Twin socket), else the code itself. */
+export function deviceTypeName(type: string): string {
+  if (type === 'board') return 'DB';
+  const lv = LV_PALETTE.find((x) => x.id === type) ?? LV_PALETTE.find((x) => 'lv' in x.kind && x.kind.lv === type && !x.variant);
+  return lv?.label ?? ELV_PALETTE.find((x) => x.id === type)?.label ?? type;
+}
+
+export const COUNT_HEAD = ['Item', 'Count'];
+/** The rows of a count: each name with its count, the most first (then by name), and a Total row. */
+export function countRows(names: readonly string[]): string[][] {
+  const n = new Map<string, number>();
+  for (const k of names) n.set(k, (n.get(k) ?? 0) + 1);
+  const rows = [...n].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([k, c]) => [k, String(c)]);
+  rows.push(['Total', String(names.length)]);
+  return rows;
+}
+/** "E-LIGHT 12, E-POWER 9": the layers of the objects counted, by name. */
+export function countByLayer(layers: readonly string[]): string {
+  const n = new Map<string, number>();
+  for (const k of layers) n.set(k, (n.get(k) ?? 0) + 1);
+  return [...n].sort((a, b) => a[0].localeCompare(b[0])).map(([k, c]) => `${k} ${c}`).join(', ');
 }

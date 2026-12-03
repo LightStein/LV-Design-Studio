@@ -60,8 +60,8 @@ const OPEN: Record<string, CtxItem> = {
   join: sk('Join…', 'jointool', undefined, 'J', { icon: 'join' }), reverse: sk('Reverse direction', 'reverse', undefined, undefined, { icon: 'reverse' })
 };
 const qm = (): CtxItem => sk('Quick measure', 'qmeasure', undefined, 'QM', { icon: 'qmeasure' });
-/** Length labels, a label along a segment, and the sum of the lengths (LENTXT, LBL, LENSUM; src/model/cadLengthTools.ts), after a bar. */
-const lengthTools = (label = 'Label…'): CtxEntry[] => ['-', { label: 'Length labels', cmd: 'LENTXT', key: 'LENTXT' }, { label, cmd: 'LBL', key: 'LBL' }, { label: 'Sum lengths', cmd: 'LENSUM', key: 'LENSUM' }];
+/** Length labels, a label along a segment, and the sum of the lengths (LENTXT, TRAYTAG on trays, LBL, LENSUM; src/model/cadLengthTools.ts), after a bar. */
+const lengthTools = (label = 'Label…', tags = false): CtxEntry[] => ['-', { label: 'Length labels', cmd: 'LENTXT', key: 'LENTXT' }, ...(tags ? [{ label: 'Tags along…', cmd: 'TRAYTAG', key: 'TRAYTAG' }] : []), { label, cmd: 'LBL', key: 'LBL' }, { label: 'Sum lengths', cmd: 'LENSUM', key: 'LENSUM' }];
 
 /** The tools of a block of the opened drawing picked: counted, taken apart, copied as a block of the app, cropped, or all of it selected (act 'dw'). */
 function dwBlockTools(): CtxEntry[] {
@@ -75,7 +75,7 @@ function kindTools(s: DrawnMenuState, it: SketchItem): CtxEntry[] {
   if (it.tray) {
     return [sk('Size tray from cables', 'traysize', undefined, undefined, { icon: 'tray', lv: true }), sk('Fill ratio check', 'trayfill', undefined, undefined, { icon: 'status', lv: true }), sk('Cables in this route', 'traycables', undefined, undefined, { icon: 'route', lv: true }),
       choice('Width', 'width', TRAY_WIDTHS.map((w) => ({ id: String(w), label: `${w} mm` })), String(it.tray.widthMm), 'stretch', true),
-      { label: 'Tray tools', icon: 'tools', lv: true, sub: [OPEN.offset, OPEN.break, OPEN.fillet, OPEN.reverse, '-', qm(), ...lengthTools()] }];
+      { label: 'Tray tools', icon: 'tools', lv: true, sub: [OPEN.offset, OPEN.break, OPEN.fillet, OPEN.reverse, '-', qm(), ...lengthTools('Label…', true)] }];
   }
   if (it.cable) {
     return [sk('Trace circuit', 'trace', undefined, undefined, { icon: 'circuit', lv: true }), ...(s.canShow ? [sk('Show in SLD', 'routesld', undefined, undefined, { icon: 'sld', lv: true })] : []), sk('Reverse direction', 'reverse', undefined, undefined, { icon: 'reverse', lv: true }),

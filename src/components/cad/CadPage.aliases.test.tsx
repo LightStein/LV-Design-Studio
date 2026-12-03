@@ -118,6 +118,39 @@ describe('CAD command aliases (2026-11-14)', () => {
     expect(state.tool).toBe('none');
   });
 
+  it('TRAYTAG on a picked tray asks the spacing, repeats its label along it and says how many, as one undo step', async () => {
+    const tray = { id: 'S3', kind: 'pline' as const, layer: 'E-TRAY', pts: [[X, 0], [X + 30000, 0]] as [number, number][], tray: { widthMm: 300, service: 'Power' } };
+    project = { ...villa, cadSketch: [{ file: 'sample-villa-gf.dxf', items: [tray] }] };
+    act(() => root.render(<Host start={project} />)); await flush();
+    await dragWindow([X - 500, -500], [X + 30500, 500]);
+    await command('TRAYTAG');
+    await until(() => hist().includes('TRAYTAG  Every <6 m>:'));
+    await command('0');
+    await until(() => hist().includes('is not a spacing'));
+    await command('');
+    await until(() => state.history.some((l) => /^TRAYTAG {2}\d+ tags? on 1 run$/.test(l)));
+    expect(items().length).toBeGreaterThan(1);
+    expect(items().slice(1).every((it) => it.kind === 'text' && it.text === 'CT 300 POWER' && it.layer === 'LV-ANNO')).toBe(true);
+    expect(state.tool).toBe('none');
+  });
+
+  it('COUNT of the objects picked says them, then By layer, Table and Copy follow', async () => {
+    await start();
+    await dragWindow([X - 500, -500], [X + 4500, 500]);
+    await command('COUNT');
+    await until(() => state.history.some((l) => /^COUNT {2}Picked: .* — 1 in all$/.test(l)));
+    await until(() => hist().includes('[Layer/Table/Copy] <Done>:'));
+    await command('L');
+    await until(() => state.history.includes('COUNT  By layer: LV-SKETCH 1 — 1 in all'));
+    await command('T');
+    await until(() => hist().includes('COUNT  Click where the table\'s top left corner goes:'));
+    await clickAt(X + 1000, 3000);
+    await until(() => items().length > 2);
+    expect(items().slice(2).every((it) => it.layer === 'LV-ANNO')).toBe(true);
+    expect(items().some((it) => it.kind === 'text' && it.text === 'Total')).toBe(true);
+    expect(state.tool).toBe('none');
+  });
+
   it('LBL writes typed text along the segment clicked and LENTXT writes the length of the line picked', async () => {
     await start();
     await command('LBL');

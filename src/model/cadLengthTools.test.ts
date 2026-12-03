@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { alongLabel, drawnTable, lblDefault, lengthLabel, lengthSum, segmentAt, sumLines, sumRows, toTsv, SUM_HEAD } from './cadLengthTools';
+import { alongLabel, COUNT_HEAD, countByLayer, countRows, deviceTypeName, drawnTable, lblDefault, lengthLabel, lengthSum, parseEvery, segmentAt, sumLines, sumRows, toTsv, trayTags, SUM_HEAD } from './cadLengthTools';
 import { trayLabel } from './cadSketch';
 import { textWidth } from './cadText';
 import type { Project, SketchItem } from '../types';
@@ -129,5 +129,65 @@ describe('segmentAt', () => {
     expect(segmentAt(pl, [990, 700])).toEqual([[1000, 0], [1000, 1000]]);
     expect(segmentAt({ ...pl, kind: 'pline', closed: true }, [400, 500])).toEqual([[1000, 1000], [0, 0]]);
     expect(segmentAt({ id: 'C', kind: 'circle', layer: 'A', pts: [[0, 0]], r: 5 }, [0, 0])).toBeUndefined();
+  });
+});
+
+describe('TRAYTAG: the label repeated along a run', () => {
+  const run = (pts: [number, number][]) => tray('T1', pts);
+  it('puts a tag every 6 m, none within 3 m of the live label at the middle', () => {
+    const tags = trayTags(run([[0, 0], [30000, 0]]), 6, 0.001, 150);
+    expect(tags.map((t) => t.pts[0][0])).toEqual([6000, 24000]); // 12 and 18 are within 3 m of the label at 15; 30 is the end
+    for (const t of tags) {
+      expect(t).toMatchObject({ kind: 'text', layer: 'LV-ANNO', text: 'CT 300 POWER', h: 150, just: 'MC' });
+      expect(t.pts[0][1]).toBeCloseTo(120, 6); // 0.8 h above the line
+      expect(t.rot).toBeUndefined();
+    }
+  });
+  it('keeps the tags 3 m or more from the label, and every 4.5 m works', () => {
+    expect(trayTags(run([[0, 0], [30000, 0]]), 4.5, 0.001, 150).map((t) => t.pts[0][0])).toEqual([4500, 9000, 22500, 27000]); // 13.5 and 18 are within 3 m of 15
+  });
+  it('drops a tag whose text would cross a bend', () => {
+    const tags = trayTags(run([[0, 0], [12500, 0], [12500, 10000]]), 6, 0.001, 150);
+    expect(tags).toHaveLength(1); // 6 m is next to the label at 6.25; 12 m would reach past the bend at 12.5; 18 m is on the second piece
+    expect(tags[0].pts[0][1]).toBeCloseTo(5500, 6);
+  });
+  it('reads from the bottom or the right on a run drawn right to left, and is above it as it reads', () => {
+    const tags = trayTags(run([[30000, 0], [0, 0]]), 6, 0.001, 150);
+    expect(tags.map((t) => t.pts[0][0]).sort((a, b) => a - b)).toEqual([6000, 24000]);
+    for (const t of tags) { expect(Math.abs(t.rot ?? 0)).toBeLessThanOrEqual(Math.PI / 2); expect(t.pts[0][1]).toBeGreaterThan(0); }
+  });
+  it('gives nothing for a line that is not a tray, a run too short, or a spacing of zero', () => {
+    expect(trayTags(ln('L', 'A', [[0, 0], [30000, 0]]), 6, 0.001, 150)).toEqual([]);
+    expect(trayTags(run([[0, 0], [5000, 0]]), 6, 0.001, 150)).toEqual([]);
+    expect(trayTags(run([[0, 0], [30000, 0]]), 0, 0.001, 150)).toEqual([]);
+  });
+});
+
+describe('TRAYTAG spacing typed', () => {
+  it('takes metres, Enter is the last one, anything else or zero asks again', () => {
+    expect(parseEvery('', 6)).toBe(6);
+    expect(parseEvery(' 4,5 ', 6)).toBe(4.5);
+    expect(parseEvery('8 m', 6)).toBe(8);
+    expect(parseEvery('0', 6)).toBeUndefined();
+    expect(parseEvery('-3', 6)).toBeUndefined();
+    expect(parseEvery('six', 6)).toBeUndefined();
+  });
+});
+
+describe('COUNT: names, rows, layers', () => {
+  it('names a type as the device library does, else by its code', () => {
+    expect(deviceTypeName('ltg')).toBe('Light');
+    expect(deviceTypeName('s13t')).toBe('Twin socket');
+    expect(deviceTypeName('board')).toBe('DB');
+    expect(deviceTypeName('smoke-detector')).not.toBe('smoke-detector');
+    expect(deviceTypeName('zz-unknown')).toBe('zz-unknown');
+  });
+  it('sorts rows by count then name and adds a Total', () => {
+    expect(countRows(['Line', 'Light', 'Light', 'Circle', 'Light', 'Line'])).toEqual([['Light', '3'], ['Line', '2'], ['Circle', '1'], ['Total', '6']]);
+    expect(countRows([])).toEqual([['Total', '0']]);
+    expect(toTsv(COUNT_HEAD, countRows(['A', 'A']))).toBe('Item\tCount\nA\t2\nTotal\t2');
+  });
+  it('writes the layers by name with their counts', () => {
+    expect(countByLayer(['E-POWER', 'E-LIGHT', 'E-POWER', ...Array(11).fill('E-LIGHT')])).toBe('E-LIGHT 12, E-POWER 2');
   });
 });

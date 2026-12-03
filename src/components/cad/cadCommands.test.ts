@@ -60,7 +60,7 @@ const ADDED: Record<string, string> = {
   TORIENT: 'torient', TOR: 'torient', TCEN: 'tcen', TCENTRE: 'tcen', TCENTER: 'tcen', TCOPY: 'tcopy', TCP: 'tcopy', RTALL: 'rtall', ROOMTAGALL: 'rtall',
   TFRAME: 'tframe', TMASK: 'tmask', TCOUNT: 'tcount', TNUM: 'tcount', KN: 'keynote', KEYNOTE: 'keynote',
   // Batch 3 (2026-12-03): lengths and labels.
-  LENSUM: 'lensum', LENTXT: 'lentxt', LABELLEN: 'lentxt', LBL: 'lbl', LINELABEL: 'lbl',
+  LENSUM: 'lensum', LENTXT: 'lentxt', LABELLEN: 'lentxt', TRAYTAG: 'traytag', LBL: 'lbl', LINELABEL: 'lbl',
   // Command aliases (2026-11-14): A and B of the proposal.
   N: '!new', AT: '!attDef', AE: 'attedit', '-I': 'insert', ISOLATE: '!isolateObjects', UNISOLATE: '!unisolateObjects', PT: 'point', RC: 'revcloud',
   BS: '!bsave', BC: '!bclose', '-B': 'block', SA: '!save', EXP: '!export', OR: '!ortho', SN: '!snap', AL: 'align', ALIGNH: '!alignDevices',
