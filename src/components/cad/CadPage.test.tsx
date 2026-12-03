@@ -746,13 +746,13 @@ describe('CAD view', () => {
     const twoLevels: Project = { ...villa, building: { ...villa.building!, buildings: [{ id: 'V', name: 'Villa', levels: [{ id: 'GF', name: 'Ground', kind: 'ground', heightM: 4 }, { id: 'FF', name: 'First', kind: 'typical', heightM: 4 }] }] } };
     act(() => root.render(<Host start={twoLevels} />));
     await flush();
-    const plans = () => [...document.querySelectorAll('[aria-label="Plans of this project"] button')];
-    expect(plans().map((b) => b.textContent)).toEqual(['Groundno planopen…', 'Firstno planopen…']);
+    const plans = () => [...document.querySelectorAll('[aria-label="Plans of this project"] button.cad-lyr')];
+    expect(plans().map((b) => b.textContent)).toEqual(['G Ground0.00 mno planopen…', 'L01 First+4.00 mno planopen…']);
     await act(async () => { (plans()[1] as HTMLButtonElement).click(); });
     await flush();
     expect(state.view?.file).toBe('plan.dwg');
     expect(project.cadPlans).toEqual([{ building: 'V', level: 'FF', file: 'plan.dwg', units: 4 }]);
-    expect(plans()[1].textContent).toBe('Firstplan.dwgopen');
+    expect(plans()[1].textContent).toBe('L01 First+4.00 mplan.dwgopen');
   });
 
   it('Show on plan (from the SLD) shows the level\'s drawing, picks the board and zooms to a window round it', async () => {
@@ -1920,13 +1920,13 @@ describe('file tabs', () => {
   it('the Plans list marks the plans in tabs and goes to a tab without reading the file again', async () => {
     act(() => root.render(<Host start={twoPlans} />));
     await flush();
-    const plans = () => [...document.querySelectorAll('[aria-label="Plans of this project"] button')] as HTMLButtonElement[];
-    expect(plans().map((b) => b.textContent)).toEqual([`Ground${GF}open`, `First${FF}`]);
+    const plans = () => [...document.querySelectorAll('[aria-label="Plans of this project"] button.cad-lyr')] as HTMLButtonElement[];
+    expect(plans().map((b) => b.textContent)).toEqual([`G Ground0.00 m${GF}open`, `L01 First+4.00 m${FF}`]);
     expect(plans()[0].disabled).toBe(true);
     await act(async () => { plans()[1].click(); });
     await flush();
     expect(tabs()).toEqual([`Ground · ${GF}`, `First · ${FF}`]);
-    expect(plans().map((b) => b.textContent)).toEqual([`Ground${GF}open`, `First${FF}open`]);
+    expect(plans().map((b) => b.textContent)).toEqual([`G Ground0.00 m${GF}open`, `L01 First+4.00 m${FF}open`]);
     const reads = sampleReads();
     expect(plans()[0].disabled).toBe(false);
     await act(async () => { plans()[0].click(); });
@@ -1935,7 +1935,7 @@ describe('file tabs', () => {
     expect(sampleReads()).toBe(reads);
     expect(state.drawings).toHaveLength(2);
     act(() => closeOf(FF).click());
-    expect(plans().map((b) => b.textContent)).toEqual([`Ground${GF}open`, `First${FF}`]);
+    expect(plans().map((b) => b.textContent)).toEqual([`G Ground0.00 m${GF}open`, `L01 First+4.00 m${FF}`]);
   });
 
   it('the sample floor list goes to the tab of a sample already open', async () => {

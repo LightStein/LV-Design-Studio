@@ -68,7 +68,9 @@ import { layerStatsOf, objectPath, outlinePoints, planOfView } from '../../model
 import { planDrawings, scheduleSummary, updateSchedules } from '../../model/cadPlanSchedules';
 import { arcPoints, isWired, levelWiring, toggleWiring, wireBoard, wireLevel, type WiringArc } from '../../model/cadWiring';
 import { buildingInfoOf, roomTypesOf } from '../../calc/building';
-import { plansOf } from '../../model/cadPlans';
+import { plansOf, withoutLevelPlan } from '../../model/cadPlans';
+import { levelTree, type LevelNode } from '../../model/levelTree';
+import CadLevelTree from './CadLevelTree';
 import type { PlanTarget } from '../../model/planTarget';
 import { CAD_UNITS, planScale } from '../../model/cadUnits';
 import CadLayerTable from '../CadLayerTable';
@@ -93,7 +95,7 @@ import { lengthBreakdown, pullCadLengths } from '../../model/cadLengths';
 import { alongLabel, drawnTable, lblDefault, lengthLabel, lengthSum, segmentAt, SUM_HEAD, sumLines, sumRows, toTsv, type LabelSide } from '../../model/cadLengthTools';
 import { LV_ROUTE_LIMITS, planLvRoutes, type LvRoutePlan, type LvRoutePrecision } from '../../model/lvRoutePlanner';
 import { EMERGENCY_ITEMS } from '../../model/cadDevices';
-import { planLevel, setPlanLevel } from './cadFileMenu';
+import { openFor, planLevel, setPlanLevel } from './cadFileMenu';
 import { pathOfPlan, type CadExport, type SavedCopy } from './cadState';
 import CadOptions from './CadOptions';
 import { keepLibraries } from './cadSettingsFile';
@@ -845,6 +847,53 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
   const floors = floorList(project.building).filter((f) => !f.ref.index);
   const { floor, set: levelSet } = planLevel(project, view?.file);
   const plans = plansOf(project);
+  const tree = useMemo(() => levelTree(project), [project]);
+  // The level tree's right-click menu, and Check level asked for a level whose plan is not shown yet.
+  const [levelMenu, setLevelMenu] = useState<{ n: LevelNode; at: { x: number; y: number } } | null>(null);
+  const [checkAfter, setCheckAfter] = useState<string | null>(null);
+  const checkArmed = useRef(false);
+  const checkLevelOf = (n: LevelNode) => {
+    if (view && levelSet && floor?.key === n.key) { cad.setTool('check'); return; }
+    if (!n.file) { onStatus(`${n.floor.name} has no plan yet: open a drawing for it first`); return; }
+    checkArmed.current = false;
+    setCheckAfter(n.key);
+    openPlan(n.file, n.floor);
+  };
+  useEffect(() => {
+    if (!checkAfter) return;
+    if (view && levelSet && floor?.key === checkAfter) { setCheckAfter(null); cad.setTool('check'); }
+    else if (busy) checkArmed.current = true;
+    else if (checkArmed.current) setCheckAfter(null); // the plan could not be shown
+  }, [checkAfter, view, busy, levelSet, floor?.key]); // eslint-disable-line react-hooks/exhaustive-deps -- once the level's drawing is shown
+  useEffect(() => {
+    if (!levelMenu) return;
+    const off = (e: PointerEvent) => { if (!(e.target as Element | null)?.closest('.cad-menu')) setLevelMenu(null); };
+    window.addEventListener('pointerdown', off, true);
+    return () => window.removeEventListener('pointerdown', off, true);
+  }, [levelMenu]);
+  const levelMenuItems = (n: LevelNode): CtxEntry[] => {
+    const path = n.file ? pathOfPlan(project.id, n.file) : undefined;
+    return [
+      { label: 'Open plan', arg: 'open', off: !n.file || !canOpenPlan(n.file) },
+      { label: 'Choose plan…', arg: 'choose' },
+      { label: 'Replace plan…', arg: 'replace', off: !n.file },
+      { label: 'Remove plan link', arg: 'remove', off: !n.file },
+      ...(path && window.lvds?.cadFile?.showInFolder ? [{ label: 'Show in folder', arg: 'folder' } as CtxItem] : []),
+      '-',
+      { label: 'Check level', arg: 'check', off: !n.file }
+    ];
+  };
+  const pickLevelMenu = (x: CtxItem) => {
+    const n = levelMenu?.n;
+    setLevelMenu(null);
+    if (!n) return;
+    if (x.arg === 'open') openPlan(n.file, n.floor);
+    else if (x.arg === 'choose') void openFor(project, cad, change, onStatus, n.floor, undefined, false);
+    else if (x.arg === 'replace') void openFor(project, cad, change, onStatus, n.floor, n.file, true);
+    else if (x.arg === 'remove') change(withoutLevelPlan(project, n.floor.ref), `${n.file} is no longer the plan of ${n.floor.name} · ⌘Z to undo`);
+    else if (x.arg === 'folder') { const path = n.file ? pathOfPlan(project.id, n.file) : undefined; if (path) void window.lvds?.cadFile?.showInFolder?.(path); }
+    else if (x.arg === 'check') checkLevelOf(n);
+  };
   const placed: PlacedItem[] = useMemo(() => (floor ? [...placedOn(project, floor.ref), ...elvPlacedOn(project, floor.ref)] : []), [project, floor]);
   const palette: PaletteItem[] = [...LV_PALETTE, ...ELV_PALETTE];
   const item = palette.find((x) => x.id === cad.device) ?? palette[0];
@@ -5957,21 +6006,14 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
           )}
           {plans.length > 0 && (
             <>
-              <h4>Plans</h4>
-              <div className="cad-layers" role="list" aria-label="Plans of this project">
-                {plans.map((x) => {
-                  const here = !!view && levelSet && floor?.key === x.floor.key;
-                  const inTab = !!x.file && !!cad.tabOf(x.file);
-                  const canOpen = !!x.file && canOpenPlan(x.file);
-                  return (
-                    <button key={x.floor.key} role="listitem" className={`cad-lyr${x.file ? '' : ' off'}`} aria-current={here || undefined} disabled={busy || here || (!!x.file && !canOpen)}
-                      title={x.file ? (canOpen ? `Open ${x.file}` : `${x.file}: open it from Plans (its folder is not known on this computer)`) : `Open a drawing as the plan of ${x.label}`}
-                      onClick={() => openPlan(x.file, x.floor)}>
-                      <b>{x.label}</b>{x.file ?? 'no plan'}<span className="m">{here || inTab ? 'open' : x.file ? '' : 'open…'}</span>
-                    </button>
-                  );
-                })}
-              </div>
+              <h4>Plans<span className="m">{tree.withPlan} of {tree.total} levels</span></h4>
+              <CadLevelTree project={project} tree={tree} shownKey={view && levelSet ? floor?.key : undefined} busy={busy} canOpen={canOpenPlan} isOpen={(f) => !!cad.tabOf(f)}
+                layouts={[...(view?.layouts ?? []).map((l) => ({ id: fileLayoutId(l.name), name: l.name })), ...dwgLayouts.map((l) => ({ id: drawingLayoutId(l.name), name: l.name }))]}
+                toLook={tool === 'check' ? levelCheck?.toLook : undefined}
+                onOpen={(n) => openPlan(n.file, n.floor)} onLocate={(n) => void openFor(project, cad, change, onStatus, n.floor, n.file, true)}
+                onShow={(n, t) => showOnPlan(t)} onLayout={(id) => cad.setLayout(id)} onCheck={checkLevelOf}
+                onContext={(n, at) => setLevelMenu({ n, at })} />
+              {levelMenu && <CadMenu left={levelMenu.at.x + 4} top={levelMenu.at.y + 4} head={{ icon: 'layers', title: levelMenu.n.label, detail: levelMenu.n.file ?? 'no plan' }} items={levelMenuItems(levelMenu.n)} label="Level menu" onPick={pickLevelMenu} onClose={() => setLevelMenu(null)} />}
             </>
           )}
           {view && cad.showRoles && (
