@@ -186,7 +186,9 @@ import type { Release, WhatsNewAction } from './model/whatsNew';
 import { markSeen, mayHaveUnseen } from './model/whatsNewSeen';
 import { fmtTime } from './util/format';
 import type { CadShow } from './components/cad/cadObjectMenus';
-import { isHtmlEl } from './components/detached/ownerWindow';
+import { isFromWin, isHtmlEl } from './components/detached/ownerWindow';
+import DetachedWindow from './components/detached/DetachedWindow';
+import { openDetachedWindow } from './components/detached/detachedDoc';
 type DiagramMode = 'system' | 'board' | 'earthing' | 'riser';
 
 /** Fixed, read-only start position used only by the offline manual capture command. */
@@ -365,7 +367,37 @@ export default function App() {
   const cadKeys = useMemo(() => ownKeys(prefs.app.cadKeys), [prefs.app.cadKeys]);
   /** Runs an action of the CAD page; from another page (the sheets) it shows the drawing first and runs once the page
    * is there. */
-  const cadDo = (fn: (x: CadActions) => void) => { if (view === 'cad') fn(cadS.actions.current); else { cadS.pending.current = fn; setView('cad'); } };
+  // Design CAD in its own window: the window, and the page the main window showed before it was moved.
+  const [cadWin, setCadWinState] = useState<Window | null>(null);
+  const cadWinRef = useRef<Window | null>(null);
+  const setCadWin = (w: Window | null) => { cadWinRef.current = w; setCadWinState(w); };
+  const pageBeforeCad = useRef<MainView>('dashboard');
+  useEffect(() => { if (view !== 'cad' && view !== 'projects') pageBeforeCad.current = view; }, [view]);
+  /** Closes the window without changing the page shown (another project opens, or the projects list shows). */
+  const closeCadWin = () => { const w = cadWinRef.current; if (!w) return; setCadWin(null); try { if (!w.closed) w.close(); } catch { /* already gone */ } };
+  /** From a click: moves Design CAD to a window of its own (the open drawings and tools go with it). */
+  function detachCad() {
+    if (cadWinRef.current) { cadWinRef.current.focus(); return; }
+    const w = openDetachedWindow('cad');
+    if (!w) { setStatus('The new window did not open. Allow pop-ups for this site, then try again.'); return; }
+    setCadWin(w);
+    if (view === 'cad') setView(pageBeforeCad.current);
+    setStatus('Design CAD moved to its own window');
+  }
+  /** Brings Design CAD back to this window (Put back, or the window was closed). */
+  function putCadBack() {
+    if (!cadWinRef.current) return;
+    closeCadWin();
+    setView('cad');
+    setStatus('Design CAD is back in the main window');
+  }
+  useEffect(() => { closeCadWin(); }, [project.id]); // eslint-disable-line react-hooks/exhaustive-deps -- another project opens
+  useEffect(() => { if (view === 'projects') closeCadWin(); }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
+  const cadDo = (fn: (x: CadActions) => void) => {
+    if (cadWinRef.current) { fn(cadS.actions.current); cadWinRef.current.focus(); }
+    else if (view === 'cad') fn(cadS.actions.current);
+    else { cadS.pending.current = fn; setView('cad'); }
+  };
   // File → Reopen: the drawing open last on this computer while it is not open (desktop only, as on the start screen).
   const cadLast = rememberedDrawing(project.id), cadLastFile = cadLast?.split(/[\\/]/).pop();
   const cadReopen = cadLast && cadLastFile && window.lvds?.cadFile?.readBytes && !cadS.drawings.some((d) => d.file.toLowerCase() === cadLastFile.toLowerCase())
@@ -466,6 +498,7 @@ export default function App() {
   }, []);
   // Navigating (left menu or ribbon) keeps the ribbon on the matching tab.
   const setView = (v: MainView) => {
+    if (v === 'cad' && cadWinRef.current) { cadWinRef.current.focus(); return; } // Design CAD is in its own window
     setViewState(v);
     setRibbonTab((t) => tabForView(v, t));
   };
@@ -746,6 +779,7 @@ export default function App() {
   /** Design CAD's right-click menus: a board's load schedule, the SLD at a circuit or board, the board's own diagram,
    * the riser, the cable schedule of a board, or the ELV page. */
   function showFromCad(s: CadShow) {
+    if (cadWinRef.current) window.focus(); // the page asked for is in this window
     if (s.to === 'load-schedule') { if (s.board) setActiveBoardId(s.board); setView('load-schedule'); return; }
     if (s.to === 'cable-schedule') { setFocus(s.board ?? null); setView('cable-schedule'); return; }
     if (s.to === 'cable-tray') { setView('cable-tray'); return; }
@@ -1371,9 +1405,13 @@ export default function App() {
   // field or a sheet keeps its own undo and delete.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k' && view !== 'projects') {
+      // A key in Design CAD's own window acts as on the Design CAD page.
+      const inCadWin = !!cadWin && isFromWin(e, cadWin);
+      const here: MainView = inCadWin ? 'cad' : view;
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k' && here !== 'projects') {
         // Command palette, from anywhere (also while typing).
         e.preventDefault();
+        if (inCadWin) window.focus();
         setHelpOpen(false);
         setPaletteOpen((o) => !o);
         return;
@@ -1400,22 +1438,23 @@ export default function App() {
       if (inGrid && !((e.metaKey || e.ctrlKey) && /^[zy]$/i.test(e.key))) return;
       const mod = e.metaKey || e.ctrlKey;
       if (e.key === 'Escape' && getArmedItem()) setArmedItem(null); // chosen on the ribbon while the library is hidden
-      if (e.key === '?' && !mod && !e.altKey && view !== 'projects') {
+      if (e.key === '?' && !mod && !e.altKey && here !== 'projects') {
         e.preventDefault();
+        if (inCadWin) window.focus();
         setHelpOpen((o) => !o);
         return;
       }
-      if (mod && !e.shiftKey && !e.altKey && (e.key === '1' || e.key === '2' || e.key === '3' || e.key === '4') && view === 'design') {
+      if (mod && !e.shiftKey && !e.altKey && (e.key === '1' || e.key === '2' || e.key === '3' || e.key === '4') && here === 'design') {
         e.preventDefault();
         setDiagramMode(e.key === '1' ? 'system' : e.key === '2' ? 'board' : e.key === '3' ? 'earthing' : 'riser');
         return;
       }
-      if (mod && !e.shiftKey && !e.altKey && e.key === '5' && view === 'design') {
+      if (mod && !e.shiftKey && !e.altKey && e.key === '5' && here === 'design') {
         e.preventDefault();
         setSheetsMenu((o) => !o);
         return;
       }
-      if (!mod && !e.altKey && (e.key === '[' || e.key === ']') && view === 'drawings') {
+      if (!mod && !e.altKey && (e.key === '[' || e.key === ']') && here === 'drawings') {
         // Previous / next sheet in Design CAD → Sheets (All sheets first).
         const ids = [null, ...setOf(project).sheets.map((x) => x.id)];
         const i = Math.max(0, ids.indexOf(sheetTab));
@@ -1430,30 +1469,31 @@ export default function App() {
       } else if (mod && e.key.toLowerCase() === 'y') {
         e.preventDefault();
         history.redo();
-      } else if (mod && e.key.toLowerCase() === 'c' && view === 'design' && panel === 'board' && board && !!t?.closest('.sysdiag')) {
+      } else if (mod && e.key.toLowerCase() === 'c' && here === 'design' && panel === 'board' && board && !!t?.closest('.sysdiag')) {
         e.preventDefault();
         copyBoard(board.id);
-      } else if (mod && e.key.toLowerCase() === 'c' && view === 'design' && panel === 'feeder' && selectedFeeder && !selectedFeeder.feedsBoardId && !!t?.closest('.sysdiag')) {
+      } else if (mod && e.key.toLowerCase() === 'c' && here === 'design' && panel === 'feeder' && selectedFeeder && !selectedFeeder.feedsBoardId && !!t?.closest('.sysdiag')) {
         e.preventDefault();
         copyLoad(selectedFeeder.id);
-      } else if (mod && e.key.toLowerCase() === 'v' && view === 'design' && panel === 'board' && board && copiedBoard && !!t?.closest('.sysdiag')) {
+      } else if (mod && e.key.toLowerCase() === 'v' && here === 'design' && panel === 'board' && board && copiedBoard && !!t?.closest('.sysdiag')) {
         e.preventDefault();
         setPasteTarget(board.id);
-      } else if (mod && e.key.toLowerCase() === 'v' && view === 'design' && copiedLoads.length > 0 && !!t?.closest('.sysdiag') && (panel === 'board' ? !!board : !!selectedFeeder)) {
+      } else if (mod && e.key.toLowerCase() === 'v' && here === 'design' && copiedLoads.length > 0 && !!t?.closest('.sysdiag') && (panel === 'board' ? !!board : !!selectedFeeder)) {
         // A copied load goes at the end of the selected board, or before the selected load.
         e.preventDefault();
         showResult(pasteFeeders(project, copiedLoads, panel === 'feeder' && selectedFeeder ? { type: 'feeder', feederId: selectedFeeder.id } : { type: 'bus', boardId: board!.id }));
-      } else if ((e.key === 'Delete' || e.key === 'Backspace') && view === 'design' && !!t?.closest('.sysdiag')) {
+      } else if ((e.key === 'Delete' || e.key === 'Backspace') && here === 'design' && !!t?.closest('.sysdiag')) {
         e.preventDefault();
         deleteSelection();
-      } else if (!mod && !e.altKey && view === 'design' && (e.key === 'v' || e.key === 'V')) {
+      } else if (!mod && !e.altKey && here === 'design' && (e.key === 'v' || e.key === 'V')) {
         setTool('select'); // V: select tool
-      } else if (!mod && !e.altKey && view === 'design' && (e.key === 'h' || e.key === 'H')) {
+      } else if (!mod && !e.altKey && here === 'design' && (e.key === 'h' || e.key === 'H')) {
         setTool('pan'); // H: pan tool
       }
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    cadWin?.addEventListener('keydown', onKey);
+    return () => { window.removeEventListener('keydown', onKey); cadWin?.removeEventListener('keydown', onKey); };
   });
 
   /** The results drawer's chips and the ribbon's Check: each click selects the next circuit of the list and centres it
@@ -1513,61 +1553,8 @@ export default function App() {
   // Design CAD has its properties palette there instead: the Panels list is for SLD, the load schedule and the rest.
   const showTree = !['projects', 'dashboard', 'help', 'parameters', 'titleblock', 'database', 'design-references', 'calculators', 'cad'].includes(view);
 
-  return (
-    <div className={`app-root${home ? ' home' : ''}`} data-doc-id="app-shell">
-      <div className="top">
-        <div className="brand">
-          <img className="brand-mark" src="icon.svg" alt="" />
-          <div>
-            LV Design Studio <span className="app-ver">v{__APP_VERSION__}</span>
-            <small>Low-voltage power design suite</small>
-          </div>
-        </div>
-        <div className="crumb">
-          {home ? <b>Projects</b> : <>
-            <button className="linkish" onClick={() => setView('projects')} title="All projects">Projects</button> / <button className="linkish crumb-project" onClick={() => setView('dashboard')} title={`${project.name} — Overview`}><b>{project.name}</b></button>
-            {' / '}{view === 'dashboard' ? <b>Overview</b> : <button className="linkish" onClick={() => setView('dashboard')} title="This project's overview">Overview</button>}
-          </>}
-          {!home && dirty && <span className="dirty-dot" role="img" aria-label="Unsaved changes" title={currentFile ? 'Unsaved changes — Ctrl+S / ⌘S to save' : 'Not saved yet — Ctrl+S / ⌘S to save'} />}
-          {status && <span className="saved" title={status}>{status}</span>}
-        </div>
-        <div className="sp" />
-        {home
-          ? <button className="chip" onClick={() => setView('help')} title="Help">Help</button>
-          : <>
-            <button className="chip cmdk-open" onClick={() => setPaletteOpen(true)} title="Find a board, sheet or page, or run a command (? lists every shortcut)">Search <kbd>{MOD}K</kbd></button>
-            {saveState.kind === 'failed' && <span className="save-failed" role="alert" title={saveState.msg}>Not saved — {saveState.msg && saveState.msg.length > 60 ? `${saveState.msg.slice(0, 60)}…` : saveState.msg}</span>}
-            <button className="chip" disabled={saveState.kind === 'saving'} onClick={() => saveProject()} title="Save (Ctrl+S / ⌘S) — New, Open and Save as are on the Project tab">{saveState.kind === 'saving' ? 'Saving…' : saveState.kind === 'failed' ? 'Retry save' : <>Save{dirty && <span className="dirty-dot" role="img" aria-label="unsaved changes" />}</>}</button>
-          </>}
-        {!home && !hasBridge && <button className="chip" onClick={() => setStatus(downloadProjectFile(project))} title="Download this project as a file to keep on your computer (opens here or in the desktop app)">Download file</button>}
-        <button className="chip user-chip" onClick={() => setShowPrefs(true)} title={prefs.profile.name ? `${signature(prefs.profile)} — profile & preferences` : 'Set up your profile: name, designation, company, logo and design defaults'}>
-          <span className="av">{initialsOf(prefs.profile.name)}</span>{prefs.profile.name ? prefs.profile.name.split(/\s+/)[0] : 'Profile'}
-        </button>
-      </div>
-      {!hasBridge && <WebBanner />}
-      {recovery && (
-        <div className="recover-bar" role="alert">
-          <span>Unsaved work on <b>{recovery.project.name}</b> from {whenText(recovery.at)} was kept{recoveries.length > 1 ? ` (${recoveries.length} projects have recovered work)` : ' when the app closed'}.{recovery.fileChangedSince ? ' The project file was saved again after that, so restoring will ask before it overwrites anything.' : ''}</span>
-          <button className="chip primary" onClick={() => guard('restoring the recovered work', restoreRecovery)}>Restore it</button>
-          <button className="chip" onClick={() => { void clearRecovery(recovery.projectId); setRecoveries((l) => l.slice(1)); }}>Discard</button>
-        </div>
-      )}
-
-      {!home && subOffer && (
-        <div className="recover-bar" role="status">
-          <span>Saved <b>{subOffer.title}</b>. Record it as a submission (to whom, purpose, due date)?</span>
-          <button className="chip primary" onClick={() => { setSubDraft(draftFromOffer(project, subOffer, new Date().toISOString().slice(0, 10))); setSubOffer(null); setView('submissions'); }}>Record submission</button>
-          <button className="chip" onClick={() => setSubOffer(null)}>Skip</button>
-        </div>
-      )}
-
-      {!home && external && <ExternalChangeBar kind={external} dirty={dirty} onReload={() => currentFile && reloadFromDisk(currentFile)} onReview={reviewDiskChanges} onDismiss={() => setExternal(null)} />}
-      {!home && readOnly && <div className="recover-bar" role="alert"><span>{readOnly} Use Save as to keep your own copy.</span></div>}
-
-      {!home && <Ribbon
-        tab={ribbonTab}
-        onTab={(t) => { setRibbonTab(t); const v = viewForTab(t, view); if (v !== view) setViewState(v); }}
-        a={{
+  // What the ribbon acts on, for the page it shows: `view` is the page (Design CAD's own window passes 'cad').
+  const ribbonA = (view: MainView): RibbonActions => ({
           view,
           onView: setView,
           sheets: { ...sheetRibbon, selected: (view === 'cad' && cadS.layout ? setOf(project).sheets.find((x) => x.id === cadS.layout) : openSheet)?.markups?.find((m) => m.id === sheetUi.selId) },
@@ -1659,8 +1646,84 @@ export default function App() {
           route: tenderRoute(project),
           onRoute: (r) => setProject(setTenderRoute(project, r), { step: true }),
           onConceptReport: async () => { const m = await savePdf(`${safeFileName(project.name)} - concept design report.pdf`, (await import('./docs/conceptReport')).buildConceptReportHtml(project, { preparedBy: prefs.profile.name }), { pageSize: 'A4', landscape: false }, { output: 'conceptReport', project }); if (m) setStatus(m); }
+        });
+
+  // The Design CAD page, drawn in this window or in its own (`dock`: it is in its own, so it offers Put back).
+  const cadPageEl = (dock: boolean) => (
+    <CadPage cad={cadS} project={project} onUndo={history.undo} onRedo={history.redo} canUndo={history.canUndo} canRedo={history.canRedo} undoLabel={history.undoLabel} redoLabel={history.redoLabel} onShow={showFromCad} draft={cadDraft} aliases={cadAliases} keys={cadKeys} autosaveMin={prefs.app.autosaveMin} appPrefs={{ theme: prefs.app.theme, palette: prefs.app.palette, cadLabels: prefs.app.cadLabels, ribbonOrder: prefs.app.cadRibbonOrder ?? [] }} folders={hasBridge ? { chooseProjects: chooseFolder, chooseDatabase: async () => { await window.lvds.settings.chooseDatabaseFolder(); initDatabase(); } } : undefined} onOutput={(w) => setOutputDlg(w)} onPrefs={(x) => { const a = { ...prefs.app, cadDraft: x.draft, autosaveMin: x.autosaveMin }; if (x.app) { a.theme = x.app.theme; a.palette = x.app.palette; a.cadLabels = x.app.cadLabels || undefined; if (x.app.ribbonOrder.length) a.cadRibbonOrder = x.app.ribbonOrder; else delete a.cadRibbonOrder; if (Object.keys(x.app.aliases).length) a.cadAliases = x.app.aliases; else delete a.cadAliases; if (Object.keys(x.app.keys).length) a.cadKeys = x.app.keys; else delete a.cadKeys; } const p = { ...prefs, app: a }; setPrefs(p); savePrefs(p); }} onDetach={dock ? undefined : detachCad} onDock={dock ? putCadBack : undefined} onChange={(next, message, join) => { setProject(next, { step: !join, join, label: stepLabel(message) }); setStatus(message); }} onStatus={setStatus} sheetUi={sheetUi} run={run} onSheet={(id) => { setSheetTab(id); setView('drawings'); }} />
+  );
+
+  return (
+    <div className={`app-root${home ? ' home' : ''}`} data-doc-id="app-shell">
+      <div className="top">
+        <div className="brand">
+          <img className="brand-mark" src="icon.svg" alt="" />
+          <div>
+            LV Design Studio <span className="app-ver">v{__APP_VERSION__}</span>
+            <small>Low-voltage power design suite</small>
+          </div>
+        </div>
+        <div className="crumb">
+          {home ? <b>Projects</b> : <>
+            <button className="linkish" onClick={() => setView('projects')} title="All projects">Projects</button> / <button className="linkish crumb-project" onClick={() => setView('dashboard')} title={`${project.name} — Overview`}><b>{project.name}</b></button>
+            {' / '}{view === 'dashboard' ? <b>Overview</b> : <button className="linkish" onClick={() => setView('dashboard')} title="This project's overview">Overview</button>}
+          </>}
+          {!home && dirty && <span className="dirty-dot" role="img" aria-label="Unsaved changes" title={currentFile ? 'Unsaved changes — Ctrl+S / ⌘S to save' : 'Not saved yet — Ctrl+S / ⌘S to save'} />}
+          {status && <span className="saved" title={status}>{status}</span>}
+        </div>
+        <div className="sp" />
+        {home
+          ? <button className="chip" onClick={() => setView('help')} title="Help">Help</button>
+          : <>
+            <button className="chip cmdk-open" onClick={() => setPaletteOpen(true)} title="Find a board, sheet or page, or run a command (? lists every shortcut)">Search <kbd>{MOD}K</kbd></button>
+            {saveState.kind === 'failed' && <span className="save-failed" role="alert" title={saveState.msg}>Not saved — {saveState.msg && saveState.msg.length > 60 ? `${saveState.msg.slice(0, 60)}…` : saveState.msg}</span>}
+            <button className="chip" disabled={saveState.kind === 'saving'} onClick={() => saveProject()} title="Save (Ctrl+S / ⌘S) — New, Open and Save as are on the Project tab">{saveState.kind === 'saving' ? 'Saving…' : saveState.kind === 'failed' ? 'Retry save' : <>Save{dirty && <span className="dirty-dot" role="img" aria-label="unsaved changes" />}</>}</button>
+          </>}
+        {!home && !hasBridge && <button className="chip" onClick={() => setStatus(downloadProjectFile(project))} title="Download this project as a file to keep on your computer (opens here or in the desktop app)">Download file</button>}
+        <button className="chip user-chip" onClick={() => setShowPrefs(true)} title={prefs.profile.name ? `${signature(prefs.profile)} — profile & preferences` : 'Set up your profile: name, designation, company, logo and design defaults'}>
+          <span className="av">{initialsOf(prefs.profile.name)}</span>{prefs.profile.name ? prefs.profile.name.split(/\s+/)[0] : 'Profile'}
+        </button>
+      </div>
+      {!hasBridge && <WebBanner />}
+      {recovery && (
+        <div className="recover-bar" role="alert">
+          <span>Unsaved work on <b>{recovery.project.name}</b> from {whenText(recovery.at)} was kept{recoveries.length > 1 ? ` (${recoveries.length} projects have recovered work)` : ' when the app closed'}.{recovery.fileChangedSince ? ' The project file was saved again after that, so restoring will ask before it overwrites anything.' : ''}</span>
+          <button className="chip primary" onClick={() => guard('restoring the recovered work', restoreRecovery)}>Restore it</button>
+          <button className="chip" onClick={() => { void clearRecovery(recovery.projectId); setRecoveries((l) => l.slice(1)); }}>Discard</button>
+        </div>
+      )}
+
+      {!home && subOffer && (
+        <div className="recover-bar" role="status">
+          <span>Saved <b>{subOffer.title}</b>. Record it as a submission (to whom, purpose, due date)?</span>
+          <button className="chip primary" onClick={() => { setSubDraft(draftFromOffer(project, subOffer, new Date().toISOString().slice(0, 10))); setSubOffer(null); setView('submissions'); }}>Record submission</button>
+          <button className="chip" onClick={() => setSubOffer(null)}>Skip</button>
+        </div>
+      )}
+
+      {!home && external && <ExternalChangeBar kind={external} dirty={dirty} onReload={() => currentFile && reloadFromDisk(currentFile)} onReview={reviewDiskChanges} onDismiss={() => setExternal(null)} />}
+      {!home && readOnly && <div className="recover-bar" role="alert"><span>{readOnly} Use Save as to keep your own copy.</span></div>}
+
+      {!home && <Ribbon
+        tab={ribbonTab}
+        onTab={(t) => {
+          setRibbonTab(t);
+          // Design CAD in its own window: its tab brings the window forward; this window shows the notice.
+          if (t === 'cad' && cadWinRef.current) { cadWinRef.current.focus(); setViewState('cad'); return; }
+          const v = viewForTab(t, view); if (v !== view) setViewState(v);
         }}
+        a={cadWin ? { ...ribbonA(view), cad: { ...ribbonA(view).cad!, out: true, onFocusWindow: () => cadWin.focus() } } : ribbonA(view)}
       />}
+      {cadWin && (
+        <DetachedWindow win={cadWin} title={`Design CAD — ${project.name} — LV Design Studio`} onClosed={putCadBack}>
+          <Ribbon only="cad" tab="cad" onTab={() => {}} a={ribbonA('cad')} />
+          <main className="mid dtw-main">
+            <ErrorBoundary level="page" resetKey={`${project.id} cad-window`}>
+              {cadPageEl(true)}
+            </ErrorBoundary>
+          </main>
+        </DetachedWindow>
+      )}
 
       <div className="app">
         {!showTree ? <span /> : <PanelTree
@@ -1974,7 +2037,18 @@ export default function App() {
                 }}
               />
             )}
-            {view === 'cad' && <CadPage cad={cadS} project={project} onUndo={history.undo} onRedo={history.redo} canUndo={history.canUndo} canRedo={history.canRedo} undoLabel={history.undoLabel} redoLabel={history.redoLabel} onShow={showFromCad} draft={cadDraft} aliases={cadAliases} keys={cadKeys} autosaveMin={prefs.app.autosaveMin} appPrefs={{ theme: prefs.app.theme, palette: prefs.app.palette, cadLabels: prefs.app.cadLabels, ribbonOrder: prefs.app.cadRibbonOrder ?? [] }} folders={hasBridge ? { chooseProjects: chooseFolder, chooseDatabase: async () => { await window.lvds.settings.chooseDatabaseFolder(); initDatabase(); } } : undefined} onOutput={(w) => setOutputDlg(w)} onPrefs={(x) => { const a = { ...prefs.app, cadDraft: x.draft, autosaveMin: x.autosaveMin }; if (x.app) { a.theme = x.app.theme; a.palette = x.app.palette; a.cadLabels = x.app.cadLabels || undefined; if (x.app.ribbonOrder.length) a.cadRibbonOrder = x.app.ribbonOrder; else delete a.cadRibbonOrder; if (Object.keys(x.app.aliases).length) a.cadAliases = x.app.aliases; else delete a.cadAliases; if (Object.keys(x.app.keys).length) a.cadKeys = x.app.keys; else delete a.cadKeys; } const p = { ...prefs, app: a }; setPrefs(p); savePrefs(p); }} onChange={(next, message, join) => { setProject(next, { step: !join, join, label: stepLabel(message) }); setStatus(message); }} onStatus={setStatus} sheetUi={sheetUi} run={run} onSheet={(id) => { setSheetTab(id); setView('drawings'); }} />}
+            {view === 'cad' && !cadWin && cadPageEl(false)}
+            {view === 'cad' && cadWin && (
+              <div className="dtw-note">
+                <div className="card" role="status">
+                  <p>Design CAD is open in its own window.</p>
+                  <div className="dtw-actions">
+                    <button className="primary" onClick={() => cadWin.focus()}>Show window</button>
+                    <button onClick={putCadBack}>Put back here</button>
+                  </div>
+                </div>
+              </div>
+            )}
             {view === 'building' && <BuildingView project={project} onChange={(p) => setProject(p, { step: true })} onStatus={setStatus} onOpen={(v) => setView(v)} />}
             {view === 'load-assessment' && <LoadAssessmentView project={project} onChange={(p) => setProject(p, { step: true })} onStatus={setStatus} onOpen={(v) => { if (v === 'database') setDbTab('spaceDensities'); setView(v); }} />}
             {view === 'busbar' && <BusbarStudy project={project} onChange={(p) => setProject(p, { step: true })} onStatus={setStatus} />}

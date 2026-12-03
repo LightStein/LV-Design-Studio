@@ -1323,7 +1323,7 @@ export default function Ribbon({ tab, onTab, a, only }: { tab: RibbonTab; onTab:
   // The cursor rests on a tool, greyed ones too (a disabled button gets no mouse events of its own, so the toolbar
   // watches for them).
   // Hatch (H) or Edit hatch (HE) running on the Design CAD page: the Hatch strip (CadPage) takes the tools row.
-  const cadOut = !only && tab === 'cad' && !!a.cad?.out;
+  const cadOut = !only && tab === 'cad' && !!a.cad?.out && !onSheets; // the sheets pages keep their tools here
   const hatching = !cadOut && a.view === 'cad' && tab === 'cad' && (a.cad?.tool === 'hatch' || a.cad?.tool === 'hatchedit');
   const cadNamed = tab === 'cad' && !labels && !cadOut;
   const smallNamed = cadNamed && !!sub.smallNamed;

@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.340', date: '2026-12-03',
+    items: [
+      { title: 'Design CAD in its own window', text: 'Right-click a drawing tab and choose Move to new window, or use the button at the end of the tab row. The window holds the Design CAD tools and the drawing, so it can go on a second screen. Put back in main window, or closing the window, brings it back. Show on plan from the SLD brings the window forward.' },
+    ]
+  },
+  {
     version: '2.337', date: '2026-12-03',
     items: [
       { title: 'Standby generator: X″d and X′d', text: 'On a board with a standby generator, type its X″d and X′d (%). A set running in parallel, the generator scenario and the changeover breaking capacity use your X″d; blank keeps 15 % and 25 %, so existing projects give the same numbers.' },

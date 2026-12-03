@@ -31,3 +31,6 @@ export function winOf(x: Node | Event | null | undefined): Window {
   return (n?.ownerDocument?.defaultView ?? (n as Document | undefined)?.defaultView ?? window) as Window;
 }
 export const docOf = (x: Node | Event | null | undefined): Document => winOf(x).document;
+
+/** True when the event was aimed at something in window `w`. */
+export const isFromWin = (e: Event, w: Window | null | undefined): boolean => !!w && !w.closed && docOf(e) === w.document;

@@ -50,7 +50,11 @@ export function prepareDetachedDoc(src: Document, dst: Document, title: string):
   html.observe(src.documentElement, { attributes: true, attributeFilter: THEME_ATTRS });
   const head = new Mo((records) => {
     for (const r of records) {
-      if (r.type === 'childList') {
+      if (r.type === 'childList' && r.target !== src.head) {
+        // A style's text was replaced (a hot reload): its copy follows.
+        const c = copies.get(r.target);
+        if (c && r.target.nodeType === 1) c.textContent = r.target.textContent;
+      } else if (r.type === 'childList') {
         for (const n of Array.from(r.removedNodes)) { const c = copies.get(n); if (c) { c.remove(); copies.delete(n); } }
         for (const n of Array.from(r.addedNodes)) if (isStyleNode(n) && !copies.has(n)) add(n);
       } else {
