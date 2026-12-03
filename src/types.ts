@@ -599,6 +599,10 @@ export interface SketchItem {
   block?: string;
   sc?: number;
   attrs?: Record<string, string>;
+  /** An insert: where an attribute sits on this insert when it was moved from its definition, by tag: its place (`at`) and
+   * rotation in the block's own coordinates (before the insert's scale, turn and insertion point), and its height,
+   * justification or invisible flag when they differ. A field left out is the definition's. */
+  attrAt?: Record<string, { at: [number, number]; h?: number; rot?: number; just?: import('./model/cadText').TextJust; invisible?: boolean }>;
   /** An attribute definition: its tag and the prompt asked on insert; its modes (invisible: not drawn; constant: never
    * asked, the default always; verify; preset: not asked, the default taken; lock: its place fixed; mlines). */
   tag?: string;

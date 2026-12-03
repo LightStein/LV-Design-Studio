@@ -214,10 +214,29 @@ describe('blockStandIn: a block of the opened drawing as one app block', () => {
     expect(sa({ items: [] })).toBeNull();
     expect(sa({ items: [{ layer: '0', kind: 'line', a: [0, 0], b: [1, 0], lt: 'DASHED' }] })).toBeNull();
     expect(sa({ attribs: [attrib([101, 52])] })).toBeNull();
-    expect(sa({ attdefs: [def], attribs: [attrib([140, 90])] })).toBeNull();
-    expect(sa({ attdefs: [def], attribs: [attrib([101, 52], { invisible: true })] })).toBeNull();
+    expect(sa({ attdefs: [def], attribs: [attrib([140, 90]), attrib([141, 90])] })).toBeNull(); // an attribute twice
+    expect(sa({ attdefs: [def], attribs: [attrib([140, 90], { tag: 'OTHER' })] })).toBeNull(); // no definition of that tag
     expect(sa({ attdefs: [def], attribs: [] })).toBeNull();
     expect(sa({ attdefs: [def], attribs: [attrib([101, 52])] })).not.toBeNull();
+  });
+  it('a moved, turned, resized, re-justified or hidden attribute is kept as the insert\'s own placement, in block coordinates', () => {
+    const base = { sx: 2, sy: 2, rot: Math.PI / 2, attdefs: [def] };
+    // The insert is at (100, 50), scale 2, turned 90 degrees: block (x, y) lands at (100 - 2y, 50 + 2x).
+    const moved = blockStandIn('3A', info({ ...base, attribs: [attrib([100 - 2 * 7, 50 + 2 * 5], { h: 4, rot: Math.PI / 2 })] }), [])!;
+    expect(moved.insert.attrAt!.CCT.at[0]).toBeCloseTo(5);
+    expect(moved.insert.attrAt!.CCT.at[1]).toBeCloseTo(7);
+    expect(Object.keys(moved.insert.attrAt!.CCT).sort()).toEqual(['at']);
+    expect(moved.insert.attrs).toEqual({ CCT: 'L1-07' });
+    expect(gripsOf(moved.insert)).toHaveLength(1);
+    const where = expandInsert(moved.insert, [moved.def]).find((x) => x.kind === 'text')!;
+    expect(where.pts[0][0]).toBeCloseTo(86);
+    expect(where.pts[0][1]).toBeCloseTo(60);
+    const at = [100 - 2 * 2, 50 + 2 * 1] as [number, number]; // where the definition lands: unmoved
+    expect(blockStandIn('3A', info({ ...base, attribs: [attrib(at, { h: 4, rot: Math.PI / 2 })] }), [])!.insert.attrAt).toBeUndefined();
+    const other = blockStandIn('3A', info({ ...base, attribs: [attrib(at, { h: 8, rot: 0, just: 'C', invisible: true })] }), [])!;
+    expect(other.insert.attrAt!.CCT).toMatchObject({ at: [1, 2], h: 4, rot: -Math.PI / 2, just: 'C', invisible: true });
+    const left = blockStandIn('3A', info({ ...base, attdefs: [{ ...def, just: 'C' as const }], attribs: [attrib(at, { h: 4, rot: Math.PI / 2 })] }), [])!;
+    expect(left.insert.attrAt!.CCT).toMatchObject({ just: 'L' });
   });
   it('another block of that name in the project gives none; an equal one is reused', () => {
     const mine = blockStandIn('3A', info(), [])!.def;

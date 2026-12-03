@@ -4,6 +4,7 @@ import { circuitLabel, circuitWay } from '../../model/cadDevices';
 import { circuitRoom, nextWithRoom, type CircuitRoom } from '../../model/circuitRoom';
 import { findFloor, floorLabel, type LevelRef } from '../../model/levels';
 import type { Feeder, PointType, Project } from '../../types';
+import { useOwnerDocument } from '../detached/ownerWindow';
 
 /** The Circuit field of Add device: the circuit in use with the room left on it; opened, a list with Find, the next
  * circuit with room when the one in use is full, the boards of this level, then the other boards (closed until clicked). */
@@ -19,12 +20,13 @@ export default function CircuitPicker({ project, circuits, value, onChange, plac
   const [query, setQuery] = useState('');
   /** Boards of other levels opened (true) or closed (false) by a click on their heading. */
   const [opened, setOpened] = useState<Record<string, boolean>>({});
+  const doc = useOwnerDocument();
   useEffect(() => {
     if (!open) return;
     const away = (e: MouseEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(false); };
-    document.addEventListener('mousedown', away);
-    return () => document.removeEventListener('mousedown', away);
-  }, [open]);
+    doc.addEventListener('mousedown', away);
+    return () => doc.removeEventListener('mousedown', away);
+  }, [open, doc]);
 
   const chosen = circuits.find((f) => f.id === value);
   const room = chosen ? circuitRoom(chosen, placing) : undefined;

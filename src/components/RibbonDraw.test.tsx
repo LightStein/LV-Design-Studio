@@ -906,3 +906,29 @@ describe('Design CAD ribbon: Devices and Level', () => {
     expect(arrow('Add device')).toBeNull();
   });
 });
+
+describe('Design CAD in its own window', () => {
+  it('the window\'s ribbon has no top tab row, only the Design CAD sub-tabs and tools', () => {
+    const { cad } = show();
+    act(() => root.render(<Ribbon tab="cad" only="cad" onTab={noop} a={{ ...BASE, cad } as unknown as RibbonActions} />));
+    expect(document.querySelector('.ribbon-tabs')).toBeNull();
+    expect(document.querySelector('[aria-label="Design CAD"] [role="tab"]')).not.toBeNull();
+    expect(document.querySelector('#ribbon-tools')).not.toBeNull();
+    // Picking a sub-tab there never changes the page of the main window.
+    const onView = vi.fn();
+    act(() => root.render(<Ribbon tab="cad" only="cad" onTab={noop} a={{ ...BASE, view: 'dashboard', onView, cad } as unknown as RibbonActions} />));
+    act(() => (document.querySelectorAll('[aria-label="Design CAD"] [role="tab"]')[1] as HTMLButtonElement).click());
+    expect(onView).not.toHaveBeenCalled();
+  });
+
+  it('the main ribbon marks the Design CAD tab and shows no tools for it while the window is out', () => {
+    const { cad } = show();
+    expect(document.querySelector('#ribbon-tools')).not.toBeNull();
+    expect(document.querySelector('#ribbon-tab-cad svg.lucide-square-arrow-out-up-right')).toBeNull();
+    act(() => root.render(<Ribbon tab="cad" onTab={noop} a={{ ...BASE, cad: { ...cad, out: true, onFocusWindow: noop } } as unknown as RibbonActions} />));
+    expect(document.querySelector('#ribbon-tab-cad svg.lucide-square-arrow-out-up-right')).not.toBeNull();
+    expect(document.querySelector('#ribbon-tab-cad')?.getAttribute('title')).toBe('Design CAD is in its own window. Click to bring it forward.');
+    expect(document.querySelector('#ribbon-tools')).toBeNull();
+    expect(document.querySelector('[aria-label="Design CAD"]')).toBeNull();
+  });
+});

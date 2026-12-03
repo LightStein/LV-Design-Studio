@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Info, Play, TriangleAlert, X } from 'lucide-react';
 import { STATUS_TEXT } from '../calc/statusText';
 import type { Status } from '../calc/electrical';
+import { isHtmlEl, useOwnerWindow } from './detached/ownerWindow';
 
 export const STATUS_LABEL: Record<Status, string> = STATUS_TEXT;
 
@@ -78,31 +79,32 @@ export function InfoButton({ children }: { children: ReactNode }) {
   const [at, setAt] = useState<CSSProperties | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
   const pop = useRef<HTMLDivElement>(null);
+  const ow = useOwnerWindow();
   const open = () => {
     const r = btn.current?.getBoundingClientRect();
     if (!r) return;
-    setAt({ position: 'fixed', top: r.bottom + 4, left: r.left, maxWidth: Math.max(240, Math.min(560, window.innerWidth - r.left - 16)) });
+    setAt({ position: 'fixed', top: r.bottom + 4, left: r.left, maxWidth: Math.max(240, Math.min(560, ow.innerWidth - r.left - 16)) });
   };
   useEffect(() => {
     if (!at) return;
     const close = () => setAt(null);
     const down = (e: MouseEvent) => { const t = e.target as Node; if (!btn.current?.contains(t) && !pop.current?.contains(t)) close(); };
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
-    document.addEventListener('mousedown', down);
-    document.addEventListener('keydown', key);
-    window.addEventListener('scroll', close, true);
-    window.addEventListener('resize', close);
+    ow.document.addEventListener('mousedown', down);
+    ow.document.addEventListener('keydown', key);
+    ow.addEventListener('scroll', close, true);
+    ow.addEventListener('resize', close);
     return () => {
-      document.removeEventListener('mousedown', down);
-      document.removeEventListener('keydown', key);
-      window.removeEventListener('scroll', close, true);
-      window.removeEventListener('resize', close);
+      ow.document.removeEventListener('mousedown', down);
+      ow.document.removeEventListener('keydown', key);
+      ow.removeEventListener('scroll', close, true);
+      ow.removeEventListener('resize', close);
     };
-  }, [at]);
+  }, [at, ow]);
   return (
     <>
       <button ref={btn} className="icon-btn info-btn" aria-label="How this page works" title="How this page works" aria-expanded={!!at} onClick={() => (at ? setAt(null) : open())}><Info size={16} /></button>
-      {at && createPortal(<div ref={pop} className="menu-pop info-pop" role="dialog" aria-label="How this page works" style={at}>{children}</div>, document.body)}
+      {at && createPortal(<div ref={pop} className="menu-pop info-pop" role="dialog" aria-label="How this page works" style={at}>{children}</div>, ow.document.body)}
     </>
   );
 }
@@ -274,7 +276,8 @@ export function Modal({ onClose, onSubmit, className = 'modal', style, role = 'd
   close.current = onClose;
   const ref = useRef<HTMLElement | null>(null);
   // Who had focus before the dialog: read while rendering, as an autoFocus field takes focus before effects run.
-  const [opener] = useState(() => (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement ? document.activeElement : null));
+  const ow = useOwnerWindow();
+  const [opener] = useState(() => { const at = ow?.document?.activeElement; return isHtmlEl(at) ? at : null; });
   const setBox = (el: HTMLElement | null) => {
     ref.current = el;
     if (typeof boxRef === 'function') (boxRef as (e: HTMLElement | null) => void)(el);
@@ -284,24 +287,24 @@ export function Modal({ onClose, onSubmit, className = 'modal', style, role = 'd
     const me = {};
     openModals.push(me);
     const box = ref.current;
-    if (box && !box.contains(document.activeElement)) (focusables(box)[0] ?? box).focus();
+    if (box && !box.contains(ow.document.activeElement)) (focusables(box)[0] ?? box).focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || openModals[openModals.length - 1] !== me) return;
       if (e.key === 'Escape') { e.preventDefault(); close.current(); return; }
       if (e.key !== 'Tab' || !box) return;
       const list = focusables(box);
       if (!list.length) { e.preventDefault(); box.focus(); return; }
-      const first = list[0], last = list[list.length - 1], at = document.activeElement;
+      const first = list[0], last = list[list.length - 1], at = ow.document.activeElement;
       if (e.shiftKey && (at === first || !box.contains(at))) { e.preventDefault(); last.focus(); }
       else if (!e.shiftKey && (at === last || !box.contains(at))) { e.preventDefault(); first.focus(); }
     };
-    window.addEventListener('keydown', onKey);
+    ow.addEventListener('keydown', onKey);
     return () => {
-      window.removeEventListener('keydown', onKey);
+      ow.removeEventListener('keydown', onKey);
       openModals.splice(openModals.indexOf(me), 1);
       if (opener?.isConnected) opener.focus();
     };
-  }, [opener]);
+  }, [opener, ow]);
   const box = {
     className, style, role, tabIndex: -1, 'aria-modal': true, 'aria-label': labelledBy ? undefined : label, 'aria-labelledby': labelledBy,
     onClick: (e: { stopPropagation: () => void }) => e.stopPropagation()

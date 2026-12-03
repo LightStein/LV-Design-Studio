@@ -18,10 +18,36 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.342', date: '2026-12-03',
+    version: '2.347', date: '2026-12-03',
     items: [
       { title: 'Fault point tool on an RMU and a transformer', text: 'The Fault point tool on the SLD ribbon now also marks an RMU, or a transformer\'s MV primary: click the RMU or the transformer. It gives the same mark as the right-click Fault point.' },
       { title: 'Standby generator alone: minimum fault current', text: 'On a board with a standby set, the Earthing study and its report now also list the circuits on that board and below it with the set running alone, using its X′d (25 % when blank). Projects without a standby set show nothing new.' }
+    ]
+  },
+  {
+    version: '2.345', date: '2026-12-03',
+    items: [
+      { title: 'Design CAD in its own window', text: 'Right-click a drawing tab and choose Move to new window, or use the button at the end of the tab row. The window holds the Design CAD tools and the drawing, so it can go on a second screen. Put back in main window, or closing the window, brings it back. Show on plan from the SLD brings the window forward.' },
+    ]
+  },
+  {
+    version: '2.343', date: '2026-12-03',
+    items: [
+      { title: 'Design CAD: blocks with moved attribute text show one grip', text: 'A block of the opened drawing whose attribute text was moved now also shows one grip at its base point; the text stays where it was.' }
+    ]
+  },
+  {
+    version: '2.339', date: '2026-12-03',
+    items: [
+      { title: 'Design CAD: Tray tags (TRAYTAG)', text: 'Pick trays and TRAYTAG repeats each tray\'s label along it at the spacing you type (6 m first), keeping clear of the label at its middle and of bends. Also in the right-click Tray tools.', action: 'cad', actionLabel: 'Open Design CAD' },
+      { title: 'Design CAD: Count names devices and makes tables', text: 'COUNT now names devices as the device library does (Light, Twin socket), then counts by layer, draws the count as a table on the plan, or copies it for Sheets or Excel.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
+    version: '2.338', date: '2026-12-03',
+    items: [
+      { title: 'Design CAD: Sum lengths (LENSUM)', text: 'Pick trays, cable routes, lines or polylines and LENSUM totals them by tray, route and layer in the command line. Each route also shows the cable length the cable schedule takes from the plan (with the rise, terminations and waste). Write the totals as a table on the plan, or copy them for Sheets or Excel.', action: 'cad', actionLabel: 'Open Design CAD' },
+      { title: 'Design CAD: Length labels and line labels', text: 'LENTXT writes each run\'s length beside its label; LBL writes text along a line, with the cable of a route or the size of a tray offered first. Both are also in the right-click menu of trays, routes, lines and polylines.', action: 'cad', actionLabel: 'Open Design CAD' }
     ]
   },
   {

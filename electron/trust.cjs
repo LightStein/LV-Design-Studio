@@ -87,4 +87,9 @@ function externalUrl(url) {
   return u.href;
 }
 
-module.exports = { DEFAULT_DEV_URL, devUrlFrom, appUrlTest, appOriginTest, senderProblem, trustedHandler, permissionRequestOk, permissionCheckOk, externalUrl };
+/** The blank window the page opens for Design CAD (or, later, the SLD) with window.open('', name): only that, never a page of anyone's. */
+function detachedWindowOk({ url, frameName }) {
+  return url === 'about:blank' && /^lvds-detached-(cad|sld)$/.test(frameName ?? '');
+}
+
+module.exports = { detachedWindowOk, DEFAULT_DEV_URL, devUrlFrom, appUrlTest, appOriginTest, senderProblem, trustedHandler, permissionRequestOk, permissionCheckOk, externalUrl };

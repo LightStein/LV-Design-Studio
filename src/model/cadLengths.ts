@@ -41,6 +41,11 @@ const label = (p: Project, f: Feeder) => {
   return `${f.boardId} ${ref || f.name || f.id}`.trim();
 };
 
+/** The cable length for a route of `routeM` metres: (route + vertical + terminations) × (1 + waste), rounded up to a whole metre. */
+export function cableLengthM(routeM: number, verticalM: number, s: Pick<Required<CadLengthSettings>, 'terminationM' | 'wastePct'>): number {
+  return Math.ceil((routeM + verticalM + s.terminationM) * (1 + s.wastePct / 100) - 1e-9);
+}
+
 /** Proposed lengths: (route + vertical + terminations) × (1 + waste), rounded up to a whole metre. */
 export function pullCadLengths(project: Project, routes: CadRoute[], insunits: number | undefined): CadLengthPull {
   const s = { ...CAD_LENGTH_DEFAULTS, ...project.cadLength };
@@ -53,7 +58,7 @@ export function pullCadLengths(project: Project, routes: CadRoute[], insunits: n
     if (!f) { unknownFeeders.push(r.feederId); continue; }
     const routeM = Math.round(r.length * unit.factor * 10) / 10;
     const verticalM = f.cadVerticalM ?? s.verticalM;
-    const proposedM = Math.ceil((routeM + verticalM + s.terminationM) * (1 + s.wastePct / 100) - 1e-9);
+    const proposedM = cableLengthM(routeM, verticalM, s);
     if (proposedM === f.lengthM && !f.lengthToCheck) { matching += 1; continue; }
     proposals.push({ feederId: f.id, label: label(project, f), routeM, verticalM, terminationM: s.terminationM, wastePct: s.wastePct, proposedM, currentM: f.lengthM, pieces: r.pieces });
   }

@@ -42,6 +42,18 @@ export const attdefsOf = (def: CadBlockDef | undefined): SketchItem[] => (def?.i
 export const askedAttdefs = (def: CadBlockDef | undefined): SketchItem[] => attdefsOf(def).filter((it) => !it.att?.constant && !it.att?.preset);
 /** An attribute's value on an insert: the one set, else the definition's default (a constant one is always its default). */
 export const attrValue = (ins: Pick<SketchItem, 'attrs'>, ad: SketchItem): string => (ad.att?.constant ? ad.text ?? '' : ins.attrs?.[ad.tag ?? ''] ?? ad.text ?? '');
+/** An attribute definition as this insert shows it: where the insert moved the attribute (`attrAt`) over the definition's
+ * place, height, rotation, justification and invisible flag. */
+export function attdefOnInsert(ins: Pick<SketchItem, 'attrAt'>, ad: SketchItem): SketchItem {
+  const o = ins.attrAt?.[ad.tag ?? ''];
+  if (!o) return ad;
+  const out: SketchItem = { ...ad, pts: [[o.at[0], o.at[1]]] };
+  if (o.h !== undefined) out.h = o.h;
+  if (o.rot !== undefined) out.rot = o.rot;
+  if (o.just !== undefined) out.just = o.just;
+  if (o.invisible !== undefined) out.att = { ...ad.att, ...(o.invisible ? { invisible: true as const } : { invisible: undefined }) };
+  return out;
+}
 /** The insert's words (its attribute values), for FIND and the Properties palette. */
 export const insertPlainText = (ins: SketchItem, def: CadBlockDef | undefined) => attdefsOf(def).map((ad) => attrValue(ins, ad)).filter(Boolean).join('\n');
 /** Whether an object can go into a block: trays and cable routes cannot (they belong to the schedules). */
@@ -87,10 +99,11 @@ export function expandInsert(it: SketchItem, defs: CadBlockDef[], depth = 0): Sk
   const def = blockDefOf(defs, it.block);
   if (!def || depth >= MAX_DEPTH) return [];
   const k = it.sc && it.sc > 0 ? it.sc : 1, a = it.rot ?? 0;
-  return def.items.flatMap((child0) => {
-    // An attribute: its value as text where the definition sits; an invisible one is not drawn.
+  return def.items.flatMap((item) => {
+    // An attribute: its value as text where the definition sits (or where the insert moved it); an invisible one is not drawn.
+    const child0 = item.kind === 'attdef' ? attdefOnInsert(it, item) : item;
     if (child0.kind === 'attdef') { if (child0.att?.invisible) return []; }
-    const child = child0.kind === 'attdef' ? attdefAsText(child0, attrValue(it, child0)) : child0;
+    const child = child0.kind === 'attdef' ? attdefAsText(child0, attrValue(it, item)) : child0;
     const own = placed(child, k, a, it.pts[0]);
     const styled: SketchItem = {
       ...own, id: `${it.id}:${child.id}`, layer: child.layer === '0' ? it.layer : child.layer,
@@ -104,7 +117,7 @@ export function attributePlacements(it: SketchItem, defs: CadBlockDef[]): { ad: 
   const def = blockDefOf(defs, it.block);
   if (!def) return [];
   const k = it.sc && it.sc > 0 ? it.sc : 1, a = it.rot ?? 0;
-  return attdefsOf(def).map((ad) => ({ ad, value: attrValue(it, ad), at: placed({ ...ad, layer: ad.layer === '0' ? it.layer : ad.layer }, k, a, it.pts[0]) }));
+  return attdefsOf(def).map((ad0) => { const ad = attdefOnInsert(it, ad0); return { ad, value: attrValue(it, ad0), at: placed({ ...ad, layer: ad.layer === '0' ? it.layer : ad.layer }, k, a, it.pts[0]) }; });
 }
 /** The drawn objects with every insert replaced by what it shows (for the canvas and the sheets). */
 export const expandAll = (items: SketchItem[], defs: CadBlockDef[]): SketchItem[] => (defs.length ? items.flatMap((it) => (it.kind === 'insert' ? expandInsert(it, defs) : [it])) : items);

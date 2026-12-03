@@ -4,6 +4,7 @@ import type { CadToggles } from './CadCanvas';
 import type { OptAt } from '../../model/cadOptions';
 import { OSNAP_BITS, OSNAP_MODES, POLAR_INCREMENTS, type DraftSettings } from '../../model/cadDraft';
 import { DynIcon, FitIcon, GridIcon, LwtIcon, OrthoIcon, OsnapIcon, OtrackIcon, PolarIcon, SnapIcon } from '../icons/cadStatusIcons';
+import { useOwnerWindow } from '../detached/ownerWindow';
 
 /** The drafting switches on the Design CAD status bar, as icons in groups: drawing aids (grid, snap), direction
  * (ortho, polar), object snap (osnap, tracking), input and display (dyn, lineweights), view (fit, settings).
@@ -39,12 +40,13 @@ export function CadStatusToggles({ toggles, gridDots, draft, canFit, onToggle, o
   onDraft?: (d: DraftSettings) => void;
 }) {
   const [menu, setMenu] = useState<{ k: MenuK; x: number; y: number } | null>(null);
+  const ow = useOwnerWindow();
   useEffect(() => {
     if (!menu) return undefined;
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); setMenu(null); } };
-    window.addEventListener('keydown', esc, true);
-    return () => window.removeEventListener('keydown', esc, true);
-  }, [menu]);
+    ow.addEventListener('keydown', esc, true);
+    return () => ow.removeEventListener('keydown', esc, true);
+  }, [menu, ow]);
   const on = (k: K) => (k === 'lwt' ? toggles.lwt !== false : !!toggles[k]);
   /** A mode or angle picked turns its switch on, as choosing one means wanting it. */
   const set = (k: MenuK, d: DraftSettings) => { onDraft?.(d); if (!on(k)) onToggle(k); };
@@ -77,7 +79,7 @@ export function CadStatusToggles({ toggles, gridDots, draft, canFit, onToggle, o
         <>
           <div className="st-cover" onClick={() => setMenu(null)} onContextMenu={(e) => { e.preventDefault(); setMenu(null); }} />
           <div className="dw-menu st-ctx cad-tab-menu cad-tgmenu up" role="menu" aria-label={menu.k === 'osnap' ? 'Object snap' : 'Polar tracking'}
-            style={{ left: Math.max(8, Math.min(menu.x, window.innerWidth - 236)), top: menu.y - 4 }}>
+            style={{ left: Math.max(8, Math.min(menu.x, ow.innerWidth - 236)), top: menu.y - 4 }}>
             {menu.k === 'osnap' ? <>
               <div className="cad-tgmenu-h">Object snap <span className="m">F3</span></div>
               {OSNAP_MODES.map((m, i) => {

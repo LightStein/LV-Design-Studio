@@ -7,6 +7,7 @@ import type { CadView } from '../../engines/cad/cadEngine';
 import type { SketchItem } from '../../types';
 import type { CadRefsState } from './CadRefs';
 import { ColourPicker } from './ColourPicker';
+import { isInput, useOwnerDocument } from '../detached/ownerWindow';
 
 /** Design CAD → Layer palette (LM), docked on the left of the drawing: one table of the app's drawn layers, the
  * architect's and each reference's, grouped in a tree, with icon toggles (current, on, freeze, lock, print, and in a
@@ -56,12 +57,13 @@ type Tree = 'all' | 'used' | 'drawn' | 'arch' | `ref:${string}`;
 /** Closes a pop-up when the mouse goes down outside it. */
 function useAway(open: boolean, close: () => void) {
   const box = useRef<HTMLSpanElement>(null);
+  const doc = useOwnerDocument();
   useEffect(() => {
     if (!open) return;
     const away = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) close(); };
-    document.addEventListener('mousedown', away);
-    return () => document.removeEventListener('mousedown', away);
-  }, [open, close]);
+    doc.addEventListener('mousedown', away);
+    return () => doc.removeEventListener('mousedown', away);
+  }, [open, close, doc]);
   return box;
 }
 
@@ -169,7 +171,7 @@ export function LayerPalette({ file, rows, current, states, isolated, viewport, 
     setNote(''); onCurrent(r.name);
   };
   const keys = (e: ReactKeyboardEvent) => {
-    if (e.target instanceof HTMLInputElement) return;
+    if (isInput(e.target)) return;
     if (e.key === 'F2') { e.preventDefault(); e.stopPropagation(); startRename(picked[0]); }
     else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); e.stopPropagation(); del(picked); }
   };

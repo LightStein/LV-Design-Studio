@@ -8,6 +8,7 @@ import { boundLayerName, dropRefGeometry, keepRefGeometry, newRef, placeRef, pla
 import { pathOfPlan, rememberPath, skipRef, skippedRefs } from './cadState';
 import { readRefFile } from './refFiles';
 import type { Project } from '../../types';
+import { useOwnerWindow } from '../detached/ownerWindow';
 
 const keyOf = (file: string) => file.trim().toLowerCase();
 const same = (a: string, b: string) => keyOf(a) === keyOf(b);
@@ -46,6 +47,7 @@ export function useCadRefs({ project, view, tabOf, change, say }: {
     } catch (e) { mark(file, 'missing'); say(e instanceof Error ? e.message : String(e)); }
   }
 
+  const ow = useOwnerWindow();
   // References not read yet are read once each (Reload reads one again).
   useEffect(() => {
     for (const r of refs) {
@@ -66,9 +68,9 @@ export function useCadRefs({ project, view, tabOf, change, say }: {
         mark(r.file, now === null ? 'missing' : g.stamp && now !== g.stamp ? 'changed' : undefined);
       }
     };
-    window.addEventListener('focus', check);
-    return () => window.removeEventListener('focus', check);
-  }, [refs, project.id]);
+    ow.addEventListener('focus', check);
+    return () => ow.removeEventListener('focus', check);
+  }, [refs, project.id, ow]);
 
   const statusOf = (r: CadRef): RefStatus => (r.unloaded ? 'unloaded' : status[keyOf(r.file)] ?? (refGeometry(r.file) ? 'loaded' : 'missing'));
 
