@@ -1,0 +1,159 @@
+# Island LV network (diesel generation): sample project and hand-calculation check
+
+An LV network fed from one diesel generator set (scenario B: two sets in parallel) through a step-up transformer TU1, an 11 kV link C1 and a distribution transformer T1. The data is anonymised demonstration data. It was entered in the app as given, the app's calculations were run, and the results were compared with the hand calculation in `sample_project.json` (tolerance ±0.5 %). No input and no expected value was changed to make a result match.
+
+| File | What it is |
+|---|---|
+| `sample_project.json`, `sample_sld.svg` | The hand calculation: inputs, method, expected results and its SLD, unchanged |
+| `Island LV network - scenario A.lvds` | The project as built in the app, one generator set |
+| `Island LV network - scenario B.lvds` | The same with the source fault level of two sets in parallel |
+| `comparison.md` | Every value of section 7: expected, app, diff % and result; written by the test |
+
+## How it is built
+
+The app's board-by-board study starts at an MV grid source or at a transformer on the first board. It has no generator set on the MV side, no busduct, no step-up transformer and no 11 kV cable. Everything above T1 is therefore one grid source with the fault level of the chain G1 + W0 + TU1 + C1. That fault level is worked out from the sample's own inputs, at c 1.05. Element IDs are the names in the project.
+
+| Sample | In the app | Entered |
+|---|---|---|
+| G1, W0, TU1, C1, 11 kV bus | Grid source "11 kV bus – G1 + W0 + TU1 equivalent" | 11 kV, 0.8144 kA (15.5 MVA), X/R 11.56. B: 1.6289 kA |
+| T1 | Transformer of LVB-01 | 1000 kVA, 6 %, X/R 5.36 (from Pk 11 kW), Dyn11, 11 kV primary |
+| LVB-01 | Main board (MDB) | Busbar 1600 A. Q1 1600 A incomer |
+| DB-01 | Board (DB) | – |
+| MP-01 | Sub-main board (SMDB) | Panel demand factor 0.9 |
+| SDB-A to SDB-D | Boards (DB) | – |
+| C2, Q2 | Feeder LVB-01 → DB-01 | 4 × 1C 240 mm² Cu/XLPE trefoil, 37 m. MCCB 250 A, 36 kA, Ii 2500 A |
+| C3, Q3 | Feeder DB-01 → MP-01 | 4C 150 mm², 16 m. MCCB 200 A, 25 kA |
+| C4A–C4D, Q4A–Q4D | Feeders MP-01 → SDB-A to SDB-D | 4C 10 mm², 17 / 9.5 / 5.5 / 26 m. MCCB 50 / 32 / 40 / 50 A, 20 kA, Ii 10 × In |
+| C5, Q5, OUT-A1 | Circuit on SDB-A, phase R | 2C 2.5 mm², 26 m. RCBO B20, 30 mA, 10 kA. 3.2 kW, pf 0.95 |
+| Loads | One circuit per SDB | SDB-A 25.3 kW (with OUT-A1: 28.5 kW), pf 0.9. SDB-B 17.5 kW, pf 0.85. SDB-C 21 kW, pf 0.85. SDB-D 27.5 kW, pf 0.9 |
+| F1 to F5 | Fault points | F1 LVB-01, F2 DB-01, F3 MP-01, F4A–F4D the SDBs, F5 the far end of C5 |
+
+The project's demand factor for maximum demand is 1, because the sample gives no diversity other than MP-01.
+
+### Cable data
+
+The app keeps cable R and X in the database (Cables.xlsx), not in the project. The comparison uses the reference rows with the sample's values for:
+
+- 150, 10 and 2.5 mm²: R20 0.124 / 1.83 / 7.41 Ω/km, X 0.08 / 0.09 / 0.1 Ω/km.
+- 240 mm² Cu/XLPE single-core trefoil: R20 0.0754, X 0.08 Ω/km (C2).
+- 240 mm² flat: R20 0.0754, X 0.1 Ω/km (C1, in the sketch only).
+
+To get the same figures in the app, change those rows in Cables.xlsx. With the built-in rows, X of C2 and C3 is lower and the fault currents come out slightly higher.
+
+## Results in short
+
+Three-phase maximum fault current, scenario A, in kA:
+
+| Point | Expected | Board study | Diff % | Sketch solver | Diff % |
+|---|---:|---:|---:|---:|---:|
+| F1 LVB-01 | 11.91 | 11.59 | −2.7 | 11.76 | −1.2 |
+| F2 DB-01 | 10.21 | 9.97 | −2.4 | 10.09 | −1.2 |
+| F3 MP-01 | 9.51 | 9.30 | −2.3 | 9.40 | −1.2 |
+| F4A SDB-A | 5.24 | 5.18 | −1.2 | 5.20 | −0.9 |
+| F4B SDB-B | 6.88 | 6.76 | −1.7 | 6.80 | −1.1 |
+| F4C SDB-C | 8.00 | 7.84 | −2.0 | 7.90 | −1.2 |
+| F4D SDB-D | 3.98 | 3.94 | −0.9 | 3.95 | −0.7 |
+
+- **Board study.** This is the saved project, with the results as in the short circuit report and the fault point table.
+- **Sketch solver.** This is the network solver merged in PR 830, which has no screen yet. In it the network is drawn in full: G1, TU1, C1, T1 and the cables, with W0 left out.
+- **Within ±0.5 %.** Only the cable impedances C2 to C5, T1's X, the peak factors at F4A–F4D, and the load currents of SDB-B, SDB-C, SDB-D and OUT-A1.
+- **Device checks.** Breaking capacity and the trip check pass for Q2 to Q5 in both. Q1's breaking capacity, the making capacity of all devices and the 1.2 margin are not checked.
+- **SDB-A.** Q4A fails Ib ≤ In: 55.07 A against 50 A, where the hand calculation gives 45.71 A, OK.
+- **MP-01.** Maximum demand is 85.05 kW, OK. But the cable and breaker current is 164.23 A against 139.48 A, still within Q3 (200 A).
+
+## Why the values differ
+
+Each cause is marked as method, missing element, or units/input.
+
+1. **Source equivalent and c 1.1: missing element and method.**
+   - The equivalent fault level was worked out at c 1.05.
+   - The app's MV grid source applies cQ 1.1 inside its impedance (IEC 60909-0 eq. 3), so ZQ is 11.34 mΩ against 10.83 mΩ.
+   - Effect: −2.5 % at F1. This is most of the board study's difference, and F0A is −4.5 %.
+   - Entering 0.853 kA (× 1.1 / 1.05) would remove it. That was not done, because it would change an input to make a result match.
+   - The sketch solver has no such step, because the generator is drawn.
+2. **T1 resistance at 75 °C: method.**
+   - The app has no load-loss field. R comes from X/R 5.36, which was worked out from Pk at 75 °C: 1.76 mΩ.
+   - The hand calculation's maximum case uses R20: 1.45 mΩ.
+   - Effect: −0.2 % on Ik″. The peak factor κ is lower (1.68 against 1.71 at F1), so ip is −4.3 % at F1.
+   - TU1 in the sketch is the same: −0.05 %.
+3. **Generator KG and ra: missing field.**
+   - The app takes the generator impedance as X″d with no KG correction (0.963).
+   - The board study's generator board also has X/R fixed at 10, against 15 from ra 0.01.
+   - Effect: F0 is 30.31 kA against 31.40 (−3.5 %). In the sketch, KG accounts for −1.3 % at F1.
+4. **Busduct W0: missing element.** It is left out of the sketch. Effect: +0.35 % at F1.
+5. **Minimum three-phase fault: missing in the board study, method in the sketch.**
+   - The board study has no minimum three-phase current for a board fed from a grid source.
+   - The sketch gives one. Since v2.344 it takes the generator's sustained current as a reactance, with c min applied once, as the hand calculation does. F0 to F2 are within tolerance (F1 7.22 kA against 7.21, +0.2 %), and F3 is +0.7 %.
+   - The SDBs are still high: +4 to +16 %, most at F4D. The app has no factor of 1.24 on the cable and transformer resistances. With it, F4D comes to about 2.8 kA.
+   - F0A, the 11 kV bus, is +5.6 %. The app uses c min 1.0 above 1 kV (IEC 60909-0 Table 1), where the hand calculation uses 0.95.
+   - Before v2.344 the sketch modelled the sustained current as a pure resistance and c min cancelled: F1 was 9.62 kA (+33.5 %), on the unsafe side.
+6. **Scenario B at F0: method, on the expected side.**
+   - The hand calculation keeps F0 at the value of one set (31.40 kA).
+   - The sketch adds the second set's contribution through TU2 and TU1, giving 47.52 kA.
+   - The expected value is kept as given. It is worth a second look in the hand calculation.
+7. **Phase-neutral faults: missing.**
+   - The app has no phase-neutral loop through the upstream neutrals.
+   - Its nearest figures are not comparable:
+     - The earth-fault loop, phase to protective conductor, at minimum. It uses a factor of 1.2, Ze from the maximum source level, and CPC sizes from the app's default rule, because the sample gives none.
+     - The line-to-neutral current at the end of C5, without the upstream neutral: 0.57 kA against 0.53.
+8. **Protection.**
+   - Sensitivity: the app checks the minimum fault current ≥ trip current with no 1.2 margin, using the earth-fault loop at the far end of each cable. For Q5 the trip current is 5 × IΔn (0.15 A), not the 100 A pick-up.
+   - Q1 has no breaking-capacity, making-capacity or trip-setting fields. It is shown as a non-automatic incomer.
+   - Icm ≥ ip is not checked for any device.
+9. **Cable adiabatic check: method.**
+   - The app checks the protective conductor against the minimum earth-fault current at a fixed 0.1 s.
+   - The hand calculation checks the phase conductor against the maximum current at 0.01 s, then the let-through I²t.
+   - Neither the phase-conductor check nor the let-through I²t is in the app.
+10. **SDB-A load: units/input and method.**
+    - OUT-A1 (3.2 kW) is part of SDB-A's 28.5 kW, entered as a single-phase circuit on phase R.
+    - The app sizes the incomer on the most loaded phase: 55.07 A.
+    - The hand calculation treats the 28.5 kW as balanced: 45.71 A. Entered as one balanced load, the app gives 45.71 A too.
+11. **MP-01 diversity: method.**
+    - The panel demand factor 0.9 sets the maximum demand (85.05 kW, OK).
+    - The current used to size the cable and breaker is the sum of the loads (164.23 A).
+    - The board above, DB-01, does not take MP-01's diversity: 94.5 kW.
+
+## Not supported
+
+These are listed rather than skipped:
+
+- **Network elements:**
+  - Generator set on the MV side, behind a step-up transformer (in the board study).
+  - Busduct W0.
+  - Step-up transformer TU1.
+  - 11 kV cable C1.
+  - 11 kV bus fault point F0A with its own minimum value.
+- **Two generator sets in parallel at MV:** only as a doubled source fault level in the board study. The sketch can draw them.
+- **An island with generators only in the sketch:**
+  - Bus voltages come only from a grid source. Without one, the solver gives "Bus GEN has no voltage: it is not connected to a source."
+  - The comparison adds a 1 VA source on the 11 kV bus as a voltage reference. It contributes nothing.
+- **Fields the app has no place for:**
+  - Generator KG and ra.
+  - Transformer load loss Pk, and R20 for the maximum case.
+  - Q1 ACB settings (Isd 4800 A, Ii off), Icu and Icm.
+  - Cable R and X saved with the project.
+- **Calculations:**
+  - Minimum three-phase fault per board, with c min and the factor of 1.24.
+  - Phase-neutral loop, maximum and minimum.
+  - Icm ≥ ip.
+  - 1.2 sensitivity margin.
+  - Phase-conductor adiabatic check with the device clearing time.
+  - Let-through I²t.
+  - Panel diversity in the sizing current and in the boards above.
+- **On the SLD:**
+  - The transformer is numbered TX-1. The ID T1 is kept only for the transformer summary form.
+  - SDB-A to SDB-D are drawn as end symbols without a busbar, and the final circuit C5 is not drawn. The marks F4A–F4D and F5 therefore have no place on the drawing, and are only in the fault point table.
+
+What could be added is in [[UI UX proposals - 2026-11-26 - Fault study gaps from the island sample]].
+
+## Open one
+
+File → Open, then choose a `.lvds` file from this folder. Use Save as straight away, so the sample stays unchanged. Change the cable rows in Cables.xlsx first, as set out above, to see the figures of `comparison.md`.
+
+## Make the files again
+
+The project files and `comparison.md` are written by `src/model/islandSample.ts` and `src/model/islandSample.test.ts`. The test fails when the committed files no longer match. To write them again:
+
+```bash
+WRITE_ISLAND_SAMPLE=1 npx vitest run src/model/islandSample.test.ts
+```

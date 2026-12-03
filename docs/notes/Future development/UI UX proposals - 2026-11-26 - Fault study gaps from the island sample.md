@@ -1,0 +1,52 @@
+# Fault study gaps from the island sample — proposal (2026-11-26)
+
+Status: for discussion. Item 1 (decision A) built in v2.344; the rest need a decision before work starts.
+
+Related:
+- [[UI UX proposals - 2026-11-24 - Per-unit fault study, fault points, transformers and cable types]] (step 7: voltage per board and the in-line transformer)
+- [[UI UX proposals - 2026-11-26 - Short circuit sketch]]
+- The sample and its comparison: `docs/samples/island-lv-network/README.md` and `comparison.md`
+
+## What was found
+
+An island LV network fed by a diesel generator set through a step-up transformer was entered in the app as given and compared with a hand calculation (IEC 60909-0, tolerance ±0.5 %). The results of the comparison:
+
+- **Within tolerance:** only the cable impedances, T1's X and some peak factors.
+- **Maximum fault currents:** 1 to 3 % low.
+- **Minimum fault currents:** the network solver gave values up to 34 % high, on the unsafe side. Fixed in v2.344 (item 1); the final boards are still 4 to 16 % high for want of the factor of 1.24 (item 2).
+- **Not in the app:** several checks.
+
+## Items, most important first
+
+| # | Item | What the app does today | Proposal | Kind |
+|---|---|---|---|---|
+| 1 | Generator sustained current in the minimum case | `generatorMinSource` and the sketch solver's min mode model 3 × In as a pure resistance, with c min cancelling. Result: F1 minimum 9.62 kA against 7.21 kA (+34 %) | Model the sustained current as a reactance, Z = Un / (√3 · k · In), with c min in the numerator (Ik = c · k · In at the terminals) | Engine, changes results. **Done, v2.344**: F1 7.22 kA |
+| 2 | Minimum three-phase fault per board | None for a board fed from a grid source. The sketch has no factor of 1.24 on R | Add Ik min per board with c min and R × kθ (1.24 at 80 °C; the earth loop now uses a flat 1.2) | Engine + report column |
+| 3 | Island network in the sketch solver | Bus voltages come only from a grid source, so a generator-only network has no voltage | Take the generator bus voltage from the generator (a kV field) or from a bus nominal voltage | Engine + field |
+| 4 | Generator KG and ra | No KG; the board study's generator X/R is fixed at 10 | Apply KG = c max / (1 + x″d sin φ) (IEC 60909-0 eq. 18) and add an X/R or ra field | Engine + field |
+| 5 | Transformer load loss Pk | R comes from X/R and is used at 75 °C for the maximum case | Add a Pk field; derive R from it and use R20 for the maximum case | Field + engine |
+| 6 | Generator behind a step-up transformer in the board study | Only as an equivalent grid source; the app adds c 1.1, giving −2.5 % at F1 | Part of step 7 of the 2026-11-24 proposal (in-line transformer), or use the network solver for the board study | Engine + SLD |
+| 7 | Busduct in the fault path | No busduct element (W0) | Add a busduct link with R and X per metre | Element |
+| 8 | Phase-neutral fault | Only phase-CPC earth loop, minimum | Phase-neutral loop through each cable's neutral, maximum and minimum | Engine + report |
+| 9 | Making capacity | Icm not entered or checked | Add an Icm field and check Icm ≥ ip | Field + check |
+| 10 | ACB incomer settings | Q1 shown as non-automatic, with no Icu or trip fields | Add incomer Icu, Icm, Isd, tsd and Ii (with off) | Fields |
+| 11 | Sensitivity margin | If ≥ trip current, with no margin | Optional margin, 1.2 by default, on the trip check | Setting |
+| 12 | Phase conductor adiabatic check and let-through I²t | The CPC is checked at a fixed 0.1 s against the minimum current; C4C fails at 10.11 mm² against 10 mm², where the hand calculation passes at 0.01 s | Check the phase conductor at the maximum current with the device clearing time, then k²S² ≥ let-through I²t from the device data | Engine + device data |
+| 13 | Panel diversity in the sizing current | `mdDemandFactor` sets MDL only, and the boards above do not take it | Optional: use the panel DF for the incomer Ib and carry it up the tree | Engine, changes results |
+| 14 | Cable data per project | R and X only in Cables.xlsx (database-wide) | Save project-specific cable rows in the `.lvds` | Data model |
+| 15 | Transformer name on the SLD | Numbered TX-1, TX-2…; `txRef` only on the summary form | Show `txRef` when typed | SLD wording (UI) |
+| 16 | Fault marks on final DBs and circuits | F4A–F4D and F5 are not drawn: the SDBs are end symbols and final circuits are not drawn | Draw the mark next to the end symbol and at a circuit's far end | SLD (UI) |
+| 17 | SLD labels below end symbols | The TCL / MDL labels of neighbouring final DBs run into each other ("kWTCL") | Wrap the label or shorten it below each symbol | SLD (UI) |
+
+## Not changes
+
+- **c at MV.** The app uses c max 1.1 at 11 kV, as IEC 60909-0 Table 1 gives. The hand calculation uses 1.05, so its F0A differs by +2.7 %. No change is proposed.
+- **Scenario B at F0.** The hand calculation keeps one set's value (31.40 kA). The network solver adds the second set through TU2 and TU1 (47.52 kA), which is physically right. This is a point for the hand calculation, not for the app.
+
+## Decisions
+
+- **A.** Item 1: fix the minimum generator model in both the board study and the solver? Approved and built in v2.344.
+- **B.** Items 2–5: build them as one "fault study inputs" step?
+- **C.** Item 6: board study through the network solver, or step 7 as planned?
+- **D.** Items 8–12: one "protection checks" step?
+- **E.** Items 13–17: each on its own, when wanted.

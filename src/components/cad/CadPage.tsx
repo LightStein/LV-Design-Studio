@@ -95,6 +95,7 @@ import { approveElvCadRoute, checkElvRoute, elvCadRouteLabels, elvCadRouteSketch
 import { EMPHASIS_LABEL, emergencyLayout, OPEN_AREA_M2, type EmphasisKind } from '../../calc/emergencyLighting';
 import { placeEmergency } from '../../model/emergencyPlace';
 import { lengthBreakdown, pullCadLengths } from '../../model/cadLengths';
+import { alongLabel, COUNT_HEAD, countByLayer, countRows, deviceTypeName, drawnTable, lblDefault, lengthLabel, lengthSum, parseEvery, segmentAt, SUM_HEAD, sumLines, sumRows, toTsv, trayTags, type LabelSide } from '../../model/cadLengthTools';
 import { LV_ROUTE_LIMITS, planLvRoutes, type LvRoutePlan, type LvRoutePrecision } from '../../model/lvRoutePlanner';
 import { EMERGENCY_ITEMS } from '../../model/cadDevices';
 import { openFor, planLevel, setPlanLevel } from './cadFileMenu';
@@ -220,6 +221,11 @@ const PROMPT: Record<CadTool, string> = {
   tframe: 'TFRAME  Select texts, then Enter:',
   tmask: 'TMASK  Select texts, then Enter:',
   tcount: 'TCOUNT  Prefix <>:',
+  lensum: 'LENSUM  Select lines, polylines, trays or routes:',
+  lentxt: 'LENTXT  Select trays, routes, lines or polylines:',
+  traytag: 'TRAYTAG  Select trays:',
+  count: 'COUNT  [Layer/Table/Copy] <Done>:',
+  lbl: 'LBL  Select a line or a segment:',
   keynote: 'KEYNOTE  Number (Enter: the next):',
   th: 'TXTHEIGHT  Select texts and dimensions, then Enter (Enter with none: the height for new text):',
   north: 'NORTH  Specify insertion point:',
@@ -606,6 +612,13 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
   }, []);
   // TALIGN after its texts: the edge chosen and what it waits for (the text or point to line up with, or the gap).
   const [tAsk, setTAsk] = useState<{ mode: AlignMode | 'spacing'; step: 'ref' | 'gap' } | null>(null);
+  // LENSUM, LENTXT and LBL (src/model/cadLengthTools.ts): what each asks for next, the side and text kept for the next
+  // label, the segment picked (LBL), and the table of a sum (LENSUM).
+  const trayEvery = useRef(6);
+  // COUNT: what was counted (names and layers) while it asks Layer, Table or Copy; `cntNext` hands it to the tool's start.
+  const [ct, setCt] = useState<{ step: 'after' | 'where'; names: string[]; layers: string[] } | null>(null);
+  const cntNext = useRef<{ step: 'after' | 'where'; names: string[]; layers: string[] } | null>(null);
+  const [lw, setLw] = useState<{ step: 'pick' | 'after' | 'where' | 'side' | 'segment' | 'text' | 'every'; side: LabelSide; last?: string; seg?: { id: string; a: Pt; b: Pt; def: string }; heading?: string; rows?: string[][] } | null>(null);
   // TCOUNT: its prefix, number, step, digits and suffix, what it asks for next, and the texts placed (for Undo).
   const [tc, setTc] = useState<{ step: 'prefix' | 'start' | 'step' | 'suffix' | 'place' | 'pick'; prefix: string; n: number; inc: number; pad: number; suffix: string; placed: string[] } | null>(null);
   // KEYNOTE: the number asked, then where it goes, its text, and (the first time) where the legend starts.
@@ -770,9 +783,11 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
     setEdPhase(first ? 'points' : 'pick');
     setEdAsk(tool === 'offset' && !pre ? 'offset' : tool === 'array' && first ? 'type' : null); setTextAsk(null); setTAsk(null); setPromptMenu(null); setMtAsk(null); setEdNote(null); setSnapOnce(null);
     setTc(tool === 'tcount' ? { step: 'prefix', prefix: '', n: 1, inc: 1, pad: 0, suffix: '', placed: [] } : null);
+    setCt(tool === 'count' ? cntNext.current : null); cntNext.current = null;
+    setLw(tool === 'lensum' || tool === 'lbl' || tool === 'lentxt' || tool === 'traytag' ? { step: tool === 'lbl' ? 'segment' : 'pick', side: 'above' } : null);
     setKn(tool === 'keynote' ? { step: 'number', n: nextKeynote(sketch) } : null);
     setDlg((d) => (DIALOG_TOOLS.includes(tool as EditTool) ? 'edit' : d === 'edit' ? null : d));
-    if (tool !== 'none' && tool !== 'xattach' && tool !== 'xclip') { const label = PROMPT[tool].split(' ')[0]; setRecent((r) => [{ label, tool }, ...r.filter((x) => x.label !== label)].slice(0, 8)); }
+    if (tool !== 'none' && tool !== 'xattach' && tool !== 'xclip' && tool !== 'count') { const label = PROMPT[tool].split(' ')[0]; setRecent((r) => [{ label, tool }, ...r.filter((x) => x.label !== label)].slice(0, 8)); }
     setCrop(tool === 'crop' ? cropNext.current ?? { step: 'pick' } : null); cropNext.current = null;
     setRadPick(null); setAngPick(null); setArcPick(null); setJogPick(null); setOrdPick(tool === 'dimord' ? {} : null); setSsAsk(false); setEdText(null);
     // HATCHEDIT with hatches picked first: they are edited at once; BOUNDARY starts with islands on.
@@ -799,6 +814,10 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
     if (tool === 'crop' && first) { const ids = picked.length ? picked.filter((k) => k.startsWith('sk:')).map((k) => k.slice(3)) : [cad.selected!.slice(3)]; setCrop({ step: 'outline', target: { items: ids, label: `${ids.length} drawn object${ids.length === 1 ? '' : 's'}` } }); cad.say(CROP_OUTLINE); }
     // SELECTSIMILAR with drawn objects picked first: they are the pattern. ZOOM needs the model view.
     if (tool === 'selsim' && (first || pickedDw.length)) applySimilar();
+    // LENSUM and LENTXT with drawn objects picked first: they are the ones worked on.
+    if (tool === 'lensum' && first) lensumRun(pickedSk);
+    else if (tool === 'lentxt' && first) { setLw({ step: 'side', side: 'above' }); cad.say(LENTXT_SIDE); }
+    else if (tool === 'traytag' && first) traytagPicked(pickedSk);
     // DRAWORDER with objects picked first and Front or Back chosen on a menu: done at once.
     if (tool === 'draworder' && first && (drMode === 'front' || drMode === 'back')) applyDrawOrder(drMode);
     if (tool !== 'draworder') setDrMode(null);
@@ -4012,6 +4031,14 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
       const id = draw({ kind: 'text', layer: ANNO_LAYER, pts: [at], text: numberText(tc.prefix, tc.n, tc.pad, tc.suffix), h: textH, just: 'MC' }, `TCOUNT  "${numberText(tc.prefix, tc.n, tc.pad, tc.suffix)}"`);
       setTc({ ...tc, n: tc.n + tc.inc, placed: id ? [...tc.placed, id] : tc.placed }); cad.say(TCOUNT_PLACE); return;
     }
+    if (tool === 'count' && ct) {
+      if (ct.step !== 'where') { cad.say(COUNT_AFTER); return; }
+      if (!view) return;
+      const rows = countRows(ct.names), items = drawnTable(`COUNT · ${ct.names.length} in all`, COUNT_HEAD, rows, at, textH, ANNO_LAYER);
+      change(items.reduce((q, x) => addSketch(q, view.file, x).project, project), `COUNT  Table written (${rows.length - 1} item${rows.length === 2 ? '' : 's'} with the total) · ⌘Z to undo`);
+      cad.setTool('none'); return;
+    }
+    if ((tool === 'lensum' || tool === 'lentxt' || tool === 'traytag' || tool === 'lbl') && lw) { lwClick(at, pixel); return; }
     if (tool === 'keynote' && kn) {
       if (kn.step === 'place') { setKn({ ...kn, step: 'text', at }); cad.say('KEYNOTE  Note text:'); input.current?.focus(); return; }
       if (kn.step === 'legend') { addKeynote(kn.n, kn.at!, kn.note ?? '', at); return; }
@@ -4912,6 +4939,24 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
     }
     if (tool === 'dimang' && !c && !angPick) { setAngPick({ vertex: true }); cad.say('DIMANGULAR  Specify angle vertex:'); return; }
     if (tool === 'tcount' && tc) { tcountInput(text, c); return; }
+    if (tool === 'count' && ct) {
+      if (ct.step === 'where') {
+        const p = typedPoint(raw, undefined, cursor.at);
+        if (p) { click(p, 1e-9); return; }
+        if (!c) { setCt({ ...ct, step: 'after' }); cad.say(COUNT_AFTER); return; }
+        cad.say(COUNT_WHERE); return;
+      }
+      if (c === '' || c === 'D' || c === 'DONE') { cad.setTool('none'); return; }
+      if (c === 'L' || c === 'LAYER') { cad.say(`COUNT  By layer: ${countByLayer(ct.layers)} — ${ct.names.length} in all`); cad.say(COUNT_AFTER); return; }
+      if (c === 'T' || c === 'TABLE') { setCt({ ...ct, step: 'where' }); cad.say(COUNT_WHERE); return; }
+      if (c === 'C' || c === 'COPY') {
+        const rows = countRows(ct.names);
+        void navigator.clipboard?.writeText(toTsv(COUNT_HEAD, rows)).catch(() => undefined);
+        cad.say(`COUNT  Copied ${rows.length} row${rows.length === 1 ? '' : 's'} for Sheets or Excel.`); cad.setTool('none'); return;
+      }
+      cad.say(`COUNT  "${raw}" is not an option. ${COUNT_AFTER}`); return;
+    }
+    if ((tool === 'lensum' || tool === 'lentxt' || tool === 'traytag' || tool === 'lbl') && lw) { lwInput(raw, c); return; }
     if (tool === 'keynote' && kn) {
       if (kn.step === 'number') {
         const n = c ? Number(c) : kn.n;
@@ -5222,8 +5267,13 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
       count: () => {
         const any = pickedSk.length + pickedItems.length + pickedDw.length > 0;
         const sks = any ? pickedSk : pickable, devs = any ? pickedItems : cad.showDevices ? placed.filter((d) => shown(d.key)) : [];
-        const kinds = [...pickedDw.map((o) => (o.kind === 'Block' && o.block ? `${o.block} (block)` : o.kind)), ...sks.map((it) => (it.kind === 'insert' && it.block ? `${it.block} (block)` : kindOf(it))), ...devs.map((d) => typeOf(project, d) || d.what)];
-        cad.say(kinds.length ? `COUNT  ${any ? 'Picked' : 'In view'}: ${countLine(kinds, 0)} — ${kinds.length} in all` : 'COUNT  Nothing to count.');
+        const names = [...pickedDw.map((o) => (o.kind === 'Block' && o.block ? `${o.block} (block)` : o.kind)), ...sks.map((it) => (it.kind === 'insert' && it.block ? `${it.block} (block)` : kindOf(it))), ...devs.map((d) => deviceTypeName(typeOf(project, d) || d.what))];
+        // The layer each is on: devices on the layers Save DXF gives them.
+        const layers = [...pickedDw.map((o) => view?.info.layers[o.layer]?.name ?? '?'), ...sks.map((it) => it.layer), ...devs.map((d) => (d.what === 'lv' || d.what === 'acc' ? 'E-LV-POINTS' : d.what === 'elv' ? 'E-ELV-DEVICES' : 'E-BOARDS'))];
+        cad.say(names.length ? `COUNT  ${any ? 'Picked' : 'In view'}: ${countLine(names, 0)} — ${names.length} in all` : 'COUNT  Nothing to count.');
+        if (!names.length) return;
+        cntNext.current = { step: 'after', names, layers };
+        if (tool === 'count') { setCt(cntNext.current); cntNext.current = null; cad.say(COUNT_AFTER); } else cad.setTool('count');
       },
       isolateObjects: () => hideObjects('isolate'),
       hideObjects: () => hideObjects('hide'),
@@ -5379,6 +5429,113 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
     if (p) { click(p, 1e-9); return; }
     say(TCOUNT_PLACE);
   }
+  // ---- LENSUM, LENTXT, LBL (src/model/cadLengthTools.ts)
+
+  const LENTXT_SIDE = 'LENTXT  [Above/Below] <Above>:';
+  const LENSUM_AFTER = 'LENSUM  [Write at a point/Copy/Done] <Done>:';
+  const LENSUM_WHERE = 'LENSUM  Click where the table\'s top left corner goes:';
+  const lblText = (def: string) => `LBL  Text${def ? ` <${def}>` : ''}:`;
+  const COUNT_AFTER = 'COUNT  [Layer/Table/Copy] <Done>:';
+  const COUNT_WHERE = 'COUNT  Click where the table\'s top left corner goes:';
+  const traytagEvery = () => `TRAYTAG  Every <${trayEvery.current} m>:`;
+  /** TRAYTAG: only the trays picked count; then the spacing is asked. */
+  function traytagPicked(items: SketchItem[]) {
+    const trays = items.filter((x) => x.tray);
+    if (!trays.length) { cad.say('TRAYTAG  No tray is picked.'); cad.setTool('none'); return; }
+    setLw({ step: 'every', side: 'above' }); cad.say(traytagEvery());
+  }
+  /** LENSUM: the totals of the objects picked in the command history, then what to do with them. */
+  function lensumRun(items: SketchItem[]) {
+    const sum = lengthSum(project, items, units.factor);
+    if (!sum.groups.length) { cad.say('LENSUM  Nothing with a length is picked.'); cad.setTool('none'); return; }
+    sumLines(sum, units.label).forEach((l) => cad.say(l));
+    const runs = sum.groups.reduce((n, g) => n + g.count, 0);
+    setLw({ step: 'after', side: 'above', heading: `LENGTHS · ${runs} run${runs === 1 ? '' : 's'}`, rows: sumRows(sum) });
+    cad.say(LENSUM_AFTER);
+  }
+  /** A click with LENSUM, LENTXT or LBL: an object to pick (or take off), the point of the table, or a segment. */
+  function lwClick(at: Pt, pixel: number) {
+    if (!lw) return;
+    const name = tool.toUpperCase(), sk = hitAt(pickable, at, pickR * pixel);
+    if (tool === 'lbl') {
+      if (lw.step !== 'segment') { cad.say('LBL  Finish the text and side on the command line first.'); return; }
+      const seg = sk && segmentAt(sk, at);
+      if (!sk || !seg) { cad.say(`LBL  Nothing there: click a line or polyline.${lw.last ? ' Enter to end.' : ''}`); return; }
+      const def = lw.last ?? lblDefault(project, sk);
+      setLw({ ...lw, step: 'text', seg: { id: sk.id, a: seg[0], b: seg[1], def } }); cad.say(lblText(def)); input.current?.focus(); return;
+    }
+    if (lw.step === 'where') {
+      if (!view || !lw.rows) return;
+      const items = drawnTable(lw.heading ?? 'LENGTHS', SUM_HEAD, lw.rows, at, textH, ANNO_LAYER);
+      change(items.reduce((q, x) => addSketch(q, view.file, x).project, project), `LENSUM  Table written (${lw.rows.length - 1} row${lw.rows.length === 2 ? '' : 's'} with the total) · ⌘Z to undo`);
+      setLw({ ...lw, step: 'after' }); cad.say(LENSUM_AFTER); return;
+    }
+    if (lw.step !== 'pick') { cad.say(lw.step === 'after' ? LENSUM_AFTER : lw.step === 'every' ? traytagEvery() : LENTXT_SIDE); return; }
+    if (!sk) { cad.say(`${name}  Nothing there. ${PROMPT[tool]}`); return; }
+    const sks = pickedKeys.has(`sk:${sk.id}`) ? pickedSk.filter((x) => x.id !== sk.id) : [...pickedSk, sk];
+    pick([], sks); cad.say(`${name}  ${picks(sks.length)} — Enter when done`);
+  }
+  /** What is typed for LENSUM, LENTXT and LBL: Enter ends the pick, an option, the text of a label, or a point. */
+  function lwInput(raw: string, c: string) {
+    if (!lw) return;
+    const word = (s: LabelSide) => (s === 'above' ? 'Above' : 'Below');
+    const pickSide = (): LabelSide | undefined => (c === '' ? lw.side : c === 'A' || c === 'ABOVE' ? 'above' : c === 'B' || c === 'BELOW' ? 'below' : undefined);
+    if (tool === 'lensum') {
+      if (lw.step === 'pick') {
+        if (!pickedSk.length) { cad.setTool('none'); return; }
+        lensumRun(pickedSk); return;
+      }
+      if (lw.step === 'where') {
+        const p = typedPoint(raw, undefined, cursor.at);
+        if (p) { click(p, 1e-9); return; }
+        if (!c) { setLw({ ...lw, step: 'after' }); cad.say(LENSUM_AFTER); return; }
+        cad.say(LENSUM_WHERE); return;
+      }
+      if (c === '' || c === 'D' || c === 'DONE') { cad.setTool('none'); return; }
+      if (c === 'W' || c === 'WRITE') { setLw({ ...lw, step: 'where' }); cad.say(LENSUM_WHERE); return; }
+      if (c === 'C' || c === 'COPY') {
+        const rows = lw.rows ?? [];
+        void navigator.clipboard?.writeText(toTsv(SUM_HEAD, rows)).catch(() => undefined);
+        cad.say(`LENSUM  Copied ${rows.length} row${rows.length === 1 ? '' : 's'} for Sheets or Excel.`); cad.say(LENSUM_AFTER); return;
+      }
+      cad.say(`LENSUM  "${raw}" is not an option. ${LENSUM_AFTER}`); return;
+    }
+    if (tool === 'traytag') {
+      if (lw.step === 'pick') { if (!pickedSk.length) { cad.setTool('none'); return; } traytagPicked(pickedSk); return; }
+      const every = parseEvery(raw, trayEvery.current);
+      if (every === undefined) { cad.say(`TRAYTAG  "${raw}" is not a spacing: type metres above zero. ${traytagEvery()}`); return; }
+      const trays = pickedSk.filter((x) => x.tray), tags = trays.flatMap((x) => trayTags(x, every, units.factor, textH));
+      trayEvery.current = every;
+      const said = `TRAYTAG  ${tags.length} tag${tags.length === 1 ? '' : 's'} on ${trays.length} run${trays.length === 1 ? '' : 's'}`;
+      if (view && tags.length) change(tags.reduce((q, x) => addSketch(q, view.file, x).project, project), said); else cad.say(said);
+      cad.setTool('none'); return;
+    }
+    if (tool === 'lentxt') {
+      if (lw.step === 'pick') {
+        if (!pickedSk.length) { cad.setTool('none'); return; }
+        setLw({ ...lw, step: 'side' }); cad.say(LENTXT_SIDE); return;
+      }
+      const sd = pickSide();
+      if (!sd) { cad.say(`LENTXT  "${raw}" is not an option. ${LENTXT_SIDE}`); return; }
+      const labels = pickedSk.map((it) => lengthLabel(it, sd, units.factor, textH)).filter((x): x is NonNullable<typeof x> => !!x);
+      if (!view || !labels.length) { cad.say('LENTXT  Nothing to label: pick trays, routes, lines or polylines.'); cad.setTool('none'); return; }
+      change(labels.reduce((q, x) => addSketch(q, view.file, x).project, project), `LENTXT  ${labels.length} length label${labels.length === 1 ? '' : 's'} written · ⌘Z to undo`);
+      cad.setTool('none'); return;
+    }
+    // LBL
+    if (lw.step === 'segment') { if (!c) { cad.setTool('none'); return; } cad.say(lw.last ? 'LBL  Select the next segment or Enter:' : PROMPT.lbl); return; }
+    if (!lw.seg) return;
+    if (lw.step === 'text') {
+      const text = raw || lw.seg.def;
+      if (!text) { cad.say(`LBL  Type the text. ${lblText('')}`); return; }
+      setLw({ ...lw, step: 'side', last: text, seg: { ...lw.seg, def: text } }); cad.say(`LBL  [Above/Below] <${word(lw.side)}>:`); return;
+    }
+    const sd = pickSide();
+    if (!sd) { cad.say(`LBL  "${raw}" is not an option. [Above/Below] <${word(lw.side)}>:`); return; }
+    if (!view) return;
+    change(addSketch(project, view.file, alongLabel(lw.seg.a, lw.seg.b, lw.seg.def, sd, textH)).project, `LBL  "${lw.seg.def}" written · ⌘Z to undo`);
+    setLw({ step: 'segment', side: sd, last: lw.seg.def }); cad.say('LBL  Select the next segment or Enter:');
+  }
   /** KEYNOTE: the hexagon bubble at its point and its line in the legend (the title too when the legend starts), one
    * undo step; then the next number is asked. */
   function addKeynote(n: number, at: Pt, note: string, legendAt?: Pt) {
@@ -5417,7 +5574,7 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
   /** What Space does in the command line: types a space in text (a name, TEXT contents, a leader's text); at TEXT's
    * height and rotation, where a word is the text, ends only an empty input or a number; else ends a whole word. */
   const spaceMode: SpaceMode = renaming || renamingLayout || roomAsk || findAsk || (tool === 'text' && cad.textAt && !textAsk?.step) || (tool === 'leader' && points.length >= 2) || ((tool === 'tprefix' || tool === 'tsuffix') && edPhase === 'points')
-    || (tool === 'tcount' && (tc?.step === 'prefix' || tc?.step === 'suffix')) || (tool === 'keynote' && kn?.step === 'text') ? 'text'
+    || (tool === 'tcount' && (tc?.step === 'prefix' || tc?.step === 'suffix')) || (tool === 'lbl' && lw?.step === 'text') || (tool === 'keynote' && kn?.step === 'text') ? 'text'
     : tool === 'text' && cad.textAt ? 'value' : 'command';
   /** Numbers typed go to the command line (or the box at the cursor) rather than the view's keys (0 fits, − zooms out):
    * while a tool is running or something is typed there. */
@@ -5708,7 +5865,7 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
   /** The drawing: on the Model tab, or inside the viewport worked in on a layout (fitted to its window). */
   const drawCanvas = (vpProps?: Pick<React.ComponentProps<typeof CadCanvas>, 'fitBox' | 'fixed' | 'onView'>) => (
             <CadCanvas view={view!} fadeExcept={reWork} draft={snapDraft} cursorMode={cursorMode} hover={hover} cutAway={cutPiece && edgeLine ? [{ ...cutPiece, id: edgeLine.id }] : undefined} meets={addPiece ? [addPiece[1]] : undefined} shadowDevices={shadow?.devs.length ? shadow.devs : undefined} movingPoints={stretchLook?.pts} panLeft={tool === 'pan'} pointStyle={pointStyleOf(project)} blocks={defsAll} onDrop={dropBlock} hidden={hidden} layersOn={layersOn} extents={fitExtents} toggles={snapToggles} gridDots={cad.gridDots} fitKey={cad.fitKey} onCursor={(at, snap, pixel) => setCursor({ at, snap, pixel })} onClick={click} marks={objectArea ? { points: result.points, closed: true } : marks} highlight={highlight} devices={devices} wiring={canvasWiring} sketch={sketch} selectedSketch={[...pickedSk.map((it) => it.id), ...(stretchLook?.sk.map((it) => it.id) ?? []), ...(tool === 'containment' && containmentSegment ? [containmentSegment] : [])]} extraSnaps={snapExtra} preview={[...preview, ...approvedElvRoutes, ...activeRoutePreview, ...emRoutes, ...sockSkipLines, ...(grip && cursor.at ? srcAll.filter((x) => x.id === grip.id).map((x) => gripMoved(x, grip.i, cursor.at!)) : []), ...(arlLine.length === 2 ? [{ id: '_arl', layer: '', kind: 'line' as const, pts: arlLine }] : [])]} unitsPerMm={0.001 / units.factor} labels={routeLabels} covers={elv?.covers} gaps={elv?.gaps}
-              numbersTyped={valuesTyped} layerStyle={styles} refs={cmpRefs} refSnap={snapRef} windowSelect={tool === 'none' || tool === 'stretch' || tool === 'zoomwin' || tool === 'selsim' || (PICK_FIRST.includes(tool) && edPhase === 'pick') || ((tool === 'mleaderalign' || tool === 'mleadercollect') && ml?.step === 'pick') || ((tool === 'qdim' || tool === 'dimspace' || tool === 'dimbreak') && dq?.step === 'pick') || (tool === 'tcount' && tc?.step === 'pick')} onWindow={pickWindow} onContext={contextAt} onDouble={doubleClick} zoom={zoomReq} onZoomMenu={zoomMenu}
+              numbersTyped={valuesTyped} layerStyle={styles} refs={cmpRefs} refSnap={snapRef} windowSelect={tool === 'none' || tool === 'stretch' || tool === 'zoomwin' || tool === 'selsim' || (PICK_FIRST.includes(tool) && edPhase === 'pick') || ((tool === 'mleaderalign' || tool === 'mleadercollect') && ml?.step === 'pick') || ((tool === 'qdim' || tool === 'dimspace' || tool === 'dimbreak') && dq?.step === 'pick') || (tool === 'tcount' && tc?.step === 'pick') || ((tool === 'lensum' || tool === 'lentxt' || tool === 'traytag') && lw?.step === 'pick')} onWindow={pickWindow} onContext={contextAt} onDouble={doubleClick} zoom={zoomReq} onZoomMenu={zoomMenu}
               grips={gripList} hotGrip={gripOf(hotGrip)} pickedObjects={pickedDwIds} onGripStart={(k) => setGrip(gripList[k] ? { id: gripList[k].id, i: gripList[k].i } : null)}
               onGripEnd={(k, at, moved) => {
                 setGrip(null);
