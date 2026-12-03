@@ -23,6 +23,7 @@ import { onScreenThemeChange, screenAppearance } from '../../theme/theme';
 import { isFitClick, isPanPress, KEY_STEP, PAN_STEP, useSpaceHeld, viewKey, wheelAction, ZoomChip, type ZoomMenuKey } from '../drawingView';
 import { scaledView, windowView, type ViewT } from '../../model/cadView';
 import { previousView, rememberView } from './cadViewHistory';
+import { useOwnerWindow } from '../detached/ownerWindow';
 
 type Pt = [number, number];
 
@@ -240,7 +241,8 @@ export default function CadCanvas({ view, hidden, layersOn, toggles, gridDots = 
   // A window being dragged (canvas pixels); `on` once it has moved far enough not to be a click.
   const win = useRef<{ x: number; y: number; x2: number; y2: number; on: boolean } | null>(null);
   const [moving, setMoving] = useState(false);
-  const space = useSpaceHeld(); // Space + drag pans with any tool
+  const ow = useOwnerWindow();
+  const space = useSpaceHeld(ow); // Space + drag pans with any tool
   // The hand while panning: open while Space is held or the Pan tool is on, closed while dragging; no crosshair then.
   // Shift held: a + (or −) at the pick box when a click would add the object under it (or take it off).
   const [spaceOn, setSpaceOn] = useState(false), [shiftOn, setShiftOn] = useState(false), [panning, setPanning] = useState(false);
@@ -251,9 +253,9 @@ export default function CadCanvas({ view, hidden, layersOn, toggles, gridDots = 
       if (e.code === 'Space' && (!on || !field(e))) setSpaceOn(on);
     };
     const down = key(true), up = key(false), blur = () => { setSpaceOn(false); setShiftOn(false); };
-    window.addEventListener('keydown', down); window.addEventListener('keyup', up); window.addEventListener('blur', blur);
-    return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', blur); };
-  }, []);
+    ow.addEventListener('keydown', down); ow.addEventListener('keyup', up); ow.addEventListener('blur', blur);
+    return () => { ow.removeEventListener('keydown', down); ow.removeEventListener('keyup', up); ow.removeEventListener('blur', blur); };
+  }, [ow]);
   const hand = panning ? 'grabbing' : panLeft || spaceOn ? 'grab' : undefined;
   const handRef = useRef(hand);
   handRef.current = hand;
@@ -288,6 +290,15 @@ export default function CadCanvas({ view, hidden, layersOn, toggles, gridDots = 
   cutRef.current = cutAway; meetsRef.current = meets; shadowDevRef.current = shadowDevices; movingRef.current = movingPoints;
   const [o0, o1] = view.info.origin;
   // Colours are read from CSS on each draw, so a palette or mode change redraws.
+  // The window may move to a screen with another scale: redraw at the new pixel ratio.
+  const [dprKey, setDprKey] = useState(0);
+  useEffect(() => {
+    if (typeof ow.matchMedia !== 'function') return undefined;
+    const mq = ow.matchMedia(`(resolution: ${ow.devicePixelRatio || 1}dppx)`);
+    const on = () => setDprKey((k) => k + 1);
+    mq.addEventListener?.('change', on);
+    return () => mq.removeEventListener?.('change', on);
+  }, [ow, dprKey]);
   const [theme, setTheme] = useState(screenAppearance);
   useEffect(() => onScreenThemeChange(() => setTheme(screenAppearance())), []);
 
@@ -377,14 +388,14 @@ export default function CadCanvas({ view, hidden, layersOn, toggles, gridDots = 
     onViewRef.current?.([t.ox + o0 + size.w / 2 / t.scale, t.oy + o1 + size.h / 2 / t.scale], t.scale);
   }, [t]); // eslint-disable-line react-hooks/exhaustive-deps -- reports the user's moves only
 
-  const css = () => getComputedStyle(host.current ?? document.documentElement);
+  const css = () => ow.getComputedStyle(host.current ?? ow.document.documentElement);
   const colour = (name: string, fallback: string) => css().getPropertyValue(name).trim() || fallback;
 
   // The drawing (redrawn when the view, layers or zoom change).
   useEffect(() => {
     const c = base.current, ctx = c?.getContext('2d');
     if (!c || !ctx) return;
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = ow.devicePixelRatio || 1;
     c.width = Math.round(size.w * dpr); c.height = Math.round(size.h * dpr);
     const bg = colour('--cad-bg', BG), ink = colour('--cad-ink', '#E6E8EB');
     // Stored colours too faint on this background are drawn lighter or darker (each worked out once per draw).
@@ -811,14 +822,14 @@ export default function CadCanvas({ view, hidden, layersOn, toggles, gridDots = 
         ctx.fillText(fittingLabel(f), sx + fpx * 1.2, sy - fpx * 1.2);
       }
     }
-  }, [t, size, batches, coarse, fills, gone, layersOn, toggles.grid, toggles.lwt, draft.gridMm, draft.gridMajor, view, highlight, pickedObjects, draft.pickLook, draft.selColor, devices, wiring, sketch, selectedSketch, unitsPerMm, labels, covers, gaps, theme, gridDots, layerStyle, refPaths, pointStyle, fadeExcept]); // eslint-disable-line react-hooks/exhaustive-deps -- colours read from CSS each draw
+  }, [t, size, batches, coarse, fills, gone, layersOn, toggles.grid, toggles.lwt, draft.gridMm, draft.gridMajor, view, highlight, pickedObjects, draft.pickLook, draft.selColor, devices, wiring, sketch, selectedSketch, unitsPerMm, labels, covers, gaps, theme, dprKey, gridDots, layerStyle, refPaths, pointStyle, fadeExcept]); // eslint-disable-line react-hooks/exhaustive-deps -- colours read from CSS each draw
 
   /** The cursor: crosshair and pick box, and the snap marker with its name. */
   function drawCursor(at: Pt | null, snap?: { p: Pt; kind: number }, guide?: Landing['guide']) {
     const ds = draftRef.current;
     const c = over.current, ctx = c?.getContext('2d');
     if (!c || !ctx) return;
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = ow.devicePixelRatio || 1;
     // Sized to the canvas on a change of height alone too, and cleared whole: rows left below a shorter canvas were never
     // cleared, so what crossed them while zooming (rubber bands, previews, grips) piled up as a smear along the bottom.
     const w = Math.round(size.w * dpr), h = Math.round(size.h * dpr);
@@ -1143,7 +1154,7 @@ export default function CadCanvas({ view, hidden, layersOn, toggles, gridDots = 
   // After zoom / pan, or the canvas resized: the cursor's drawing point moves, so it is tracked again. When only the
   // marks change (a pick, the cursor moving in a tool), they are redrawn without reporting the cursor back (that would loop).
   useEffect(() => { if (mouse.current) track(mouse.current[0], mouse.current[1]); else drawCursor(null); }, [t, size.w, size.h]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { drawCursor(mouse.current ? lastAt.current?.at ?? null : null, mouse.current ? lastAt.current?.snap : undefined, mouse.current ? lastAt.current?.guide : undefined); }, [marks, preview, cutAway, meets, shadowDevices, movingPoints, theme, grips, hotGripIn, draft, cursorMode, hover, hand, shiftOn, still]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { drawCursor(mouse.current ? lastAt.current?.at ?? null : null, mouse.current ? lastAt.current?.snap : undefined, mouse.current ? lastAt.current?.guide : undefined); }, [marks, preview, cutAway, meets, shadowDevices, movingPoints, theme, dprKey, grips, hotGripIn, draft, cursorMode, hover, hand, shiftOn, still]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** The whole drawing in view, with a margin (FIT / ZE, 0, a double click of the wheel, the zoom chip). */
   const fitT = (): ViewT => {
@@ -1183,9 +1194,9 @@ export default function CadCanvas({ view, hidden, layersOn, toggles, gridDots = 
   };
   useEffect(() => {
     const key = (e: KeyboardEvent) => keyRef.current(e);
-    window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
-  }, []);
+    ow.addEventListener('keydown', key);
+    return () => ow.removeEventListener('keydown', key);
+  }, [ow]);
 
   const local = (e: React.MouseEvent | React.WheelEvent | React.DragEvent) => {
     const r = over.current!.getBoundingClientRect();

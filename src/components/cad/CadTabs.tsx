@@ -74,7 +74,7 @@ export default function CadTabs({ cad, project, busy, onOpen, onClose, onDetach,
           <div className="dw-menu st-ctx cad-tab-menu" role="menu" aria-label={`Close ${menu.view.file}`} style={{ left: Math.max(8, Math.min(menu.x, ow.innerWidth - 236)), top: menu.y }}>
             {onDetach && <button role="menuitem" autoFocus className="dtw-item" onClick={() => { setMenu(null); onDetach(); }}><SquareArrowOutUpRight size={14} strokeWidth={1.8} aria-hidden />Move to new window</button>}
             {onDock && <button role="menuitem" autoFocus className="dtw-item" onClick={() => { setMenu(null); onDock(); }}><SquareArrowDownLeft size={14} strokeWidth={1.8} aria-hidden />Put back in main window</button>}
-            {(onDetach || onDock) && <div className="dtw-sep" role="separator" />}
+            {(onDetach || onDock) && <hr />}
             <button role="menuitem" autoFocus={!onDetach && !onDock} onClick={() => closeFromMenu([menu.view])}>Close</button>
             <button role="menuitem" disabled={drawings.length < 2} onClick={() => closeFromMenu(drawings.filter((v) => v !== menu.view))}>Close others</button>
             <button role="menuitem" onClick={() => closeFromMenu()}>Close all</button>

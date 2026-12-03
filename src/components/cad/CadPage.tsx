@@ -154,7 +154,7 @@ import { DrawnSelectionPanel, ED_START, EditToolPanel, kindOf, SketchToolbar, ty
 import { arrayPolar, arrayRect, breakAt, chamfer, crossingsOf, edgesFor, explode, extend, extendPiece, fillet, gripMoved, gripsOf, isPath, join, aligned, alignOf, mirrored, offset, scaled, reachesOf, sketchInWindow, stretched, stretchPoints, throughDistance, trim, trimPiece, type Edit } from '../../model/cadEdit';
 import { ArrayPanel, ARL_START, MatchPanel, MATCH_START, SelectionPanel, type ArlSettings, type MatchSettings } from './DeviceEditPanel';
 import { alongLine, arranged, circuitAfter, copyDevices, deleteDevices, editsFor, inWindow, matchDevice, moveDevices, onBoard, placeAlong, renameBoard, replaceDevices, replacements, rotateDevices, toCircuit, typeOf, type DeviceEdit } from '../../model/deviceEdit';
-import { isEl, isInput, isSelect, isTextArea } from '../detached/ownerWindow';
+import { isEl, isInput, isSelect, isTextArea, useOwnerWindow } from '../detached/ownerWindow';
 
 type Pt = [number, number];
 /** What Edit hatch asks of a click: the pattern's origin, an island to keep clear (add) or hatch again (remove), a hatch to copy. */
@@ -393,10 +393,14 @@ const DRAW_TOOLS: CadTool[] = ['point', 'line', 'xline', 'ray', 'pline', 'tray',
 const NO_ALIASES: OwnAliases = {};
 const NO_KEYS: OwnKeys = {};
 
-export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run: calcRun, onSheet, draft = DRAFT_DEFAULTS, autosaveMin = 2, onPrefs, aliases = NO_ALIASES, keys = NO_KEYS, appPrefs, folders, onOutput, onUndo, onRedo, canUndo = false, canRedo = false, undoLabel, redoLabel, onShow }: {
+export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run: calcRun, onSheet, draft = DRAFT_DEFAULTS, autosaveMin = 2, onPrefs, aliases = NO_ALIASES, keys = NO_KEYS, appPrefs, folders, onOutput, onUndo, onRedo, canUndo = false, canRedo = false, undoLabel, redoLabel, onShow, onDetach, onDock }: {
   cad: CadState;
   /** Opens a board's load schedule, the SLD, the riser, the cable schedule or the ELV page (the right-click menus). */
   onShow?: (s: CadShow) => void;
+  /** In the main window: moves Design CAD to a window of its own. */
+  onDetach?: () => void;
+  /** In Design CAD's own window: puts it back in the main window. */
+  onDock?: () => void;
   /** The project's undo and redo (UNDO, REDO and the right-click menu). */
   onUndo?: () => void;
   onRedo?: () => void;
@@ -429,6 +433,7 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
   /** Page setup: the layout's sheet in Sheets. */
   onSheet?: (sheetId: string) => void;
 }) {
+  const ow = useOwnerWindow();
   const paperTool = sheetUi?.setTool;
   const onPlot = (id: string) => void exportDrawingSet(project, setOf(project), calcRun, false, onStatus, [id], false);
   const { view, tool } = cad;
@@ -657,13 +662,13 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
   const [hatchPick, setHatchPick] = useState<'point' | 'select' | 'origin' | 'match'>('point');
   const [stripHost, setStripHost] = useState<HTMLElement | null>(null);
   // After every commit: the ribbon (a sibling) makes or drops its host in the same commit; no change, no re-render.
-  useLayoutEffect(() => { const el = tool === 'hatch' || tool === 'hatchedit' ? document.getElementById('cad-hatch-strip-host') : null; setStripHost((h) => (h === el ? h : el)); }); // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => { const el = tool === 'hatch' || tool === 'hatchedit' ? ow.document.getElementById('cad-hatch-strip-host') : null; setStripHost((h) => (h === el ? h : el)); }); // eslint-disable-line react-hooks/exhaustive-deps
   // The ribbon may draw its host a moment after this page: look once more on the next frame.
   useEffect(() => {
     if (tool !== 'hatch' && tool !== 'hatchedit') return;
-    const id = requestAnimationFrame(() => setStripHost((h) => { const el = document.getElementById('cad-hatch-strip-host'); return h === el ? h : el; }));
-    return () => cancelAnimationFrame(id);
-  }, [tool]);
+    const id = ow.requestAnimationFrame(() => setStripHost((h) => { const el = ow.document.getElementById('cad-hatch-strip-host'); return h === el ? h : el; }));
+    return () => ow.cancelAnimationFrame(id);
+  }, [tool, ow]);
   const mpNext = useRef<string | null>(null);
   const heNext = useRef<{ ids: string[]; phase: HePhase | null } | null>(null);
   // BOUNDARY: whether islands get their own polylines.
@@ -739,8 +744,8 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
     e.preventDefault();
     const x0 = e.clientX, w0 = dockState.w, sign = dockSide === 'left' ? 1 : -1;
     const move = (ev: PointerEvent) => setDock({ w: Math.max(DOCK_MIN, Math.min(DOCK_MAX, Math.round(w0 + sign * (ev.clientX - x0)))) });
-    const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
-    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
+    const up = () => { ow.removeEventListener('pointermove', move); ow.removeEventListener('pointerup', up); };
+    ow.addEventListener('pointermove', move); ow.addEventListener('pointerup', up);
   };
   const closeNow = (views?: CadView[]) => { setClosing(null); closeAfterSave.current = null; const done = cad.close(views); if (done) onStatus(done); };
   const closeDrawings = (views?: CadView[]) => {
@@ -862,10 +867,10 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
   }, [checkAfter, view, busy, levelSet, floor?.key]); // eslint-disable-line react-hooks/exhaustive-deps -- once the level's drawing is shown
   useEffect(() => {
     if (!levelMenu) return;
-    const off = (e: PointerEvent) => { if (!(e.target as Element | null)?.closest('.cad-menu')) setLevelMenu(null); };
-    window.addEventListener('pointerdown', off, true);
-    return () => window.removeEventListener('pointerdown', off, true);
-  }, [levelMenu]);
+    const off = (e: PointerEvent) => { if (!(e.target as Element | null)?.closest?.('.cad-menu')) setLevelMenu(null); };
+    ow.addEventListener('pointerdown', off, true);
+    return () => ow.removeEventListener('pointerdown', off, true);
+  }, [levelMenu, ow]);
   // Show level below: the plan under the one shown, read like a reference and drawn in grey, lined up by the base points.
   // Kept per computer.
   const [belowOn, setBelowOn] = useState(() => { try { return localStorage.getItem('lvds.cad.levelBelow') === '1'; } catch { return false; } });
@@ -1270,9 +1275,9 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
     if (tool !== 'trim' && tool !== 'extend') return;
     const key = (e: KeyboardEvent) => { if (e.key === 'Shift') setShiftOn(e.type === 'keydown'); };
     const off = () => setShiftOn(false);
-    window.addEventListener('keydown', key); window.addEventListener('keyup', key); window.addEventListener('blur', off);
-    return () => { window.removeEventListener('keydown', key); window.removeEventListener('keyup', key); window.removeEventListener('blur', off); off(); };
-  }, [tool]);
+    ow.addEventListener('keydown', key); ow.addEventListener('keyup', key); ow.addEventListener('blur', off);
+    return () => { ow.removeEventListener('keydown', key); ow.removeEventListener('keyup', key); ow.removeEventListener('blur', off); off(); };
+  }, [tool, ow]);
   const change = (next: Project, message: string, keep = false) => {
     // A hatch that lost its boundary in this change says so.
     const lost = view ? lostAssociation(sketchOf(project, view.file), sketchOf(next, view.file)) : 0;
@@ -1285,13 +1290,13 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
   const xr = useCadRefs({ project, view, tabOf: cad.tabOf, change, say: cad.say });
   // XCOMPARE: the lines removed (the theme's bad colour, red) and added (its ok colour, green) over the references.
   const cmpRefs = useMemo(() => {
-    const tone = (name: string, fallback: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+    const tone = (name: string, fallback: string) => ow.getComputedStyle(ow.document.documentElement).getPropertyValue(name).trim() || fallback;
     const below = belowPlaced ? [{ segs: belowPlaced.segs, segLayers: new Uint16Array(belowPlaced.segs.length / 4), colours: [tone('--mut', 'grey')], fade: 70 }] : [];
     if (!cmp) return below.length ? [...xr.placed, ...below] : xr.placed;
     return [...xr.placed, ...below,
       { segs: cmp.d.removed, segLayers: new Uint16Array(cmp.d.removed.length / 4), colours: [tone('--bad', 'red')], fade: 0 },
       { segs: cmp.d.added, segLayers: new Uint16Array(cmp.d.added.length / 4), colours: [tone('--ok', 'green')], fade: 0 }];
-  }, [xr.placed, cmp, belowPlaced]);
+  }, [xr.placed, cmp, belowPlaced, ow]);
   const snapRef = snapOnce ? (x: number, y: number, r: number) => { const q = xr.snap(x, y, r); return q && q.kind & snapBit ? q : undefined; } : xr.snap;
 
   // Layer palette (LM): the drawing's layer record (current layer, layers added, states), its rows, and the changes made
@@ -5528,16 +5533,16 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
     // A press of the mouse while Space is down pans: then Space is not Enter.
     const press = () => { if (spaceTap.current) spaceTap.current.dragged = true; };
     const blur = () => { spaceTap.current = null; };
-    window.addEventListener('keydown', key);
-    window.addEventListener('keyup', up);
-    window.addEventListener('mousedown', press, true);
-    window.addEventListener('pointerdown', press, true);
-    window.addEventListener('blur', blur);
+    ow.addEventListener('keydown', key);
+    ow.addEventListener('keyup', up);
+    ow.addEventListener('mousedown', press, true);
+    ow.addEventListener('pointerdown', press, true);
+    ow.addEventListener('blur', blur);
     return () => {
-      window.removeEventListener('keydown', key); window.removeEventListener('keyup', up);
-      window.removeEventListener('mousedown', press, true); window.removeEventListener('pointerdown', press, true); window.removeEventListener('blur', blur);
+      ow.removeEventListener('keydown', key); ow.removeEventListener('keyup', up);
+      ow.removeEventListener('mousedown', press, true); ow.removeEventListener('pointerdown', press, true); ow.removeEventListener('blur', blur);
     };
-  }, []);
+  }, [ow]);
 
   // Trim and Extend before the click: the piece the click would cut away, or the length it would add up to the line it
   // meets (with Shift held, the other one). Where the edges cross the line under the cursor, and where its ends would
@@ -6056,7 +6061,7 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
   return (
     <section className="cad" ref={page}>
       {hatchStrip && (stripHost ? createPortal(hatchStrip, stripHost) : <div className="hatch-strip-inline">{hatchStrip}</div>)}
-      <CadTabs cad={cad} project={project} busy={busy} onOpen={openFile} onClose={closeDrawings} />
+      <CadTabs cad={cad} project={project} busy={busy} onOpen={openFile} onClose={closeDrawings} onDetach={onDetach} onDock={onDock} />
       <div className="cad-work" style={{ gridTemplateColumns: workColumns }}>
         {dockSide === 'left' ? dock : info}
         {cad.showBlocks && view && (
