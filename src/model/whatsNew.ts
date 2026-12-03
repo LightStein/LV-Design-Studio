@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.335', date: '2026-12-03',
+    items: [
+      { title: 'Design CAD: Plans from a folder', text: 'Plans from a folder… matches a folder of level drawings to the levels by their names; the level tree marks a level whose folder holds a newer revision.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
     version: '2.333', date: '2026-12-03',
     items: [
       { title: 'Short circuit sketch page removed', text: 'The SC sketch page is gone. A short-circuit-only project on the SLD is planned instead.' }

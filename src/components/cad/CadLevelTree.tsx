@@ -27,8 +27,8 @@ export interface LevelTreeProps {
   busy: boolean;
   canOpen: (file: string) => boolean;
   isOpen: (file: string) => boolean;
-  /** Level in the list that has a newer file in its folder (step 2 of the plan). */
-  status?: (node: LevelNode) => string | undefined;
+  /** The newer revision of a level's plan found in its folder, if any. */
+  newer?: (node: LevelNode) => string | undefined;
   onOpen: (node: LevelNode) => void;
   onLocate: (node: LevelNode) => void;
   onShow: (node: LevelNode, target: PlanTarget) => void;
@@ -46,7 +46,8 @@ export default function CadLevelTree(p: LevelTreeProps) {
     const here = n.key === p.shownKey;
     const inTab = !!n.file && p.isOpen(n.file);
     const canOpen = !!n.file && p.canOpen(n.file);
-    const status = p.status?.(n) ?? (here || inTab ? 'open' : n.file ? (canOpen ? '' : 'Locate…') : 'open…');
+    const newer = p.newer?.(n);
+    const status = newer ? '! newer file in folder' : here || inTab ? 'open' : n.file ? (canOpen ? '' : 'Locate…') : 'open…';
     const unfolded = open.includes(`l:${n.key}`);
     return (
       <div key={n.key} role="listitem" className="cad-lt-lvl">
@@ -55,7 +56,7 @@ export default function CadLevelTree(p: LevelTreeProps) {
           <button className={`cad-lyr${n.file ? '' : ' off'}`} aria-current={here || undefined} disabled={p.busy || (here && !!n.file)}
             title={n.file ? (canOpen ? `Open ${n.file}` : `${n.file}: its folder is not known on this computer. Click to find it`) : `Open a drawing as the plan of ${n.floor.name}`}
             onClick={() => (n.file && !canOpen ? p.onLocate(n) : p.onOpen(n))}>
-            <b>{n.label}</b><span className="m cad-lt-el">{elevationText(n.elevationM)}</span>{n.file ?? 'no plan'}<span className="m">{status}</span>
+            <b>{n.label}</b><span className="m cad-lt-el">{elevationText(n.elevationM)}</span>{n.file ?? 'no plan'}<span className="m" title={newer ? `${newer} is a newer revision of ${n.file}` : undefined}>{status}</span>
           </button>
         </div>
         {unfolded && level(n, here)}

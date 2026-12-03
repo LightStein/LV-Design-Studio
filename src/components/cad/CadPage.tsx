@@ -68,7 +68,9 @@ import { layerStatsOf, objectPath, outlinePoints, planOfView } from '../../model
 import { planDrawings, scheduleSummary, updateSchedules } from '../../model/cadPlanSchedules';
 import { arcPoints, isWired, levelWiring, toggleWiring, wireBoard, wireLevel, type WiringArc } from '../../model/cadWiring';
 import { buildingInfoOf, roomTypesOf } from '../../calc/building';
-import { plansOf, withoutLevelPlan } from '../../model/cadPlans';
+import { plansOf, replacePlan, withoutLevelPlan } from '../../model/cadPlans';
+import { newerInFolder, withFolderPlans } from '../../model/planFolder';
+import PlansFromFolder from './PlansFromFolder';
 import { levelTree, type LevelNode } from '../../model/levelTree';
 import CadLevelTree from './CadLevelTree';
 import type { PlanTarget } from '../../model/planTarget';
@@ -95,7 +97,7 @@ import { lengthBreakdown, pullCadLengths } from '../../model/cadLengths';
 import { LV_ROUTE_LIMITS, planLvRoutes, type LvRoutePlan, type LvRoutePrecision } from '../../model/lvRoutePlanner';
 import { EMERGENCY_ITEMS } from '../../model/cadDevices';
 import { openFor, planLevel, setPlanLevel } from './cadFileMenu';
-import { pathOfPlan, type CadExport, type SavedCopy } from './cadState';
+import { pathOfPlan, rememberPath, type CadExport, type SavedCopy } from './cadState';
 import CadOptions from './CadOptions';
 import { keepLibraries } from './cadSettingsFile';
 import type { OptAt } from '../../model/cadOptions';
@@ -860,11 +862,42 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
     window.addEventListener('pointerdown', off, true);
     return () => window.removeEventListener('pointerdown', off, true);
   }, [levelMenu]);
+  // Plans from a folder (desktop): the folder chosen, and the levels whose folder holds a newer revision of their plan.
+  const [folderDlg, setFolderDlg] = useState<{ folder: string; files: { file: string; path: string }[] } | null>(null);
+  const chooseFolder = async () => { const r = await window.lvds?.cadFile?.choosePlanFolder?.(); if (r) setFolderDlg(r); };
+  const applyFolder = (rows: { file: string; path: string; floor: Floor }[]) => {
+    const r = withFolderPlans(project, rows);
+    for (const x of rows) rememberPath(project.id, x.file, x.path);
+    change(r.project, `${rows.length} plan${rows.length === 1 ? '' : 's'} set from ${folderDlg?.folder.split(/[\\/]/).filter(Boolean).pop() ?? 'the folder'} · ⌘Z to undo`);
+    setFolderDlg(null);
+  };
+  const [newer, setNewer] = useState<Record<string, { file: string; path: string }>>({});
+  const newerChecked = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    const list = window.lvds?.cadFile?.listFolder;
+    if (!list || newerChecked.current === project.id) return;
+    newerChecked.current = project.id;
+    const folders = new Map<string, string[]>(); // folder → the levels whose plan is in it
+    for (const x of plansOf(project)) {
+      const path = x.file ? pathOfPlan(project.id, x.file) : undefined;
+      if (path) { const dir = path.replace(/[\\/][^\\/]*$/, ''); folders.set(dir, [...(folders.get(dir) ?? []), x.floor.key]); }
+    }
+    void (async () => {
+      const found: Record<string, { file: string; path: string }> = {};
+      for (const [dir, keys] of folders) {
+        const listed = await list(dir).catch(() => null);
+        if (!listed) continue;
+        for (const h of newerInFolder(project, listed.files)) if (keys.includes(h.levelKey)) found[h.levelKey] = { file: h.file, path: listed.files.find((f) => f.file === h.file)!.path };
+      }
+      setNewer(found);
+    })();
+  }, [project.id]); // eslint-disable-line react-hooks/exhaustive-deps -- once per project, when the page opens it
   const levelMenuItems = (n: LevelNode): CtxEntry[] => {
     const path = n.file ? pathOfPlan(project.id, n.file) : undefined;
     return [
       { label: 'Open plan', arg: 'open', off: !n.file || !canOpenPlan(n.file) },
       { label: 'Choose plan…', arg: 'choose' },
+      ...(newer[n.key] ? [{ label: `Replace with ${newer[n.key].file}`, arg: 'newer' } as CtxItem] : []),
       { label: 'Replace plan…', arg: 'replace', off: !n.file },
       { label: 'Remove plan link', arg: 'remove', off: !n.file },
       ...(path && window.lvds?.cadFile?.showInFolder ? [{ label: 'Show in folder', arg: 'folder' } as CtxItem] : []),
@@ -879,6 +912,12 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
     if (x.arg === 'open') openPlan(n.file, n.floor);
     else if (x.arg === 'choose') void openFor(project, cad, change, onStatus, n.floor, undefined, false);
     else if (x.arg === 'replace') void openFor(project, cad, change, onStatus, n.floor, n.file, true);
+    else if (x.arg === 'newer' && newer[n.key]) {
+      const f = newer[n.key], r = replacePlan(project, f.file, n.floor.ref);
+      rememberPath(project.id, f.file, f.path);
+      change(r.project, `${f.file} is the plan of ${n.floor.name}${r.replaced ? ` in place of ${r.replaced} (what you drew moved to it)` : ''} · ⌘Z to undo`);
+      setNewer(({ [n.key]: _gone, ...rest }) => rest);
+    }
     else if (x.arg === 'remove') change(withoutLevelPlan(project, n.floor.ref), `${n.file} is no longer the plan of ${n.floor.name} · ⌘Z to undo`);
     else if (x.arg === 'folder') { const path = n.file ? pathOfPlan(project.id, n.file) : undefined; if (path) void window.lvds?.cadFile?.showInFolder?.(path); }
     else if (x.arg === 'check') checkLevelOf(n);
@@ -2138,7 +2177,7 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
   const [optAt, setOptAt] = useState<OptAt | null>(null);
   const [publishing, setPublishing] = useState(false)
 ;
-  cad.actions.current = { newDrawing: newFile, save: () => void saveNow(), saveDwg: () => startSaveAs('dwg'), saveAs: () => startSaveAs(), exportAs: (k) => void exportAs(k), publish: () => setPublishing(true), settings: (t) => setOptAt(t ?? 'snap'), close: () => { if (view) closeDrawings([view]); }, closeOthers: () => { if (view) closeDrawings(cad.drawings.filter((v) => v !== view)); }, remove: removeSelected, addFound: () => addFound(), schedules: () => schedules(), copyLevels: () => copyLevels(), wireAll: () => wireAll(), layerManager: () => { if (view) setShowLM((v) => !v); else cad.say('LAYER  Open a drawing first.'); }, refs: () => { if (view) setShowXR(true); else cad.say('XREF  Open a drawing first.'); }, layoutCmd: (c) => { if (!layoutCmd(c)) cad.say(`${c}  Open a layout tab first.`); }, command: (t) => run(t), setProps, showOnPlan, reopen: () => { if (last) void load(() => reopenDrawing(last), 'That drawing is no longer where it was. Open it again.'); } };
+  cad.actions.current = { newDrawing: newFile, save: () => void saveNow(), saveDwg: () => startSaveAs('dwg'), saveAs: () => startSaveAs(), exportAs: (k) => void exportAs(k), publish: () => setPublishing(true), settings: (t) => setOptAt(t ?? 'snap'), close: () => { if (view) closeDrawings([view]); }, closeOthers: () => { if (view) closeDrawings(cad.drawings.filter((v) => v !== view)); }, remove: removeSelected, addFound: () => addFound(), schedules: () => schedules(), copyLevels: () => copyLevels(), wireAll: () => wireAll(), layerManager: () => { if (view) setShowLM((v) => !v); else cad.say('LAYER  Open a drawing first.'); }, refs: () => { if (view) setShowXR(true); else cad.say('XREF  Open a drawing first.'); }, layoutCmd: (c) => { if (!layoutCmd(c)) cad.say(`${c}  Open a layout tab first.`); }, command: (t) => run(t), setProps, showOnPlan, plansFromFolder: () => void chooseFolder(), reopen: () => { if (last) void load(() => reopenDrawing(last), 'That drawing is no longer where it was. Open it again.'); } };
   // While the page is not shown the ribbon's actions do nothing (they would work on a project as it was).
   useEffect(() => () => { cad.actions.current = NO_ACTIONS; }, []); // eslint-disable-line react-hooks/exhaustive-deps -- on leaving the page
   // Show on plan: once the target's drawing is the one shown, pick the target and zoom to it.
@@ -5905,12 +5944,12 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
           )}
           {plans.length > 0 && (
             <>
-              <h4>Plans<span className="m">{tree.withPlan} of {tree.total} levels</span></h4>
+              <h4>Plans<span className="m">{tree.withPlan} of {tree.total} levels</span>{window.lvds?.cadFile?.choosePlanFolder && <button className="chip" disabled={busy} title="Match a folder of level drawings to the levels by their names" onClick={() => void chooseFolder()}>Plans from a folder…</button>}</h4>
               <CadLevelTree project={project} tree={tree} shownKey={view && levelSet ? floor?.key : undefined} busy={busy} canOpen={canOpenPlan} isOpen={(f) => !!cad.tabOf(f)}
                 layouts={[...(view?.layouts ?? []).map((l) => ({ id: fileLayoutId(l.name), name: l.name })), ...dwgLayouts.map((l) => ({ id: drawingLayoutId(l.name), name: l.name }))]}
                 toLook={tool === 'check' ? levelCheck?.toLook : undefined}
                 onOpen={(n) => openPlan(n.file, n.floor)} onLocate={(n) => void openFor(project, cad, change, onStatus, n.floor, n.file, true)}
-                onShow={(n, t) => showOnPlan(t)} onLayout={(id) => cad.setLayout(id)} onCheck={checkLevelOf}
+                onShow={(n, t) => showOnPlan(t)} onLayout={(id) => cad.setLayout(id)} onCheck={checkLevelOf} newer={(n) => newer[n.key]?.file}
                 onContext={(n, at) => setLevelMenu({ n, at })} />
               {levelMenu && <CadMenu left={levelMenu.at.x + 4} top={levelMenu.at.y + 4} head={{ icon: 'layers', title: levelMenu.n.label, detail: levelMenu.n.file ?? 'no plan' }} items={levelMenuItems(levelMenu.n)} label="Level menu" onPick={pickLevelMenu} onClose={() => setLevelMenu(null)} />}
             </>
@@ -6181,6 +6220,7 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
         onOpen={pickLayout} onRename={managerActs.rename} onCopy={managerActs.copy} onMove={managerActs.move} onDelete={managerActs.remove} onApplySetup={managerActs.apply} onNew={() => addDrawingLayout(true)} onClose={() => setLayoutDlg(null)} />}
       {layoutDlg === 'scales' && <ScaleListDialog scales={scalesOf(project)} onClose={() => setLayoutDlg(null)} onSave={(list) => change(withScales(project, list), `SCALELISTEDIT  ${list.length} scales in the list · ⌘Z to undo`)} />}
       {publishing && <PublishDialog project={project} run={calcRun} current={sheetL?.id} ticked={layouts.map((x) => x.id)} onClose={() => setPublishing(false)} onChange={(p) => onChange(p, 'Sheets issued · ⌘Z to undo')} onStatus={onStatus} onOpen={(id) => { setPublishing(false); onSheet?.(id); }} />}
+      {folderDlg && <PlansFromFolder project={project} folder={folderDlg.folder} files={folderDlg.files} onApply={applyFolder} onClose={() => setFolderDlg(null)} />}
       {showXR && view && <RefManager file={view.file} level={floor ? floorLabel(project.building, floor) : undefined} x={xr} onAttach={() => void startAttach()} onClip={startClip} onBind={() => { setShowXR(false); const c = copyOf(/^DXF/i.test(view.info.format) ? 'dxf' : 'dwg', true); if (c) void writeCopy({ ...c, path: undefined }, false, false); }} onClose={() => setShowXR(false)} />}
       {xDraft && tool !== 'xattach' && view && (
         <AttachDialog key={`${xDraft.at[0]},${xDraft.at[1]}`} draft={xDraft} level={floor ? floorLabel(project.building, floor) : undefined} units={{ ref: unitName(refGeometry(xDraft.file)?.units), plan: unitName(view.info.units) }}
