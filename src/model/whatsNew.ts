@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.342', date: '2026-12-03',
+    items: [
+      { title: 'Design CAD: blocks with moved attribute text show one grip', text: 'A block of the opened drawing whose attribute text was moved now also shows one grip at its base point; the text stays where it was.' }
+    ]
+  },
+  {
     version: '2.337', date: '2026-12-03',
     items: [
       { title: 'Standby generator: X″d and X′d', text: 'On a board with a standby generator, type its X″d and X′d (%). A set running in parallel, the generator scenario and the changeover breaking capacity use your X″d; blank keeps 15 % and 25 %, so existing projects give the same numbers.' },
