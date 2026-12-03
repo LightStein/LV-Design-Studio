@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { blockable, blockDefsOf, blockNameError, defineBlock, expandAll, expandInsert, explodeInsert, insertedNames, withBlockDef, type CadBlockDef } from './cadBlocks';
+import { attributePlacements, blockable, blockDefsOf, blockNameError, defineBlock, expandAll, expandInsert, explodeInsert, insertedNames, placed, withBlockDef, type CadBlockDef } from './cadBlocks';
+import { shapesOut } from './cadSketch';
 import { sampleProject } from '../data/sampleProject';
 import type { Project, SketchItem } from '../types';
 
@@ -63,5 +64,42 @@ describe('BLOCK', () => {
     const loop: CadBlockDef = { name: 'LOOP', items: [{ id: 'l', kind: 'insert', layer: '0', pts: [[0, 0]], block: 'LOOP' }] };
     expect(expandInsert({ ...ins, block: 'LOOP' }, [loop])).toEqual([]);
     expect(explodeInsert(ins, [inner, outer]).every((x) => !('id' in x))).toBe(true);
+  });
+});
+
+describe('an insert\'s own attribute placement (attrAt)', () => {
+  const def: CadBlockDef = { name: 'TAG', items: [
+    { id: 'c', kind: 'circle', layer: '0', pts: [[0, 0]], r: 10 },
+    { id: 'a1', kind: 'attdef', layer: '0', pts: [[20, 0]], tag: 'NAME', prompt: 'Name', text: 'X', h: 5 }
+  ] };
+  const ins: SketchItem = { id: 'S1', kind: 'insert', layer: 'E', pts: [[100, 100]], block: 'TAG', attrs: { NAME: 'RM-1' }, attrAt: { NAME: { at: [30, 10], h: 8, rot: 0.5, just: 'C' } } };
+  const text = (i: SketchItem) => expandInsert(i, [def]).find((x) => x.kind === 'text')!;
+
+  it('shows and writes the attribute where the insert moved it', () => {
+    expect(text(ins)).toMatchObject({ text: 'RM-1', pts: [[130, 110]], h: 8, rot: 0.5, just: 'C' });
+    const [p] = attributePlacements(ins, [def]);
+    expect(p).toMatchObject({ value: 'RM-1', at: { pts: [[130, 110]], h: 8, rot: 0.5, just: 'C' } });
+    expect(attributePlacements({ ...ins, attrAt: undefined }, [def])[0].at.pts).toEqual([[120, 100]]);
+  });
+  it('a hidden override is not drawn but still written', () => {
+    const hid = { ...ins, attrAt: { NAME: { at: [30, 10] as [number, number], invisible: true } } };
+    expect(expandInsert(hid, [def]).some((x) => x.kind === 'text')).toBe(false);
+    expect(attributePlacements(hid, [def])[0].at.att?.invisible).toBe(true);
+  });
+  it('keeps its place relative to the block when the insert is moved, turned and scaled; explode keeps it too', () => {
+    const turned = placed(ins, 2, Math.PI / 2, [10, 20]);
+    expect(turned.attrAt).toEqual(ins.attrAt);
+    const t = text(turned);
+    // the insert lands at (-190, 220); block point (30, 10) x 2, turned 90 degrees, is (-20, 60) from it
+    expect(t.pts[0][0]).toBeCloseTo(-210, 6);
+    expect(t.pts[0][1]).toBeCloseTo(280, 6);
+    expect(t.h).toBe(16);
+    const [x] = explodeInsert(turned, [def]).filter((q) => q.kind === 'text');
+    expect(x.pts).toEqual(t.pts);
+    expect(x.text).toBe('RM-1');
+  });
+  it('is saved as the insert\'s ATTRIB entity, at the moved place', () => {
+    const [out] = shapesOut([ins], 1, [def]);
+    expect(out.atts![0]).toMatchObject({ kind: 'attdef', tag: 'NAME', text: 'RM-1', pts: [[130, 110]], h: 8, rot: 0.5, just: 'C' });
   });
 });

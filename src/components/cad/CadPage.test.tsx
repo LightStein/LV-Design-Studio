@@ -6892,6 +6892,20 @@ describe('Objects of an opened drawing edit like drawn ones (taken over on the f
     expect(def?.items.map((x) => x.kind)).toEqual(['circle', 'line', 'line', 'attdef']);
   });
 
+  it.each([['RM-TAG', [10500, 3200], [10500, 3550], [['Guest bedroom', 10750, 3200], ['G.06', 10750, 3200]]], ['DB-PANEL', [14250, 600], [14250, 750], [['SMDB-GF', 14500, 600]]]] as const)('the block %s, whose attribute text sits off its definition, is taken over as one insert that keeps the text where it was', async (name, at, edge, texts) => {
+    await begin();
+    await clickAt(edge[0], edge[1]);
+    await command('M');
+    await until(() => onChange.mock.calls.length > 0);
+    expect(items().map((q) => q.kind)).toEqual(['insert']);
+    const ins = items()[0];
+    expect(ins).toMatchObject({ block: name, pts: [at] });
+    expect(ins.attrAt).toBeDefined();
+    const { expandInsert } = await import('../../model/cadBlocks');
+    const shown = expandInsert(ins, project.cadBlockDefs!.find((t) => t.file === F)!.defs).filter((q) => q.kind === 'text');
+    for (const [value, x, y] of texts) expect(shown.some((q) => q.text === value && Math.abs(q.pts[0][0] - x) < 1 && Math.abs(q.pts[0][1] - y) < 1)).toBe(true);
+  });
+
   it('Offset takes a block of the drawing over as its pieces, as before', async () => {
     await begin();
     await clickAt(...LIGHT);
