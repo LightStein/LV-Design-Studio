@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="1048" viewBox="0 0 1120 1048" font-family="Arial, Helvetica, sans-serif">
+<rect width="100%" height="100%" fill="#FFFFFF"/>
+<text x="40" y="30" font-size="17" font-weight="700" fill="#1F3864" text-anchor="start">SAMPLE PROJECT – ISLAND LV NETWORK (DIESEL GENERATION)</text>
+<text x="40" y="50" font-size="11" font-weight="400" fill="#595959" text-anchor="start">Short-circuit single-line diagram · S01 · IEC 60909-0 · values: I"k max / Ik min (kA), scenario A – one generator set</text>
+<rect x="150" y="70" width="640" height="74" rx="6" fill="#E8EFF9" stroke="#2F5597" stroke-width="1.6"/>
+<text x="162" y="90" font-size="12.5" font-weight="700" fill="#1F3864" text-anchor="start">G1   DIESEL GENERATOR 2400 kW / 3000 kVA, 400 V, 50 Hz (island mode)</text>
+<text x="162" y="110" font-size="10.5" font-weight="400" fill="#222" text-anchor="start">x"d 0.15   x'd 0.25   xd 2   ra 0.01 p.u.   cos φ 0.8   AVR ≥ 3 × In for 10 s   In 4330 A</text>
+<text x="162" y="126" font-size="10.5" font-weight="700" fill="#222" text-anchor="start">F0 – generator terminals:  I"k 31.40 kA   ip 80.9 kA   Ik min 12.34 kA</text>
+<line x1="470" y1="144" x2="470" y2="185" stroke="#2F5597" stroke-width="2"/>
+<polygon points="465,184 475,184 470,192" fill="#2F5597"/>
+<text x="484" y="166" font-size="11" font-weight="700" fill="#1F3864" text-anchor="start">W0   6 m Copper busduct 5000 A</text>
+<text x="484" y="180" font-size="9.5" font-weight="400" fill="#595959" text-anchor="start">r 0.008 / x 0.011 mΩ/m – at 400 V, not reduced by the voltage ratio</text>
+<rect x="150" y="192" width="640" height="74" rx="6" fill="#E8EFF9" stroke="#2F5597" stroke-width="1.6"/>
+<text x="162" y="212" font-size="12.5" font-weight="700" fill="#1F3864" text-anchor="start">TU1   STEP-UP TRANSFORMER 0.4/11 kV, 3150 kVA, Dyn11</text>
+<text x="162" y="232" font-size="10.5" font-weight="400" fill="#222" text-anchor="start">uk 6 %   Pk 28 kW (75 °C)   Z 3.05 mΩ referred to 400 V</text>
+<text x="162" y="248" font-size="10.5" font-weight="700" fill="#222" text-anchor="start">F0A – 11 kV bus (referred to 400 V):  I"k 22.40 kA   Ik min 10.51 kA   (actual at 11 kV: 0.814 kA)</text>
+<line x1="470" y1="266" x2="470" y2="307" stroke="#2F5597" stroke-width="2"/>
+<polygon points="465,306 475,306 470,314" fill="#2F5597"/>
+<text x="484" y="288" font-size="11" font-weight="700" fill="#1F3864" text-anchor="start">C1   6 m 3 × 1C 240 mm² Cu XLPE, 11 kV</text>
+<text x="484" y="302" font-size="9.5" font-weight="400" fill="#595959" text-anchor="start">referred to 400 V by (0.4/11)²: R 0.60 µΩ, X 0.79 µΩ – negligible</text>
+<rect x="150" y="314" width="640" height="104" rx="6" fill="#E8EFF9" stroke="#2F5597" stroke-width="1.6"/>
+<text x="162" y="334" font-size="12.5" font-weight="700" fill="#1F3864" text-anchor="start">T1 + LVB-01   TRANSFORMER 11/0.4 kV, 1000 kVA, Dyn11  ·  SUBSTATION LV BOARD</text>
+<text x="162" y="354" font-size="10.5" font-weight="400" fill="#222" text-anchor="start">uk 6 %   Pk 11 kW (75 °C)   P0 1.5 kW   In 1443 A   Z 9.60 mΩ</text>
+<text x="162" y="370" font-size="10.5" font-weight="400" fill="#222" text-anchor="start">Q1 incomer: ACB, electronic LSI 1600 A, Icu 50 kA, Isd = 3 × In, tsd 0.3 s, Ii OFF</text>
+<text x="162" y="386" font-size="10.5" font-weight="400" fill="#222" text-anchor="start">Q2 feeder to DB-01: MCCB, thermal-magnetic 250 A, Icu 36 kA, Ii = 10 × In</text>
+<text x="162" y="402" font-size="10.5" font-weight="700" fill="#222" text-anchor="start">F1 – LV busbar:  I"k max 11.91 kA   ip 28.8 kA   Ik min 7.21 kA</text>
+<line x1="470" y1="418" x2="470" y2="475" stroke="#2F5597" stroke-width="2"/>
+<polygon points="465,474 475,474 470,482" fill="#2F5597"/>
+<circle cx="470" cy="448" r="6" fill="#C00000"/>
+<text x="458" y="444" font-size="10.5" font-weight="700" fill="#C00000" text-anchor="end">F2</text>
+<text x="458" y="458" font-size="10.5" font-weight="700" fill="#C00000" text-anchor="end">10.21 / 6.48 kA</text>
+<text x="484" y="444" font-size="11" font-weight="700" fill="#1F3864" text-anchor="start">C2   37 m  4 × 1C 240 mm²</text>
+<text x="484" y="458" font-size="9.5" font-weight="400" fill="#595959" text-anchor="start">LV feeder, Cu XLPE, x 0.08 mΩ/m</text>
+<rect x="250" y="482" width="440" height="58" rx="6" fill="#E8EFF9" stroke="#2F5597" stroke-width="1.6"/>
+<text x="262" y="502" font-size="12.5" font-weight="700" fill="#1F3864" text-anchor="start">DB-01   LV DISTRIBUTION BOARD (feeder pillar)</text>
+<text x="262" y="522" font-size="10.5" font-weight="400" fill="#222" text-anchor="start">4-pole busbar 400 V   ·   Q3 feeder to MP-01: MCCB, thermal-magnetic 200 A, Icu 25 kA, Ii 2 kA</text>
+<line x1="470" y1="540" x2="470" y2="597" stroke="#2F5597" stroke-width="2"/>
+<polygon points="465,596 475,596 470,604" fill="#2F5597"/>
+<circle cx="470" cy="570" r="6" fill="#C00000"/>
+<text x="458" y="566" font-size="10.5" font-weight="700" fill="#C00000" text-anchor="end">F3</text>
+<text x="458" y="580" font-size="10.5" font-weight="700" fill="#C00000" text-anchor="end">9.51 / 6.16 kA</text>
+<text x="484" y="566" font-size="11" font-weight="700" fill="#1F3864" text-anchor="start">C3   16 m  4C 150 mm²</text>
+<text x="484" y="580" font-size="9.5" font-weight="400" fill="#595959" text-anchor="start">Branch to the main panel</text>
+<rect x="200" y="604" width="540" height="74" rx="6" fill="#E8EFF9" stroke="#2F5597" stroke-width="1.6"/>
+<text x="212" y="624" font-size="12.5" font-weight="700" fill="#1F3864" text-anchor="start">MP-01   MAIN LV PANEL</text>
+<text x="212" y="644" font-size="10.5" font-weight="400" fill="#222" text-anchor="start">Design load 85.0 kW (Σ SDB × 0.9), cos φ 0.88, Ib 139 A   ·   fed by Q3 200 A</text>
+<text x="212" y="660" font-size="10.5" font-weight="700" fill="#222" text-anchor="start">I"k max 9.51 kA   ip 19.2 kA   Ik min 6.16 kA   (two sets: 12.00 kA)</text>
+<line x1="470" y1="678" x2="470" y2="704" stroke="#2F5597" stroke-width="2"/>
+<line x1="140" y1="704" x2="920" y2="704" stroke="#2F5597" stroke-width="2"/>
+<line x1="140" y1="704" x2="140" y2="731" stroke="#2F5597" stroke-width="2"/>
+<polygon points="135,730 145,730 140,738" fill="#2F5597"/>
+<rect x="22" y="738" width="236" height="128" rx="6" fill="#F4F7FC" stroke="#2F5597" stroke-width="1.6"/>
+<text x="34" y="758" font-size="12" font-weight="700" fill="#1F3864" text-anchor="start">F4A   SDB-A</text>
+<text x="34" y="778" font-size="10.5" font-weight="400" fill="#595959" text-anchor="start" font-style="italic">Building A</text>
+<text x="34" y="794" font-size="10.5" font-weight="400" fill="#222" text-anchor="start">C4A: 17 m  4C 10 mm²</text>
+<text x="34" y="810" font-size="10.5" font-weight="400" fill="#222" text-anchor="start">Q4A: 50 A, Icu 20 kA, Ii 500 A</text>
+<text x="34" y="826" font-size="10.5" font-weight="400" fill="#222" text-anchor="start">Load 28.5 kW, Ib 45.7 A</text>
+<text x="34" y="842" font-size="10.5" font-weight="700" fill="#222" text-anchor="start">I"k 5.24 / Ik min 3.69 kA</text>
+<line x1="400" y1="704" x2="400" y2="731" stroke="#2F5597" stroke-width="2"/>
+<polygon points="395,730 405,730 400,738" fill="#2F5597"/>
+<rect x="282" y="738" width="236" height="128" rx="6" fill="#F4F7FC" stroke="#2F5597" stroke-width="1.6"/>
+<text x="294" y="758" font-size="12" font-weight="700" fill="#1F3864" text-anchor="start">F4B   SDB-B</text>
+<text x="294" y="778" font-size="10.5" font-weight="400" fill="#595959" text-anchor="start" font-style="italic">outdoor HVAC unit</text>
+<text x="294" y="794" font-size="10.5" font-weight="400" fill="#222" text-anchor="start">C4B: 9.5 m  4C 10 mm²</text>
+<text x="294" y="810" font-size="10.5" font-weight="400" fill="#222" text-anchor="start">Q4B: 32 A, Icu 20 kA, Ii 320 A</text>
+<text x="294" y="826" font-size="10.5" font-weight="400" fill="#222" text-anchor="start">Load 17.5 kW, Ib 29.7 A</text>
+<text x="294" y="842" font-size="10.5" font-weight="700" fill="#222" text-anchor="start">I"k 6.88 / Ik min 4.71 kA</text>
+<line x1="660" y1="704" x2="660" y2="731" stroke="#2F5597" stroke-width="2"/>
+<polygon points="655,730 665,730 660,738" fill="#2F5597"/>
+<rect x="542" y="738" width="236" height="128" rx="6" fill="#F4F7FC" stroke="#2F5597" stroke-width="1.6"/>
+<text x="554" y="758" font-size="12" font-weight="700" fill="#1F3864" text-anchor="start">F4C   SDB-C</text>
+<text x="554" y="778" font-size="10.5" font-weight="400" fill="#595959" text-anchor="start" font-style="italic">pump station</text>
+<text x="554" y="794" font-size="10.5" font-weight="400" fill="#222" text-anchor="start">C4C: 5.5 m  4C 10 mm²</text>
+<text x="554" y="810" font-size="10.5" font-weight="400" fill="#222" text-anchor="start">Q4C: 40 A, Icu 20 kA, Ii 400 A</text>
+<text x="554" y="826" font-size="10.5" font-weight="400" fill="#222" text-anchor="start">Load 21 kW, Ib 35.7 A</text>
+<text x="554" y="842" font-size="10.5" font-weight="700" fill="#222" text-anchor="start">I"k 8.00 / Ik min 5.35 kA</text>
+<line x1="920" y1="704" x2="920" y2="731" stroke="#2F5597" stroke-width="2"/>
+<polygon points="915,730 925,730 920,738" fill="#2F5597"/>
+<rect x="802" y="738" width="236" height="128" rx="6" fill="#F4F7FC" stroke="#2F5597" stroke-width="1.6"/>
+<text x="814" y="758" font-size="12" font-weight="700" fill="#1F3864" text-anchor="start">F4D   SDB-D</text>
+<text x="814" y="778" font-size="10.5" font-weight="400" fill="#595959" text-anchor="start" font-style="italic">remote building (worst case)</text>
+<text x="814" y="794" font-size="10.5" font-weight="400" fill="#222" text-anchor="start">C4D: 26 m  4C 10 mm²</text>
+<text x="814" y="810" font-size="10.5" font-weight="400" fill="#222" text-anchor="start">Q4D: 50 A, Icu 20 kA, Ii 500 A</text>
+<text x="814" y="826" font-size="10.5" font-weight="400" fill="#222" text-anchor="start">Load 27.5 kW, Ib 44.1 A</text>
+<text x="814" y="842" font-size="10.5" font-weight="700" fill="#222" text-anchor="start">I"k 3.98 / Ik min 2.84 kA</text>
+<line x1="140" y1="866" x2="140" y2="899" stroke="#2F5597" stroke-width="2"/>
+<polygon points="135,898 145,898 140,906" fill="#2F5597"/>
+<rect x="22" y="906" width="236" height="112" rx="6" fill="#F4F7FC" stroke="#2F5597" stroke-width="1.6"/>
+<text x="34" y="926" font-size="12" font-weight="700" fill="#1F3864" text-anchor="start">F5   OUT-A1  furthest outlet</text>
+<text x="34" y="946" font-size="10.5" font-weight="400" fill="#222" text-anchor="start">C5: 26 m  2C + E 2.5 mm²</text>
+<text x="34" y="962" font-size="10.5" font-weight="400" fill="#222" text-anchor="start">Q5: RCBO B20, 30 mA, Icn 10 kA</text>
+<text x="34" y="978" font-size="10.5" font-weight="400" fill="#222" text-anchor="start">Load 3.2 kW (1-ph), Ib 14.6 A</text>
+<text x="34" y="994" font-size="10.5" font-weight="700" fill="#222" text-anchor="start">Ik1 (L-N) 0.38 – 0.53 kA</text>
+<text x="300" y="912" font-size="11" font-weight="700" fill="#C00000" text-anchor="start">Red dots = fault points on the links; board fault values are in the boxes.</text>
+<text x="300" y="932" font-size="10.5" font-weight="400" fill="#595959" text-anchor="start">Scenario A: one generator set.  Scenario B (two sets in parallel): F1 16.21 kA, MP-01 12.00 kA.</text>
+<text x="300" y="948" font-size="10.5" font-weight="400" fill="#595959" text-anchor="start">Maximum: c 1.05, x"d with KG, resistances at 20 °C.  Minimum: c 0.95, generator at 3 × In, resistances × 1.24 (80 °C).</text>
+<text x="300" y="964" font-size="10.5" font-weight="400" fill="#595959" text-anchor="start">All devices pass breaking, making and trip-sensitivity checks; all cables pass the adiabatic check</text>
+<text x="300" y="980" font-size="10.5" font-weight="400" fill="#595959" text-anchor="start">(C5 through the RCBO let-through I²t).  Loads and equipment are illustrative sample data.</text>
+</svg>
