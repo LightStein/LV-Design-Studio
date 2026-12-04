@@ -34,7 +34,7 @@ import { breakerText, cableLines, fireRatedWarning, icuText, incomerReach, incom
 import { earthPitsByDefault, supplyMode, supplyPoint } from '../diagram/supplyPoint';
 import { SourceSym } from '../diagram/sourceSymbol';
 import { cableSizeText, faultCurrentKA, impedanceToBoard, runsOf, sourceAssumed, upstreamVoltageDropPct } from '../calc/electrical';
-import { faultPointDistanceM } from '../calc/faultPoints';
+import { faultPointDistanceM, faultPointResults } from '../calc/faultPoints';
 import { FaultMark } from '../diagram/FaultMark';
 import { MOTOR_START_DIP_LIMIT_PCT, type GeneratorRun, type OutageScenario } from '../calc/scenario';
 import { boardRatio, COLOR_BY, earthRatio, feederRatio, heatColor, supplyOf, supplyTint, SUPPLY_COLOR, SUPPLY_LEGEND, type ColorBy } from '../diagram/heatmap';
@@ -377,6 +377,7 @@ export default function SystemDiagram({
   tool = 'select',
   annotations,
   layers,
+  selectedFaultId,
   cableRefs: cableRefsProp,
   hideLegend = false,
   lod = false,
@@ -430,6 +431,8 @@ export default function SystemDiagram({
   tool?: 'select' | 'pan';
   annotations?: Annotations;
   layers?: ResultLayers;
+  /** The fault mark picked in the fault table of a short circuit study (it gets the selection ring). */
+  selectedFaultId?: string | null;
   /** Cable text as a reference number (legend: CABLE SCHEDULE) and the size only. */
   cableRefs?: boolean;
   /** Leave the symbol legend out (drawing sheets put it in their legend column). */
@@ -544,6 +547,7 @@ export default function SystemDiagram({
     const t: (Tag | false)[] = [
       layers.voltage && a.voltageV !== undefined && { text: `${a.voltageV.toFixed(0)} V · ${a.voltagePct!.toFixed(1)}%`, cls: a.voltageStatus ?? '' },
       layers.fault && a.faultKA !== undefined && { text: `Ik″ ${a.faultKA.toFixed(1)} kA`, cls: 'r-fault' },
+      layers.fault && a.ipKA !== undefined && { text: `ip ${a.ipKA.toFixed(1)} kA`, cls: 'r-fault' },
       layers.pf && a.pf !== undefined && { text: `PF ${a.pf.toFixed(2)}`, cls: 'r-pf' }
     ];
     return t.filter((x): x is Tag => !!x);
@@ -559,6 +563,11 @@ export default function SystemDiagram({
   // Earth pit IDs (E1, E2 …) from the earthing plan, so the SLD and the earthing sheet agree.
   const earthPits = useMemo(() => plannedEarthPits(project), [project]);
   const whole = wholeProject ?? project;
+  // A short circuit study prints each fault mark's Ik″ beside its flag, with the fault layer.
+  const faultIk = useMemo(() => {
+    if (whole.purpose !== 'shortCircuit' || !layers?.fault || !whole.faultPoints?.length) return undefined;
+    return Object.fromEntries(faultPointResults(whole).filter((r) => !r.problem).map((r) => [r.point.id, r.ikKa]));
+  }, [whole, layers?.fault]);
   const stubTies = !!shown && !shown.overview;
   const { layout, earthLead, mvRing, tieStubs } = useMemo(() => sldLayout(project, dewa, cableRefs, earthLift, earthPits, !!layers?.location, whole, stubTies), [project, dewa, cableRefs, earthLift, earthPits, layers?.location, whole, stubTies]);
   // The ring arrangement draws the transformers (and every main board's supply rows) this much lower.
@@ -1416,7 +1425,7 @@ export default function SystemDiagram({
 
         {/* Utility and transformers: the ring arrangement once RMUs or substations are named, else one 11 kV
             line over the transformers (a main board on an authority LV supply has its own source). */}
-        {main && mvRing && <MvRing geom={mvRing} faultPoints={project.faultPoints} rmuTitle={rmuTitle} sourceTitle={(g) => (g ? gridTitle(g) : undefined)}
+        {main && mvRing && <MvRing geom={mvRing} faultPoints={project.faultPoints} faultIk={faultIk} selectedFault={selectedFaultId} rmuTitle={rmuTitle} sourceTitle={(g) => (g ? gridTitle(g) : undefined)}
           onFrameOpen={shown?.overview && onMenu ? (name) => onMenu({ kind: 'substation', name }, 'part', partKey({ kind: 'substation', name })) : undefined} />}
         {main && !mvRing && mvRoots.some((r) => r.board.sourceKva) && (
           <g>
@@ -1807,7 +1816,7 @@ export default function SystemDiagram({
               {dewa && <text x={n.x - (iec ? 12 : 5)} y={y + (iec ? 12 : 13)} textAnchor="end" className="acc-t way-no">{wayNo.get(f.id)}</text>}
               <line x1={n.x} y1={y + 34} x2={n.x} y2={endY} className={`ln ${status !== 'ok' ? status : ''}${cableTypeOf(project, f).fireRated ? ' fr' : ''}${supplyC ? ' screen-c' : ''}`}
                 style={supplyC ? { stroke: supplyC } : feederHeat(f.id) ? { stroke: feederHeat(f.id), strokeWidth: 3.5 } : undefined} />
-              {(project.faultPoints ?? []).filter((p) => p.feederId === f.id).map((p) => <FaultMark key={p.id} point={p} left x={n.x} y={y + 34 + (f.lengthM > 0 ? Math.min(1, Math.max(0, faultPointDistanceM(p, f) / f.lengthM)) : 1) * (endY - y - 34)} />)}
+              {(project.faultPoints ?? []).filter((p) => p.feederId === f.id).map((p) => <FaultMark key={p.id} point={p} left ik={faultIk?.[p.id]} sel={selectedFaultId === p.id} x={n.x} y={y + 34 + (f.lengthM > 0 ? Math.min(1, Math.max(0, faultPointDistanceM(p, f) / f.lengthM)) : 1) * (endY - y - 34)} />)}
               {dewa ? <text className="dev" x={n.x + 10} y={y + 26} data-dxf-max-width={cadDeviceWidth}>{breakerText(f, iec)}</text>
                 : <text className="b" x={n.x + 10} y={y + 30} data-dxf-max-width={cadDeviceWidth}>{f.breakerRatingA} A{(iec ? rcdInSwitch(f) : f.rcdMa) && (sldDevices(f).elcb?.ma ?? f.rcdMa) ? <tspan className="acc-t"> · {iec ? sldDevices(f).elcb?.ma ?? f.rcdMa : f.rcdMa} mA</tspan> : null}</text>}
               <text
@@ -2030,7 +2039,7 @@ export default function SystemDiagram({
               <title>{`${b.id} — double-click to edit`}</title>
               {!n.terminal && <line x1={n.busX1} y1={real.busY} x2={n.busX2} y2={real.busY} className={`bus ${sel ? 'sel' : ''}`}
                 style={boardHeat(b.id) ? { stroke: boardHeat(b.id) } : undefined} />}
-              {(project.faultPoints ?? []).filter((p) => !p.feederId && p.boardId === b.id).map((p, i) => <FaultMark key={p.id} point={p} x={n.busX1 + 14 + i * 80} y={real.busY} />)}
+              {(project.faultPoints ?? []).filter((p) => !p.feederId && p.boardId === b.id).map((p, i) => <FaultMark key={p.id} point={p} ik={faultIk?.[p.id]} sel={selectedFaultId === p.id} x={n.busX1 + 14 + i * 80} y={real.busY} />)}
               {/* Wide invisible band along the busbar, so drops don't need pixel precision. */}
               {onDropItem && <line x1={n.busX1 - 20} y1={real.busY} x2={n.busX2 + 20} y2={real.busY} className="bus-hit" />}
               {!n.terminal && <line x1={n.x} y1={n.busY - 22} x2={n.x} y2={n.busY} className="ln" />}

@@ -53,5 +53,5 @@ export function sanitizeHtml(markup: string): string {
 export function sanitizedSvgFragment(markup: string): DocumentFragment {
   const p = purifier();
   if (!p.isSupported) return document.createDocumentFragment();
-  return p.sanitize(markup, { USE_PROFILES: { svg: true, svgFilters: true }, FORBID_TAGS, FORBID_ATTR, ADD_ATTR: ['data-pit', 'data-bond'], RETURN_DOM_FRAGMENT: true });
+  return p.sanitize(markup, { USE_PROFILES: { svg: true, svgFilters: true }, FORBID_TAGS, FORBID_ATTR, ADD_ATTR: ['data-pit', 'data-bond'], RETURN_DOM_FRAGMENT: true }) ?? document.createDocumentFragment();
 }
