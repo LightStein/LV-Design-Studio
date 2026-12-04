@@ -281,6 +281,7 @@
       "name": "11 kV bus – G1 + W0 + TU1 equivalent",
       "kv": 11,
       "faultKa": 0.8144,
+      "faultKaMin": 0.382,
       "xr": 11.56
     }
   ],

@@ -1,4 +1,4 @@
-import { C_MAX, C_MV, DEFAULT_GRID_XR, DEFAULT_TRANSFORMER_XR, GENERATOR_XD_SUBTRANSIENT_PCT, GENERATOR_XD_TRANSIENT_DEFAULT_PCT, GENERATOR_XR, MOTOR_LOCKED_ROTOR_MULTIPLE, MOTOR_RX, cableImpedance, gridImpedance, transformerImpedance, type Impedance } from './electrical';
+import { C_MAX, C_MV, DEFAULT_GRID_XR, DEFAULT_TRANSFORMER_XR, GENERATOR_XD_SUBTRANSIENT_PCT, GENERATOR_XD_TRANSIENT_DEFAULT_PCT, GENERATOR_XR, MOTOR_LOCKED_ROTOR_MULTIPLE, MOTOR_RX, cableImpedance, gridFaultMvaMin, gridImpedance, gridImpedanceMin, transformerImpedance, type Impedance } from './electrical';
 import { DEFAULT_BASE_MVA, peakFactor, puBase, type PuValue } from './perUnit';
 import type { CableFamily } from './cableFamily';
 
@@ -9,7 +9,8 @@ import type { CableFamily } from './cableFamily';
 
 export interface ScBus { id: string; name: string }
 /** Fault MVA wins; else from the fault current: √3 · kV · kA. */
-export interface ScSource { id: string; busId: string; kv: number; faultMva?: number; faultKa?: number; xr?: number }
+/** A grid source; the minimum level (faultMvaMin, else faultKaMin) is used in the minimum case when given. */
+export interface ScSource { id: string; busId: string; kv: number; faultMva?: number; faultKa?: number; faultMvaMin?: number; faultKaMin?: number; xr?: number }
 export interface ScTransformer { id: string; name: string; fromBusId: string; toBusId: string; kva: number; primaryKv: number; secondaryKv: number; zPct: number; xr?: number; vectorGroup?: string; tapPct?: number }
 export interface ScCable { id: string; fromBusId: string; toBusId: string; csaMm2: number; family: CableFamily; lengthM: number; runs?: number }
 export interface ScGenerator { id: string; name: string; busId: string; kva: number; xdSubPct?: number; xdTransPct?: number; sustainedMultiple?: number; xr?: number }
@@ -25,6 +26,10 @@ export const SC_MOTOR_PF = 0.85;
 /** Voltage factors for the minimum fault current (IEC 60909-0 Table 1): LV 0.95, MV 1.0. */
 export const C_MIN_LV = 0.95;
 export const C_MIN_MV = 1.0;
+/** Cable resistance in the minimum case, at the conductor temperature at the end of the fault (IEC 60909-0 eq. 34):
+ * R = [1 + 0.004 / K · (θe − 20 °C)] · R20, with θe 80 °C: 1.24. */
+export const MIN_FAULT_CABLE_C = 80;
+export const K_THETA_MIN = 1 + 0.004 * (MIN_FAULT_CABLE_C - 20);
 const SQRT3 = Math.sqrt(3);
 const isLv = (kv: number): boolean => kv <= 1;
 const pos = (v: number | undefined): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
@@ -95,10 +100,12 @@ function build(sketch: ScSketch, mode: ScMode): Network {
   for (const s of sketch.sources) {
     const base = baseAt(s.busId), mva = pos(s.faultMva) ? s.faultMva : pos(s.faultKa) && pos(s.kv) ? SQRT3 * s.kv * s.faultKa : undefined;
     if (!base || !mva) { if (bus(s.busId) !== undefined && pos(s.kv)) warnings.push(`Source ${s.id} has no fault level.`); continue; }
-    const z = gridImpedance({ id: s.id, name: s.id, kv: s.kv, faultMva: mva, xr: s.xr }, 1000 * base.kv);
+    const g = { id: s.id, name: s.id, kv: s.kv, faultMva: mva, faultMvaMin: s.faultMvaMin, faultKaMin: s.faultKaMin, xr: s.xr };
+    const minMva = mode === 'min' ? gridFaultMvaMin(g) : undefined;
+    const z = minMva ? gridImpedanceMin(g, 1000 * base.kv) : gridImpedance(g, 1000 * base.kv);
     if (!z) continue;
     const pu = asPu(z, base.zOhm);
-    element({ id: s.id, kind: 'source', name: `Source ${s.id}`, data: `${n(s.kv)} kV, ${n(mva)} MVA, X/R ${n(pos(s.xr) ? s.xr : DEFAULT_GRID_XR)}`, baseKv: base.kv }, pu);
+    element({ id: s.id, kind: 'source', name: `Source ${s.id}`, data: `${n(s.kv)} kV, ${n(minMva ?? mva)} MVA${minMva ? ' (minimum)' : ''}, X/R ${n(pos(s.xr) ? s.xr : DEFAULT_GRID_XR)}`, baseKv: base.kv }, pu);
     shunt(s.busId, pu);
   }
   for (const t of sketch.transformers) {
@@ -152,6 +159,7 @@ function build(sketch: ScSketch, mode: ScMode): Network {
     if (!base) continue; // no voltage: reported with the bus
     let z: Impedance;
     try { z = cableImpedance(c.csaMm2, c.lengthM, c.runs ?? 1, c.family); } catch { warnings.push(`Cable ${c.id}: no cable data for ${c.csaMm2} mm².`); continue; }
+    if (mode === 'min') z = { r: z.r * K_THETA_MIN, x: z.x };
     const zPer = asPu(z, base.zOhm);
     element({ id: c.id, kind: 'cable', name: `Cable ${c.id}`, data: `${n(c.csaMm2)} mm², ${n(c.lengthM)} m${c.runs && c.runs > 1 ? `, ${c.runs} runs` : ''}`, baseKv: base.kv }, zPer);
     // Fault points inside the cable split it into chained segments.

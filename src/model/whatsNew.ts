@@ -18,9 +18,27 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.356', date: '2026-12-04',
+    version: '2.357', date: '2026-12-04',
     items: [
       { title: 'A drawing in its own window', text: 'Right-click a drawing\'s tab in Design CAD and choose Move to new window: that drawing opens in a window of its own, so two plans can sit side by side. Close the window, or choose Move to main window on its tab, to bring it back.' }
+    ]
+  },
+  {
+    version: '2.356', date: '2026-12-04',
+    items: [
+      { title: 'Minimum MV fault level', text: 'Each grid source under MV supply and RMUs takes a minimum fault level (Min MVA or kA) beside the maximum. The minimum fault currents per board, the earth fault loops and the network fault study use it, so a weak MV supply no longer gives an overstated minimum. Left blank, the maximum is used as before.' }
+    ]
+  },
+  {
+    version: '2.355', date: '2026-12-04',
+    items: [
+      { title: 'Minimum fault current per board', text: 'The short circuit report and the fault point table now give Ik min beside Ik″ max: c min 0.95, cables at 80 °C, a generator source on its sustained current or X′d, an LV supply on its minimum fault level when typed, and no running motors. An MV source is taken at its fault level, as there is no minimum to type for it yet.' }
+    ]
+  },
+  {
+    version: '2.354', date: '2026-12-04',
+    items: [
+      { title: 'Minimum fault current: cables at 80 °C', text: 'The network fault study now takes cable resistance at 80 °C (1.24 × the 20 °C value) for the minimum fault current, as IEC 60909-0 gives, so the minimum at boards fed by long cables is no longer overstated. The maximum still uses 20 °C.' }
     ]
   },
   {

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_FAMILY } from './cableFamily';
 import { faultCurrentKA, impedanceToBoard } from './electrical';
 import { puFaultAt } from './perUnit';
-import { busVoltagesKv, scElements, solveSketch, type ScSketch } from './scSketch';
+import { K_THETA_MIN, busVoltagesKv, scElements, solveSketch, type ScSketch } from './scSketch';
 import type { Board, Feeder, Project } from '../types';
 
 const sketch = (over: Partial<ScSketch> = {}): ScSketch => ({
@@ -115,6 +115,19 @@ describe('minimum fault with a generator', () => {
   });
 });
 
+describe('minimum fault: cable resistance at 80 °C', () => {
+  it('cable R × 1.24 in the minimum case, R20 in the maximum (IEC 60909-0 eq. 34)', () => {
+    expect(K_THETA_MIN).toBeCloseTo(1.24, 10);
+    const s = sketch({ buses: [...sketch().buses, { id: 'SDB', name: 'SDB' }], cables: [cable('C1', 'MDB', 'SDB', { csaMm2: 10, lengthM: 30 })] });
+    const max = scElements(s, 'max').elements.find((e) => e.id === 'C1')!, min = scElements(s, 'min').elements.find((e) => e.id === 'C1')!;
+    expect(min.pu.r / max.pu.r).toBeCloseTo(1.24, 10);
+    expect(min.pu.x).toBeCloseTo(max.pu.x, 12);
+    const sdb = bus(solveSketch(s), 'SDB'), mdb = bus(solveSketch(s), 'MDB');
+    expect(sdb.ikMinKa).toBeLessThan(sdb.ikMaxKa * 0.95 / 1.05); // more than c alone at a cable-fed bus
+    expect(mdb.ikMinKa).toBeCloseTo(mdb.ikMaxKa * 0.95 / 1.05, 6); // no cable: c only
+  });
+});
+
 describe('island network: sustained generator current through two transformers', () => {
   it('3000 kVA set, k 3, X/R 15 → 3150 kVA 6 % → 11 kV → 1000 kVA 6 % → LV: minimum about 7.2 kA (hand 7.21 kA)', () => {
     const s = solveSketch({
@@ -165,5 +178,16 @@ describe('meshes', () => {
     const s = solveSketch(ring);
     expect(bus(s, 'A').ikMaxKa).toBeGreaterThan(0);
     expect(s.warnings).toEqual([]);
+  });
+});
+
+describe('minimum fault: MV source on its minimum level', () => {
+  it('the minimum case takes the source minimum level at c min 1.0; the maximum is not changed', () => {
+    const plain = solveSketch(sketch()), low = solveSketch(sketch({ sources: [{ id: 'G1', busId: 'HV', kv: 11, faultMva: 500, faultMvaMin: 200 }] }));
+    // 11 kV: Ik min = c min · Ib / (c min · Sb / Skmin) = Skmin / (√3 · 11).
+    expect(bus(low, 'HV').ikMinKa).toBeCloseTo(200 / (Math.sqrt(3) * 11), 6);
+    expect(bus(low, 'HV').ikMaxKa).toBeCloseTo(bus(plain, 'HV').ikMaxKa, 9);
+    expect(bus(low, 'MDB').ikMinKa).toBeLessThan(bus(plain, 'MDB').ikMinKa);
+    expect(scElements(sketch({ sources: [{ id: 'G1', busId: 'HV', kv: 11, faultMva: 500, faultKaMin: 10 }] }), 'min').elements[0].data).toContain('(minimum)');
   });
 });

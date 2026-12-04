@@ -15,7 +15,7 @@ The app's board-by-board study starts at an MV grid source or at a transformer o
 
 | Sample | In the app | Entered |
 |---|---|---|
-| G1, W0, TU1, C1, 11 kV bus | Grid source "11 kV bus – G1 + W0 + TU1 equivalent" | 11 kV, 0.8144 kA (15.5 MVA), X/R 11.56. B: 1.6289 kA |
+| G1, W0, TU1, C1, 11 kV bus | Grid source "11 kV bus – G1 + W0 + TU1 equivalent" | 11 kV, 0.8144 kA (15.5 MVA), X/R 11.56, minimum 0.382 kA. B: 1.6289 kA, no minimum |
 | T1 | Transformer of LVB-01 | 1000 kVA, 6 %, X/R 5.36 (from Pk 11 kW), Dyn11, 11 kV primary |
 | LVB-01 | Main board (MDB) | Busbar 1600 A. Q1 1600 A incomer |
 | DB-01 | Board (DB) | – |
@@ -81,10 +81,13 @@ Each cause is marked as method, missing element, or units/input.
    - The board study's generator board also has X/R fixed at 10, against 15 from ra 0.01.
    - Effect: F0 is 30.31 kA against 31.40 (−3.5 %). In the sketch, KG accounts for −1.3 % at F1.
 4. **Busduct W0: missing element.** It is left out of the sketch. Effect: +0.35 % at F1.
-5. **Minimum three-phase fault: missing in the board study, method in the sketch.**
-   - The board study has no minimum three-phase current for a board fed from a grid source.
-   - The sketch gives one. Since v2.344 it takes the generator's sustained current as a reactance, with c min applied once, as the hand calculation does. F0 to F2 are within tolerance (F1 7.22 kA against 7.21, +0.2 %), and F3 is +0.7 %.
-   - The SDBs are still high: +4 to +16 %, most at F4D. The app has no factor of 1.24 on the cable and transformer resistances. With it, F4D comes to about 2.8 kA.
+5. **Minimum three-phase fault: c min at MV in the board study, method in the sketch.**
+   - Since v2.355 the board study gives a minimum three-phase current per board (c min, cables at 80 °C). Since v2.356 the grid source has a minimum fault level: scenario A takes 0.382 kA at 11 kV, the hand calculation's F0A minimum, as the maximum equivalent takes its F0A maximum. Scenario B gives no minimum.
+   - F1 to F4D are 1.5 to 3.6 % low, on the safe side. The app turns the minimum level into an impedance with c min 1.0 at MV (IEC 60909-0 Table 1), where the hand calculation uses 0.95: F0A is −5.0 %. Before v2.356 the maximum level was used and the minimum was 6 to 46 % high.
+   - The earth fault loops take the same minimum level and are 2 to 8 % closer to the hand calculation. C4C's protective conductor now passes (9.32 mm² needed for 10 mm²).
+   - The sketch gives one. Since v2.344 it takes the generator's sustained current as a reactance, with c min applied once. Since v2.354 it takes cable resistance at 80 °C (× 1.24). F1 to F3 and F4C are within tolerance (F1 7.22 kA against 7.21).
+   - F4A, F4B and F4D are −0.6 %, on the safe side. The app splits the generator's sustained impedance at X/R 15 (R 1.77 mΩ), where the hand calculation takes R = ra · Zb (0.53 mΩ). There is no ra field.
+   - The app does not apply the factor of 1.24 to transformer resistance. IEC 60909-0 gives it for cables; the hand calculation applies it to every passive resistance. This makes the app up to about 0.4 % higher, partly offsetting the generator resistance.
    - F0A, the 11 kV bus, is +5.6 %. The app uses c min 1.0 above 1 kV (IEC 60909-0 Table 1), where the hand calculation uses 0.95.
    - Before v2.344 the sketch modelled the sustained current as a pure resistance and c min cancelled: F1 was 9.62 kA (+33.5 %), on the unsafe side.
 6. **Scenario B at F0: method, on the expected side.**
@@ -133,7 +136,6 @@ These are listed rather than skipped:
   - Q1 ACB settings (Isd 4800 A, Ii off), Icu and Icm.
   - Cable R and X saved with the project.
 - **Calculations:**
-  - Minimum three-phase fault per board, with c min and the factor of 1.24.
   - Phase-neutral loop, maximum and minimum.
   - Icm ≥ ip.
   - 1.2 sensitivity margin.
