@@ -30,7 +30,7 @@ const okNum = (v: unknown) => v === undefined || v === null || isNum(v);
 
 /** Numeric fields that are drawn or printed. Out-of-range numbers go to the To do list; text in them is refused. */
 const PROJECT_NUM = ['schemaVersion', 'voltageV', 'frequencyHz', 'ambientC', 'vdLimitPct', 'vdTempC', 'groundTempC', 'soilResistivityKmW'];
-const BOARD_NUM = ['sourceKva', 'sourceImpedancePct', 'sourceXr', 'sourcePrimaryKv', 'sourceTapPct', 'ratedCurrentA', 'upsKva', 'mdDemandFactor', 'elcbRatingA', 'elcbSensitivityMa'];
+const BOARD_NUM = ['voltageV', 'sourceKva', 'sourceImpedancePct', 'sourceXr', 'sourcePrimaryKv', 'sourceTapPct', 'ratedCurrentA', 'upsKva', 'mdDemandFactor', 'elcbRatingA', 'elcbSensitivityMa'];
 const FEEDER_NUM = ['loadKw', 'demandFactor', 'powerFactor', 'lengthM', 'cableCsaMm2', 'parallel', 'breakerRatingA', 'breakerIcuKa', 'breakerImMultiple', 'cpcMm2', 'way', 'kvar', 'rcdMa', 'capSteps', 'detunedPct', 'cores'];
 const MARKUP_NUM = ['x', 'y', 'w', 'h', 'x2', 'y2', 'size'];
 const MARKUP_KINDS = new Set(['cloud', 'rect', 'line', 'arrow', 'text', 'callout']);
@@ -89,6 +89,11 @@ export function unsafeReason(raw: Record<string, unknown>): string | undefined {
     if (f.feedsBoardId !== undefined && f.feedsBoardId !== null && typeof f.feedsBoardId !== 'string') return `circuit ${f.id}: "feedsBoardId" is not text`;
     const r = numbers(f, FEEDER_NUM, `circuit ${f.id}`);
     if (r) return r;
+    if (f.inlineTx !== undefined) {
+      if (!isObj(f.inlineTx)) return `circuit ${f.id}: the in-line transformer is not a record`;
+      const rt = numbers(f.inlineTx, ['sourceKva', 'sourceImpedancePct', 'sourceXr', 'sourcePrimaryKv', 'sourceTapPct'], `circuit ${f.id} in-line transformer`);
+      if (rt) return rt;
+    }
   }
 
   // Earth pits: IDs E1, E2 … and the plan's records of the right types.

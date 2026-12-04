@@ -6,6 +6,7 @@ import { isMotor, STARTERS } from '../calc/motor';
 import { applyPreset, canDropPreset, type FeederPreset } from './presets';
 import { fedFromOf } from './designReference';
 import { addFaultPoint, faultPointResult } from '../calc/faultPoints';
+import { addInlineTx } from '../calc/scFromSld';
 
 /** Building the SLD by drag and drop: what each library item does when it
  * is dropped on a busbar, on a feeder, or on the empty canvas. Every drop
@@ -40,6 +41,8 @@ export type ProtectionDevice = 'ACB' | 'MCCB' | 'MCB' | 'ISOL';
 export type PaletteItem =
   | { kind: 'board'; board: BoardKind }
   | { kind: 'transformer' }
+  /** Short circuit study: a transformer on the cable between two boards; the board below takes its secondary voltage. */
+  | { kind: 'inlineTx' }
   | { kind: 'generator'; changeover?: 'ACB' }
   | { kind: 'capacitor' }
   | { kind: 'library'; name: string }
@@ -134,7 +137,10 @@ export const PALETTE: { group: string; entries: PaletteEntry[] }[] = [
   },
   {
     group: 'Cable',
-    entries: [{ item: { kind: 'cable' }, label: 'Cable', title: 'Drop on a feeder to edit its cable (size, cores, length)' }]
+    entries: [
+      { item: { kind: 'cable' }, label: 'Cable', title: 'Drop on a feeder to edit its cable (size, cores, length)' },
+      { item: { kind: 'inlineTx' }, label: 'In-line transformer', title: 'Short circuit study: drop on the cable to a board for a transformer in line; the board below takes its secondary voltage' }
+    ]
   },
   {
     group: 'Loads',
@@ -196,6 +202,10 @@ export function canDrop(project: Project, item: PaletteItem, target: DropTarget)
       return true;
     case 'transformer':
       return target.type === 'canvas' || (target.type === 'bus' && isRoot(project, target.boardId));
+    case 'inlineTx': {
+      const f = target.type === 'feeder' ? project.feeders.find((x) => x.id === target.feederId) : undefined;
+      return project.purpose === 'shortCircuit' && !!f?.feedsBoardId && project.boards.some((b) => b.id === f.feedsBoardId);
+    }
     case 'load':
     case 'library':
     case 'generator':
@@ -232,6 +242,7 @@ export function dropsOn(item: PaletteItem): DropTarget['type'][] {
       return ['bus', 'canvas'];
     case 'device':
     case 'cable':
+    case 'inlineTx':
     case 'starter':
       return ['feeder'];
     case 'faultPoint':
@@ -331,6 +342,14 @@ export function applyDrop(project: Project, item: PaletteItem, target: DropTarge
     const next = { ...project, boards: [...project.boards, board], feeders: [...project.feeders, incomer] };
     const tail = item.board === 'DB' || item.board === 'EDB' ? ' — double-click it to open its load schedule' : '';
     return { project: next, select: { type: 'board', id: board.id }, message: `Added ${board.id} on ${parent} with a ${incomer.breakerRatingA} A breaker and ${incomer.cores}C × ${incomer.cableCsaMm2} mm² cable${tail}` };
+  }
+
+  if (item.kind === 'inlineTx' && target.type === 'feeder') {
+    const f = project.feeders.find((x) => x.id === target.feederId)!;
+    if (f.inlineTx) return { project, select: { type: 'feeder', id: f.id }, message: `${f.id} already has a ${f.inlineTx.sourceKva} kVA transformer in line — edit it in the circuit form (Cable tab)` };
+    const next = addInlineTx(project, f.id)!;
+    const v = next.boards.find((b) => b.id === f.feedsBoardId)?.voltageV;
+    return { project: next, select: { type: 'feeder', id: f.id }, message: `Added a ${next.feeders.find((x) => x.id === f.id)!.inlineTx!.sourceKva} kVA transformer in line on ${f.id}; ${f.feedsBoardId} is now ${v} V — set the ratio and impedance in the circuit form (Cable tab)` };
   }
 
   if (item.kind === 'transformer') {
@@ -581,6 +600,8 @@ export function dropHint(item: PaletteItem): string {
             : `Drop the ${item.board} on a busbar, or on the empty canvas to start from it`;
     case 'transformer':
       return 'Drop a transformer on the empty canvas, or on a main board';
+    case 'inlineTx':
+      return 'Drop the in-line transformer on the cable to a board (short circuit study)';
     case 'load':
     case 'library':
       return 'Drop a load on a busbar';

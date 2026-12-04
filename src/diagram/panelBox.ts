@@ -31,12 +31,15 @@ export function boardSymbolOf(project: Project, b: Board): SymbolId {
  * of their feeder: sub-boards with a panel symbol and no ways of their own on
  * the SLD (final circuits stay on the load schedule; an APFC panel's steps
  * are inside it). A panel feeding other ways keeps its busbar. */
-export const boxedBoardIds = (project: Project) =>
-  new Set(project.boards.filter((b) => {
-    if (!b.upstreamId || isInterlocked(b) || !panelSymbolOf(project, b)) return false;
+export const boxedBoardIds = (project: Project) => {
+  // A board behind a transformer in line (short circuit study) keeps its own busbar, with room on its cable for the transformer.
+  const behindTx = new Set(project.feeders.filter((f) => f.inlineTx && f.feedsBoardId).map((f) => f.feedsBoardId!));
+  return new Set(project.boards.filter((b) => {
+    if (!b.upstreamId || isInterlocked(b) || behindTx.has(b.id) || !panelSymbolOf(project, b)) return false;
     const ways = waysOf(project, b);
     return (ways.length === 0 || capacitorsOnly(ways)) && (isDbBoard(b) || spareWaysOf(b).length === 0);
   }).map((b) => b.id));
+};
 
 /** Boards left off the SLD: those drawn as one box and everything below them. */
 export function hiddenBoardIds(project: Project): Set<string> {

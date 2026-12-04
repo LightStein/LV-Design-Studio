@@ -1,6 +1,7 @@
 import type { FeederResult, Status } from '../calc/electrical';
 import { puFaultAt } from '../calc/perUnit';
 import { boardSummary } from '../calc/summary';
+import { scBoardFault, scNeedsSolver } from '../calc/scFromSld';
 import type { StudyResults } from '../engines/types';
 import type { Project } from '../types';
 
@@ -74,16 +75,18 @@ const peakKa = (project: Project, board: Project['boards'][number], ikKa: number
 export function buildAnnotations(project: Project, results: FeederResult[], engine?: StudyResults): Annotations {
   const limit = project.vdLimitPct;
   const boards: Record<string, BoardAnnotation> = {};
+  const solver = scNeedsSolver(project);
   for (const b of project.boards) {
     const s = boardSummary(project, b);
     const e = engine?.boards?.[b.id];
+    const sc = solver ? scBoardFault(project, b.id) : undefined; // several voltage levels: the sketch solver's fault at the busbar
     const voltagePct = e?.voltagePct ?? s.voltagePct;
     boards[b.id] = {
       voltagePct,
       voltageV: (project.voltageV * voltagePct) / 100,
       voltageStatus: vdStatus(100 - voltagePct, limit),
-      faultKA: e?.faultKA ?? s.faultKA,
-      ...(project.purpose === 'shortCircuit' ? { ipKA: peakKa(project, b, e?.faultKA ?? s.faultKA) } : {}),
+      faultKA: e?.faultKA ?? sc?.ikMaxKa ?? s.faultKA,
+      ...(project.purpose === 'shortCircuit' ? { ipKA: sc ? sc.ipKa : peakKa(project, b, e?.faultKA ?? s.faultKA) } : {}),
       pf: s.demandKva > 0 ? s.powerFactor : undefined
     };
   }

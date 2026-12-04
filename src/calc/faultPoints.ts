@@ -5,6 +5,7 @@ import { feederFamily } from './cableFamily';
 import { earthFaultAtA } from './earthing';
 import { minCableImpedance, minFaultKa, minImpedanceToBoard } from './minFault';
 import { boardOf, feedersOn } from './network';
+import { scFaultPointResult, scNeedsSolver } from './scFromSld';
 import { baseMvaOf, lvBase, peakFactor, puBase, toPu, type PuValue } from './perUnit';
 import type { FaultPoint, Feeder, GridSource, Project } from '../types';
 
@@ -69,6 +70,8 @@ function mvFaultPointResult(project: Project, point: FaultPoint): FaultPointResu
 
 export function faultPointResult(project: Project, point: FaultPoint): FaultPointResult {
   if (point.rmuName || point.txBoardId) return mvFaultPointResult(project, point);
+  // A short circuit study with an in-line transformer or a board at another voltage: the sketch solver reads the whole network.
+  if (scNeedsSolver(project)) return scFaultPointResult(project, point);
   const base = lvBase(project);
   const f = point.feederId ? project.feeders.find((x) => x.id === point.feederId) : undefined;
   const boardId = f ? f.boardId : point.boardId;

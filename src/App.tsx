@@ -108,6 +108,7 @@ import { generatorScenario, transformerOutage, type SupplyMode } from './calc/sc
 import { removeTie, TIE_OPERATION, tieRatings, updateTie } from './model/sldEdit';
 import type { ColorBy } from './diagram/heatmap';
 import { isShortCircuit, SC_FALLBACK_VIEW, SC_TABS, scViewOk } from './model/shortCircuitMode';
+import { setLevelVoltage } from './calc/scFromSld';
 import { applyStartLevel, DEFAULT_START, startOpensMv, type StartChoice } from './model/startLevel';
 import { applyMove, armHint, boardTakes, dropMany, libraryEntries, stayOnBoard, type DropResult, type DropTarget, type MoveItem, type PaletteItem } from './model/sldEdit';
 import { sldMenu, type SldMenuState, type SldTarget } from './model/sldMenu';
@@ -1170,11 +1171,12 @@ export default function App() {
     }
   }
 
-  function saveFeeder(f: Feeder) {
+  function saveFeeder(f: Feeder, level?: { boardId: string; voltageV: number | undefined }) {
     setProject((prev) => {
       const exists = prev.feeders.some((x) => x.id === f.id);
       const feeders = exists ? prev.feeders.map((x) => (x.id === f.id ? f : x)) : [...prev.feeders, f];
-      return { ...prev, feeders };
+      const next = { ...prev, feeders };
+      return level ? setLevelVoltage(next, level.boardId, level.voltageV) : next; // a short circuit study's in-line transformer sets the voltage of the board below
     });
     setSelected(f.id);
     setShowFeederForm(null);
