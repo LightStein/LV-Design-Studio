@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.362', date: '2026-12-04',
+    items: [
+      { title: 'Transformer in line, in any project', text: 'Drop an in-line transformer on a circuit between two boards in a full project too: the fault levels, earth loop and voltage drop at the board below now include it (a delta winding starts a new earth loop). A short circuit study with several voltages can turn into a full project.' }
+    ]
+  },
+  {
     version: '2.360', date: '2026-12-04',
     items: [
       { title: 'Boards at their own voltage', text: 'A board with its own voltage now uses it for its currents, voltage drop, earth loop and fault levels; projects with one voltage give the same results as before.' }
