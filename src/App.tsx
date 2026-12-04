@@ -192,6 +192,7 @@ import type { CadShow } from './components/cad/cadObjectMenus';
 import { isFromWin, isHtmlEl } from './components/detached/ownerWindow';
 import DetachedWindow from './components/detached/DetachedWindow';
 import { openDetachedWindow } from './components/detached/detachedDoc';
+import { overElement, placeAt, type ScreenPoint } from './components/detached/tabDrag';
 import { windowRefusedMessage } from './components/detached/windowPlace';
 import SldTabs, { SLD_TAB_LABEL } from './components/sld/SldTabs';
 type DiagramMode = 'system' | 'board' | 'earthing' | 'riser';
@@ -416,15 +417,17 @@ export default function App() {
     try { if (!w.closed) w.close(); } catch { /* already gone */ }
   };
   /** From a click on a drawing's tab menu: moves it to the window of drawings (opened now, or already open). */
-  function moveOutDrawing(v: CadView) {
+  function moveOutDrawing(v: CadView, at?: ScreenPoint) {
     if (planWinRef.current) { cadDocs.moveToSlot(v, PLAN_SLOT); planWinRef.current.focus(); return; }
-    const w = openDetachedWindow('cadplan');
+    const w = openDetachedWindow('cadplan', window, at && placeAt(at));
     if (!w) { setStatus(windowRefusedMessage()); return; }
     setPlanWin(w);
     cadDocs.moveToSlot(v, PLAN_SLOT);
     setStatus(`${v.file} moved to its own window`);
   }
-  function moveBackDrawing(v: CadView) {
+  /** The tab menu, or a drag (`at`: the drop point on the screen): a drag counts only over the main window's tab row. */
+  function moveBackDrawing(v: CadView, at?: ScreenPoint) {
+    if (at && !overElement(window, window.document.querySelector('.cad-tabs'), at)) return;
     cadDocs.moveToSlot(v, MAIN_SLOT);
     setStatus(`${v.file} is back in the main window`);
   }
@@ -594,9 +597,9 @@ export default function App() {
   /** Closes the window without changing the page shown (another project opens, or the projects list shows). */
   const closeSldWin = () => { const o = sldWinRef.current; if (!o) return; setSldWin(null); try { if (!o.win.closed) o.win.close(); } catch { /* already gone */ } };
   /** From a click: moves an SLD tab to a window of its own. */
-  function detachSld(mode: DiagramMode) {
+  function detachSld(mode: DiagramMode, at?: ScreenPoint) {
     if (sldWinRef.current) { sldWinRef.current.win.focus(); return; }
-    const w = openDetachedWindow('sld');
+    const w = openDetachedWindow('sld', window, at && placeAt(at));
     if (!w) { setStatus(windowRefusedMessage()); return; }
     setSldWin({ win: w, mode });
     if (diagramMode === mode) setDiagramModeState(mode === 'system' ? 'board' : 'system');
@@ -1929,7 +1932,7 @@ export default function App() {
             <ErrorBoundary level="page" resetKey={`${project.id} ${board.id} sld-window`}>
               <section className="stage">
                 <div className="stage-head">
-                  <SldTabs inWindow mode={sldWin.mode} onMode={() => {}} boardId={board.id} mod={MOD} out={sldWin.mode} onDetach={detachSld} onDock={putSldBack} />
+                  <SldTabs inWindow mode={sldWin.mode} onMode={() => {}} boardId={board.id} mod={MOD} out={sldWin.mode} onDetach={detachSld} onDock={putSldBack} onDragBack={(at) => { if (overElement(window, window.document.querySelector('.sld-tabs'), at)) putSldBack(); }} />
                   {sldBar(sldWin.mode, board)}
                 </div>
                 {sldBody(sldWin.mode, board)}

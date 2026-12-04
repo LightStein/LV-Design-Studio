@@ -1,6 +1,8 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { SquareArrowDownLeft, SquareArrowOutUpRight } from 'lucide-react';
 import { useOwnerWindow } from '../detached/ownerWindow';
+import { leavesFrom, type ScreenPoint } from '../detached/tabDrag';
+import { useTabDrag } from '../detached/useTabDrag';
 
 export type SldMode = 'system' | 'board' | 'earthing' | 'riser';
 
@@ -16,16 +18,21 @@ const TIPS = (mod: string): Record<SldMode, string> => ({
 
 /** The row of SLD tabs (System diagram, Board, Earthing, Riser). One tab can run in a window of its own: the main window
  * shows a small mark after it and offers Move to new window on its right-click menu and at the end of the row; that
- * window (`inWindow`) shows the one tab and Put back in main window. `children` sit between the tabs and the button. */
-export default function SldTabs({ mode, onMode, boardId, mod, out, onDetach, onDock, inWindow, children }: {
+ * window (`inWindow`) shows the one tab and Put back in main window. A tab dragged out of the window (or well below the
+ * row) moves to a window of its own; in that window it goes back when dropped on the main window's row (`onDragBack`).
+ * `children` sit between the tabs and the button. */
+export default function SldTabs({ mode, onMode, boardId, mod, out, onDetach, onDock, onDragBack, inWindow, children }: {
   mode: SldMode;
   onMode: (m: SldMode) => void;
   boardId: string;
   mod: string;
   /** The tab that is in a window of its own. */
   out: SldMode | null;
-  onDetach: (m: SldMode) => void;
+  /** Moves the tab to a window of its own (`at`: where it was dropped on the screen, when dragged). */
+  onDetach: (m: SldMode, at?: ScreenPoint) => void;
   onDock: () => void;
+  /** In the tab's own window: the tab was dragged and dropped at this screen point (the caller puts it back over the main row). */
+  onDragBack?: (at: ScreenPoint) => void;
   /** Drawn in the tab's own window: only `mode` shows. */
   inWindow?: boolean;
   children?: ReactNode;
@@ -39,6 +46,11 @@ export default function SldTabs({ mode, onMode, boardId, mod, out, onDetach, onD
     ow.addEventListener('keydown', esc, true);
     return () => ow.removeEventListener('keydown', esc, true);
   }, [menu, ow]);
+  const root = useRef<HTMLDivElement>(null);
+  const drag = useTabDrag<SldMode>(ow, (m, at) => {
+    if (inWindow) onDragBack?.(at);
+    else if (leavesFrom(ow, root.current, at)) onDetach(m, at);
+  });
   const tips = TIPS(mod);
   const label = (m: SldMode) => (m === 'board' && !inWindow ? `Board: ${boardId}` : SLD_TAB_LABEL[m]);
   const modes: SldMode[] = inWindow ? [mode] : ['system', 'board', 'earthing', 'riser'];
@@ -46,10 +58,10 @@ export default function SldTabs({ mode, onMode, boardId, mod, out, onDetach, onD
   const outHere = menu ? out === menu.mode : false;
   const busy = !!out && !inWindow && !outHere;
   return (
-    <div className="sld-tabs" data-doc-id="sld-view-tabs">
+    <div ref={root} className="sld-tabs" data-doc-id="sld-view-tabs">
       <div className="seg" role="tablist" aria-label="Diagram">
         {modes.map((m) => (
-          <button key={m} role="tab" aria-selected={mode === m} className={mode === m ? 'on' : ''} onClick={() => onMode(m)} title={tips[m]}
+          <button key={m} role="tab" aria-selected={mode === m} className={mode === m ? 'on' : ''} onClick={() => onMode(m)} title={tips[m]} onPointerDown={(e) => drag(e, m)}
             onContextMenu={(e) => { e.preventDefault(); setMenu({ mode: m, x: e.clientX, y: e.clientY }); }}>
             {label(m)}{!inWindow && out === m && <SquareArrowOutUpRight size={12} strokeWidth={1.8} aria-label="Open in its own window" style={{ marginLeft: 4, verticalAlign: '-1px' }} />}
           </button>
