@@ -1652,27 +1652,27 @@ export default function Ribbon({ tab, onTab, a, only }: { tab: RibbonTab; onTab:
       </div>}
       {hatching && (
         <div className="ribbon-subtabs">
-          <button type="button" role="tab" aria-selected="true" tabIndex={-1} className="on hatch-strip-tab" title="The Hatch strip is shown while Hatch or Edit hatch runs; Done leaves it">Hatch</button>
+          <button type="button" role="tab" aria-selected="true" tabIndex={-1} className="on hatch-strip-tab" title="The Hatch strip is shown while Hatch or Edit hatch runs; Done leaves it">{tr('Hatch')}</button>
         </div>
       )}
       {tab === 'cad' && !hatching && !cadOut && (!collapsed || peek) && (
         <div className="ribbon-subtabs">
           <div className="ribbon-file" ref={fileRef}>
             <button type="button" className={fileOpen ? 'on' : ''} aria-haspopup="menu" aria-expanded={fileOpen} title="Open, save and close drawings; the level and units of the drawing"
-              onClick={() => { setFileOpen(!fileOpen); setFileList(null); }}><FolderOpen size={14} strokeWidth={1.8} aria-hidden />File<ChevronDown size={12} strokeWidth={1.8} aria-hidden /></button>
+              onClick={() => { setFileOpen(!fileOpen); setFileList(null); }}><FolderOpen size={14} strokeWidth={1.8} aria-hidden />{tr('File')}<ChevronDown size={12} strokeWidth={1.8} aria-hidden /></button>
             {fileOpen && fileMenu()}
           </div>
           <div className="ribbon-subtabs-list" role="tablist" aria-label="Design CAD">
             {cadTabs.map((t, i) => (
               <button key={t.id} id={`ribbon-cad-${t.id}`} role="tab" aria-selected={sub.id === t.id} tabIndex={sub.id === t.id ? 0 : -1} className={sub.id === t.id ? 'on' : ''}
-                onClick={() => pickSub(t)} onKeyDown={(e) => tabKeys(e, i, cadTabs.length, (j) => pickSub(cadTabs[j]))}>{t.label}</button>
+                onClick={() => pickSub(t)} onKeyDown={(e) => tabKeys(e, i, cadTabs.length, (j) => pickSub(cadTabs[j]))}>{tr(t.label)}</button>
             ))}
           </div>
           <span className="sp" />
           {a.cad?.onPanelOrder && <button type="button" className="ribbon-reset-order" disabled={!customPanelOrder}
-            title="Put the Design CAD panels back in the app's order" onClick={() => a.cad?.onPanelOrder?.([])}>Reset order</button>}
+            title="Put the Design CAD panels back in the app's order" onClick={() => a.cad?.onPanelOrder?.([])}>{tr('Reset order')}</button>}
           <label className="ribbon-labels" title="The name of every tool, the small ones too; the names need more room, so the tools take more sub-tabs (also in Preferences → App)">
-            <input type="checkbox" checked={labels} disabled={!a.cad?.onLabels} onChange={(e) => a.cad?.onLabels?.(e.target.checked)} />Show labels
+            <input type="checkbox" checked={labels} disabled={!a.cad?.onLabels} onChange={(e) => a.cad?.onLabels?.(e.target.checked)} />{tr('Show labels')}
           </label>
         </div>
       )}
