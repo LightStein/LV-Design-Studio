@@ -5,7 +5,7 @@ import { act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CadPage from './CadPage';
-import { useCad, type CadState } from './cadState';
+import { useCad, useCadDocs, type CadState } from './cadState';
 import { useSheetUi } from '../sld/sheetUi';
 import type { CadShow } from './cadObjectMenus';
 import '../../engines/cad/cadOps'; // loaded ahead: the engine loads it on demand, which a busy test run can make slow
@@ -39,7 +39,7 @@ beforeEach(() => {
 afterEach(() => { act(() => root.unmount()); document.body.innerHTML = ''; delete (window as { lvds?: unknown }).lvds; });
 
 function Host({ start = villa, show }: { start?: Project; show?: (s: CadShow) => void }) {
-  const cad = useCad('p1');
+  const cad = useCad(useCadDocs('p1'));
   const [p, setP] = useState(start);
   const sheetUi = useSheetUi();
   const [draft, setDraft] = useState(DRAFT_DEFAULTS);

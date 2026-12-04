@@ -3,7 +3,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CadCanvas, { type CadToggles } from './CadCanvas';
-import { useCad, type CadState } from './cadState';
+import { useCad, useCadDocs, type CadState } from './cadState';
 import { SNAP, type CadView } from '../../engines/cad/cadEngine';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -159,7 +159,7 @@ describe('snap answers from the engine', () => {
 
 describe('the open drawing', () => {
   let cad: CadState;
-  function Host() { cad = useCad('p1'); return null; }
+  function Host() { cad = useCad(useCadDocs('p1')); return null; }
 
   const named = (file: string, over: Partial<CadView> = {}) => ({ ...drawing([]), file, ...over }) as CadView;
 

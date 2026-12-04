@@ -171,7 +171,7 @@ import { moveBoard, moveSummary, reorderBoard } from './model/moveBoard';
 const ProjectsDashboard = lazy(() => import('./components/ProjectsDashboard'));
 import { NameDialog, UnsavedDialog } from './components/FileDialogs';
 import type { BoardKind, ProjectStatus } from './types';
-import { rememberedDrawing, useCad, type CadActions } from './components/cad/cadState';
+import { rememberedDrawing, useCad, useCadDocs, type CadActions } from './components/cad/cadState';
 import { draftSettings } from './model/cadDraft';
 import { ownAliases, ownKeys } from './components/cad/cadShortcuts';
 import { cadFileMenu, planLevel } from './components/cad/cadFileMenu';
@@ -370,7 +370,8 @@ export default function App() {
   const [showExport, setShowExport] = useState(false);
   const [showCadLoads, setShowCadLoads] = useState(false);
   // CAD view: the drawings stay open while other pages are shown.
-  const cadS = useCad(project.id);
+  const cadDocs = useCadDocs(project.id);
+  const cadS = useCad(cadDocs, 'a');
   const cadDraft = useMemo(() => draftSettings(prefs.app.cadDraft), [prefs.app.cadDraft]);
   const cadAliases = useMemo(() => ownAliases(prefs.app.cadAliases), [prefs.app.cadAliases]);
   const cadKeys = useMemo(() => ownKeys(prefs.app.cadKeys), [prefs.app.cadKeys]);

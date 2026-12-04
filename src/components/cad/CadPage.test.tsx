@@ -5,7 +5,7 @@ import { act, useState, type ComponentProps } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CadPage from './CadPage';
-import { useCad, type CadState } from './cadState';
+import { useCad, useCadDocs, type CadState } from './cadState';
 import { useSheetUi } from '../sld/sheetUi';
 import { cadFileMenu } from './cadFileMenu';
 import { buildingInfoOf, DEFAULT_ROOM_TYPES } from '../../calc/building';
@@ -74,7 +74,7 @@ afterEach(() => { act(() => root.unmount()); document.body.innerHTML = ''; delet
 
 // Save As keeps the sample drawing's own format (DXF) unless a test passes the format set.
 function Host({ start = villa, show, gripMax, undoLabel, saveFormat = 'own', extra, draft0 }: { start?: Project; show?: (s: CadShow) => void; gripMax?: number; undoLabel?: string; saveFormat?: DraftSettings['saveFormat']; extra?: Partial<ComponentProps<typeof CadPage>>; draft0?: Partial<DraftSettings> }) {
-  const cad = useCad('p1');
+  const cad = useCad(useCadDocs('p1'));
   const [p, setP] = useState(start);
   const sheetUi = useSheetUi();
   const [draft, setDraft] = useState({ ...DRAFT_DEFAULTS, saveFormat, ...(gripMax ? { gripMax } : {}), ...draft0 });
@@ -2011,7 +2011,7 @@ describe('file tabs', () => {
     const status = vi.fn();
     let page: (on: boolean) => void = () => {};
     function Pages({ startOn }: { startOn: boolean }) {
-      const cad = useCad('p1');
+      const cad = useCad(useCadDocs('p1'));
       const [on, setOn] = useState(startOn);
       state = cad;
       page = setOn;
@@ -2973,7 +2973,7 @@ describe('CAD page actions from the ribbon', () => {
   it('a command given while another page showed (the sheets) runs once the page is there', async () => {
     let showPage: (on: boolean) => void = () => {};
     function Later() {
-      const cad = useCad('p1');
+      const cad = useCad(useCadDocs('p1'));
       const [on, setOn] = useState(false);
       const sheetUi = useSheetUi();
       state = cad;
