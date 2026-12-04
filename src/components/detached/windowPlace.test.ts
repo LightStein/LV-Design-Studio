@@ -37,6 +37,10 @@ describe('windowPlace', () => {
     savePlace('cad', { x: -1900, y: 20, w: 1000, h: 700 }, s);
     expect(featuresFor('cad', opener, s)).toBe('width=1000,height=700,left=-1900,top=20');
     expect(featuresFor('sld', opener, s)).toBe('width=1280,height=820,left=140,top=90');
+    expect(featuresFor('cadplan', opener, s)).toBe('width=1280,height=820,left=140,top=90'); // its own place, not the page window's
+    savePlace('cadplan', { x: 10, y: 20, w: 800, h: 600 }, s);
+    expect(featuresFor('cadplan', opener, s)).toBe('width=800,height=600,left=10,top=20');
+    expect(featuresFor('cad', opener, s)).toBe('width=1000,height=700,left=-1900,top=20');
   });
   it('placeOf reads a window, and nothing from a closed or sizeless one', () => {
     expect(placeOf({ closed: false, screenX: 3, screenY: 4, outerWidth: 800, outerHeight: 600 } as Window, true)).toEqual({ x: 3, y: 4, w: 800, h: 600 });

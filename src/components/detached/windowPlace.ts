@@ -1,14 +1,14 @@
 // Where a detached window (Design CAD, an SLD tab) opened last time, kept on this computer (not in the project file).
 // Pure helpers: the storage is passed in so they can be tested without a browser.
 
-export type DetachedKind = 'cad' | 'sld';
+export type DetachedKind = 'cad' | 'cadplan' | 'sld';
 
 /** Screen position and size of a window, in whole pixels: the outer size in the desktop app, the inner size on the web
  * (each reads window.open's width and height that way, so a reopened window keeps its size). */
 export interface WindowPlace { x: number; y: number; w: number; h: number }
 
 const KEY = 'lvds.detachedPlaces';
-const KINDS: DetachedKind[] = ['cad', 'sld'];
+const KINDS: DetachedKind[] = ['cad', 'cadplan', 'sld'];
 const MIN_SIDE = 200;
 
 const sane = (p: unknown): p is WindowPlace => {
