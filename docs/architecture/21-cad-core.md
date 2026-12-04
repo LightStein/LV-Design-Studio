@@ -36,7 +36,7 @@ These fields are defined in `src/types.ts` (:594–620). A DWG is written only w
 | `src/components/cad/cadSettingsFile.ts` | model | `settingsFile`, `readSettingsFile`, `librariesNow`, `keepLibraries`, `settingsSummary` | The Design CAD settings file (Options → General → Your settings): options, typed names, keys, panel order and the four libraries of this computer; everything is checked as it is read. |
 | `src/components/cad/cadShortcuts.ts` | model | `STANDARD_KEYS`, `ownAliases`, `ownKeys`, `chordOf`, `keysOf` | The user's own typed names and keys (Options → Shortcuts & aliases); `cadCommand(c, own)` finds a command by one. |
 | `src/model/cadDraft.ts` (mouse and new-layout keys) | model | `DraftSettings.rightClick`, `wheelPct`, `wheelReverse`, `layoutPaper`, `layoutPortrait`, `layoutSetupOpen`; `RIGHT_CLICKS` | Options → General → Mouse and Plot & publish → A new layout starts with: drafting settings read by `CadCanvas` (wheel, through `wheelAction` in `drawingView.tsx`), `CadFilePaper` (the layout view's wheel, through its `wheel` prop), `contextAt` (right-click) and `addDrawingLayout` (`CadPage.tsx`, with `layoutPaperMm` and `newDrawingLayout`'s paper in `drawingLayouts.ts`). |
-| `src/components/cad/cadState.ts` | store | `useCad`, `CadTool`, `SavedCopy`, `rememberPath`, `pathOfPlan`, `rememberedDrawing`, `markDirty` | Open drawing tabs, tool, toggles, the session-only saved-copy map, and drawing paths in local storage. |
+| `src/components/cad/cadState.ts` | store | `useCadDocs`, `useCad`, `CadTool`, `SavedCopy`, `rememberPath`, `pathOfPlan`, `rememberedDrawing`, `markDirty` | `useCadDocs` keeps the open drawing tabs, changed marks and command log shared by every Design CAD window; `useCad(docs, slot)` keeps one window's tool, toggles and panels. Also the session-only saved-copy map, and drawing paths in local storage. |
 | `src/components/cad/cadFileMenu.ts` | screen | `cadFileMenu`, `planLevel`, `setPlanLevel` | Plans per level, Replace plan, Units menu. |
 | `src/components/cad/cadPrompt.ts`, `CadCommandLine.tsx`, `CadDynInput.tsx` | screen | prompts, command line, dynamic input | Command-line UI. |
 | `src/components/cad/CadDialogs.tsx` | screen | text, dimension and point style dialogs; DIMSTYLE import (:234, `accept=".dxf"` :249) | Style dialogs. The `CadDialog` frame is compact (a label and one value per row), `wide`, or a `form` (Block definition: a narrow label column in every row). A `Row` with `group` holds several controls (a button, boxes, options): they wrap and the row grows (Block definition, Point style's Size, Attribute definition's insertion point). |
@@ -93,7 +93,7 @@ These fields are defined in `src/types.ts` (:594–620). A DWG is written only w
 
 ## 5. User flow — from button click to result
 
-1. **Open.** OPEN or Plans → a level calls `cadFileMenu.openFor`, then `chooseDrawing` or `reopenDrawing` (`cadEngine.ts`). The app starts a worker (`startEngine`), and `engineOps.open` builds a `CadDoc` (Rust `CadDoc::new`): model-space entities become segments, fills, texts and a snap grid. `useCad.open` adds a tab and remembers the path in local storage (`rememberPath`).
+1. **Open.** OPEN or Plans → a level calls `cadFileMenu.openFor`, then `chooseDrawing` or `reopenDrawing` (`cadEngine.ts`). The app starts a worker (`startEngine`), and `engineOps.open` builds a `CadDoc` (Rust `CadDoc::new`): model-space entities become segments, fills, texts and a snap grid. `useCadDocs.open` adds a tab and remembers the path in local storage (`rememberPath`).
 2. **Pick a level and units.** `setPlanLevel` → `withLevelPlan`. Units: `withPlanUnit`. Both go through `change`, so each is one undo step.
 3. **Type a command.** `CadCommandLine` sends the text to `CadPage.run` (:2295). Typed points and options for the tool in use are read first, then layout commands, DRAWORDER, CLAYER, then `cadCommand(c)`. A tool command calls `cad.setTool(tool)`. An action runs `act[action]()`.
 4. **Draw or edit.** Canvas clicks go to `CadPage.click`. Each tool builds a `SketchItem` (via `cadSketch.ts` / `cadAnnotate.ts`) or edits one (`cadEdit.ts`). REVCLOUD's Arc option sets the approximate lobe length before drawing; a selected cloud's Arc length remains editable in Properties. Then `addSketch`, `updateSketch` or `removeSketch` → `change(next, message)` → `onChange` → `setProject(next, { step: true })`, which is one undo step (⌘Z).
@@ -109,7 +109,7 @@ These fields are defined in `src/types.ts` (:594–620). A DWG is written only w
 - 23-cad-sheets-plot-titleblock prints the sketch with block inserts expanded and the printing references (`planLayout.ts:262`, `refFiles.ts` `readSheetRefs`).
 - 24-drawings-sld-sheets uses the same engine for DXF → DWG (`dxfToDwg`).
 - 26-revisions-changes lists every CAD field (`changeClass.ts:36`, `revisions.ts:151`).
-- Engine memory is freed per drawing: a worker per drawing (`cadOps.ts`, `useCad.close`).
+- Engine memory is freed per drawing: a worker per drawing (`cadOps.ts`, `useCadDocs.close`).
 
 
 

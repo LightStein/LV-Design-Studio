@@ -440,7 +440,12 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
   onSheet?: (sheetId: string) => void;
 }) {
   const ow = useOwnerWindow();
-  useEffect(() => { setPickerDocument(ow.document); return () => setPickerDocument(null); }, [ow]); // the web file picker opens in the window shown
+  useEffect(() => { // the web file picker opens in the window shown (the one last focused, with two windows)
+    const set = () => setPickerDocument(ow.document, cad.slot);
+    set();
+    ow.addEventListener('focus', set);
+    return () => { ow.removeEventListener('focus', set); setPickerDocument(null, cad.slot); };
+  }, [ow, cad.slot]);
   const paperTool = sheetUi?.setTool;
   const onPlot = (id: string) => void exportDrawingSet(project, setOf(project), calcRun, false, onStatus, [id], false);
   const { view, tool } = cad;
@@ -771,7 +776,7 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
   // Until a drawing has been open (and with none to reopen), the sample villa is shown — a test aid (SAMPLE_PLANS). Once
   // closed it stays closed.
   useEffect(() => {
-    if (view || cad.sampleDone.current || last || !SAMPLE_PLANS.length) return;
+    if (cad.slot !== 'a' || view || cad.sampleDone.current || last || !SAMPLE_PLANS.length) return; // only the main page offers the sample
     cad.sampleDone.current = true;
     void load(() => sampleDrawing(SAMPLE_PLANS[0].file));
   }, [view]); // eslint-disable-line react-hooks/exhaustive-deps -- once, when the page first shows no drawing

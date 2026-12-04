@@ -265,14 +265,22 @@ function fileLayouts(json: string | undefined, papers: ({ info: string; segs: Fl
 }
 
 /** The document the browser's file picker is made in: the window Design CAD is drawn in (a browser lets a window open
- * a picker only from its own click). The page sets it while it shows. */
-let pickerDoc: Document | null = null;
-export function setPickerDocument(d: Document | null) { pickerDoc = d; }
+ * a picker only from its own click). Each page sets its own while it shows, by its window (`slot`); the one used is that
+ * of the window last set or focused, so a page going away leaves the other window's. */
+const pickerDocs = new Map<string, Document>();
+let pickerSlot: string | null = null;
+export function setPickerDocument(d: Document | null, slot = 'a') {
+  if (d) { pickerDocs.set(slot, d); pickerSlot = slot; return; }
+  pickerDocs.delete(slot);
+  if (pickerSlot === slot) pickerSlot = [...pickerDocs.keys()].pop() ?? null;
+}
+/** The window a file picker opens in now (the page window last focused), or null for the main one. */
+export const pickerDocument = (): Document | null => (pickerSlot ? pickerDocs.get(pickerSlot) ?? null : null);
 
 /** The browser's file picker for one DWG / DXF (or DWT, with `templates`); null when cancelled. */
 function pickFile(templates = false): Promise<File | null> {
   return new Promise((resolve) => {
-    const input = (pickerDoc ?? document).createElement('input');
+    const input = (pickerDocument() ?? document).createElement('input');
     input.type = 'file';
     input.accept = templates ? '.dwg,.dxf,.dwt' : '.dwg,.dxf';
     input.addEventListener('change', () => resolve(input.files?.[0] ?? null), { once: true });

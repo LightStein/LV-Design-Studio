@@ -1,5 +1,5 @@
-/** Where Design CAD's copied objects are kept (src/model/cadClipboard.ts): in memory for every drawing tab of this
- * window, and on the system clipboard when the page may write to it. The desktop app does not let pages read the
+/** Where Design CAD's copied objects are kept (src/model/cadClipboard.ts): in memory for every drawing tab of every
+ * Design CAD window (copy in one, paste in another), and on the system clipboard when the page may write to it. The desktop app does not let pages read the
  * system clipboard, so paste takes the copy in memory, and the system clipboard only when there is none (the web
  * version, copied in another window). */
 

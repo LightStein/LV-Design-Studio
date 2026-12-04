@@ -111,14 +111,22 @@ const MANY_LINES = 1_000_000;
  * from an engine that does not count what it left out. */
 export const shownPart = (info: { segments: number; dropped?: number }): string => (info.dropped ? `${Math.min(99, Math.floor((100 * info.segments) / (info.segments + info.dropped)))} %` : 'part of it');
 
-/** State of the CAD view, kept by the app so the drawings stay open while other pages are shown. */
-export function useCad(projectId: string | undefined) {
+/** The drawings of the project and what belongs to all of them, whichever window shows them (`useCadDocs`). */
+export type CadDocs = ReturnType<typeof useCadDocs>;
+/** Which window of Design CAD a page is: 'a' (the page in the main window, or the whole-page CAD window) or, later, a
+ * window of one drawing. */
+export type CadSlot = string;
+/** What a window hears of the drawings: another tab is shown (its selection ends), a drawing was opened (its view fits). */
+type DocsEvent = 'shown' | 'opened';
+
+/** The drawings open and what is shared by every Design CAD window: the tabs, which drawing changed and where each was
+ * saved, the command log and the devices placed last. Kept by the app so the drawings stay open while other pages are
+ * shown; each window's own state is `useCad(docs, slot)`. */
+export function useCadDocs(projectId: string | undefined) {
   const [tabs, setTabsState] = useState<Tabs>({ open: [], shown: null });
   // The same, as of now: what opens and closes drawings may run between renders.
   const now = useRef(tabs);
   const setTabs = useCallback((next: Tabs) => { now.current = next; setTabsState(next); }, []);
-  const view = tabs.shown;
-  const [toggles, setToggles] = useState<CadToggles>({ snap: false, osnap: true, ortho: false, grid: true, dyn: true, polar: false, otrack: false, lwt: true });
   // Drawings changed since they were last saved (by file name, lower case), and where each was saved this session.
   const [dirty, setDirty] = useState<ReadonlySet<string>>(() => new Set());
   const markDirty = useCallback((file: string, on = true) => setDirty((d) => {
@@ -128,60 +136,32 @@ export function useCad(projectId: string | undefined) {
   }), []);
   const isDirty = useCallback((file: string) => dirty.has(file.toLowerCase()), [dirty]);
   const saved = useRef(new Map<string, SavedCopy>());
-  const [fitKey, setFitKey] = useState(0);
-  const [showLayers, setShowLayers] = useState(true);
-  /** The Blocks palette (INSERT), docked beside the drawing like the layer palette. */
-  const [showBlocks, setShowBlocks] = useState(false);
   const [history, setHistory] = useState<string[]>([]);
-  const [tool, setTool] = useState<CadTool>('none');
-  // Devices: what Add device places, on which circuit / board, the device selected (the level is the plan's: cadPlans).
-  const [device, setDevice] = useState('ltg');
-  /** Fill room (FILL): the ELV device it places — its own choice (the arrow of Fill room, or the palette while FILL runs). */
-  const [fillDevice, setFillDevice] = useState<ElvDeviceType>('smoke-detector');
-  /** The system Coverage shows — its own choice (the arrow of Coverage, or Coverage on a device's menu). */
-  const [coverageSystem, setCoverageSystem] = useState<ElvSystem>('fire-alarm');
   const [recentDevices, setRecentDevices] = useState<string[]>(recentDevicesSaved);
   const usedDevice = useCallback((id: string) => setRecentDevices((list) => {
     const next = withRecentDevice(list, id);
     try { localStorage.setItem(RECENT_DEVICES, JSON.stringify(next)); } catch { /* not remembered */ }
     return next;
   }), []);
-  const [feederId, setFeederId] = useState('');
-  const [boardId, setBoardId] = useState('');
-  const [selected, setSelected] = useState<string | null>(null);
-  const [showDevices, setShowDevices] = useState(true);
-  // Model or a layout (paper space): the layout's sheet id (null = Model), its viewport selected, and the viewport worked in (MS).
-  const [layout, setLayoutState] = useState<string | null>(null);
-  const [vpSel, setVpSel] = useState<string | null>(null);
-  const [msVp, setMsVp] = useState<string | null>(null);
-  const setLayout = useCallback((id: string | null) => { setLayoutState(id); setVpSel(null); setMsVp(null); }, []);
-  /** Cable tray runs: the width drawn, and the tray route (none until the engineer assigns one). */
-  const [tray, setTray] = useState<{ widthMm: number; service: string; route: string }>({ widthMm: 300, service: 'Power', route: '' });
-  /** ELV coverage shown (Level → Coverage) for the system chosen on its arrow. */
-  const [coverage, setCoverage] = useState(false);
-  /** Circuit wiring tags shown on the plan (Wiring → Tags). */
-  const [wireTags, setWireTags] = useState(true);
-  /** The feeder whose cable route is drawn or linked. */
-  const [cableFeeder, setCableFeeder] = useState('');
-  /** The Layer roles table in the side panel (File → Layer roles). */
-  const [showRoles, setShowRoles] = useState(false);
-  /** Save DXF, Delete, Add found rooms, Update schedules and Copy to level (ribbon), set by the page while it is shown. */
-  const actions = useRef<CadActions>(NO_ACTIONS);
-  /** Text being typed for the TEXT tool: where it goes (drawing units). */
-  const [textAt, setTextAt] = useState<[number, number] | null>(null);
-  // A text placed at the next click as it is (a title block field from the Properties palette): its words, height and layer.
-  const [textPreset, setTextPreset] = useState<{ text: string; h: number; layer: string } | null>(null);
-
   const say = useCallback((line: string) => setHistory((h) => [...h.slice(-49), line]), []);
-  // Each open drawing keeps its own engine; closing it gives back that memory.
+  // The windows listening, by slot.
+  const listeners = useRef(new Set<{ slot: CadSlot; fn: (e: DocsEvent) => void }>());
+  const subscribe = useCallback((slot: CadSlot, fn: (e: DocsEvent) => void) => {
+    const l = { slot, fn }; listeners.current.add(l);
+    return () => { listeners.current.delete(l); };
+  }, []);
+  const emit = useCallback((e: DocsEvent) => { for (const l of [...listeners.current]) l.fn(e); }, []);
+  // Each open drawing keeps its own engine; closing it gives back that memory. Only when the store goes (the app), never
+  // when one window does: a window closing leaves the drawings open.
   useEffect(() => () => { for (const d of now.current.open) d.view.close(); now.current = { open: [], shown: null }; }, []);
   /** A drawing has been open, or the sample villa offered, since the app started: it does not come back by itself. */
   const sampleDone = useRef(false);
   const changeTabs = useCallback((next: Tabs) => {
-    if (next.shown !== now.current.shown) { setSelected(null); setTextAt(null); setTextPreset(null); }
+    const shownChanged = next.shown !== now.current.shown;
     setTabs(next);
+    if (shownChanged) emit('shown');
     if (next.shown) remember(projectId, next.shown.path);
-  }, [projectId, setTabs]);
+  }, [projectId, setTabs, emit]);
   /** Shows the tab of an open drawing, as it was left. */
   const show = useCallback((v: CadView) => {
     if (now.current.open.some((d) => d.view === v)) changeTabs({ ...now.current, shown: v });
@@ -207,12 +187,12 @@ export function useCad(projectId: string | undefined) {
     const next = list.filter((d) => !gone.includes(d));
     next.splice(gone.length ? list.indexOf(gone[0]) : next.length, 0, { view: v });
     changeTabs({ open: next, shown: v });
-    setFitKey((k) => k + 1);
+    emit('opened');
     rememberPath(projectId, v.file, v.path);
     say(`Command: OPEN  ${v.file} — ${v.info.format}, ${v.info.layers.length} layers${v.info.truncated ? ` (very large: ${shownPart(v.info)} shown)` : ''}`);
     const lines = next.reduce((n, d) => n + d.view.info.segments, 0);
     if (next.length > 1 && lines > MANY_LINES) say(`${next.length} drawings open use about ${(lines / MANY_LINES).toFixed(1)} GB of memory. Close the ones you do not need (CLOSE).`);
-  }, [projectId, say, show, changeTabs]);
+  }, [projectId, say, show, changeTabs, emit]);
   /** Closes drawings (all of them when none are named), giving back their memory: the tab to the right shows next, else
    * the last one. What was drawn stays in the project, by file name. Returns what was done, for the status line. */
   const close = useCallback((views?: CadView[]) => {
@@ -231,6 +211,55 @@ export function useCad(projectId: string | undefined) {
   /** Another project has been opened: the drawings open are the last one's plans, so none stays. The same project
    * opened again (its version on disk, recovered work) keeps them. */
   const projectOpened = useCallback((id: string | undefined) => { if (id !== projectId) close(); }, [projectId, close]);
+
+  return { projectId, view: tabs.shown, drawings: tabs.open.map((d) => d.view), open, show, close, markDirty, isDirty, dirty, saved, tabOf, projectOpened, sampleDone, history, say, recentDevices, usedDevice, subscribe };
+}
+
+/** State of one window of the CAD view: its tool, panels, selection and choices, on the drawings of `docs`. */
+export function useCad(docs: CadDocs, slot: CadSlot = 'a') {
+  const [toggles, setToggles] = useState<CadToggles>({ snap: false, osnap: true, ortho: false, grid: true, dyn: true, polar: false, otrack: false, lwt: true });
+  const [fitKey, setFitKey] = useState(0);
+  const [showLayers, setShowLayers] = useState(true);
+  /** The Blocks palette (INSERT), docked beside the drawing like the layer palette. */
+  const [showBlocks, setShowBlocks] = useState(false);
+  const [tool, setTool] = useState<CadTool>('none');
+  // Devices: what Add device places, on which circuit / board, the device selected (the level is the plan's: cadPlans).
+  const [device, setDevice] = useState('ltg');
+  /** Fill room (FILL): the ELV device it places — its own choice (the arrow of Fill room, or the palette while FILL runs). */
+  const [fillDevice, setFillDevice] = useState<ElvDeviceType>('smoke-detector');
+  /** The system Coverage shows — its own choice (the arrow of Coverage, or Coverage on a device's menu). */
+  const [coverageSystem, setCoverageSystem] = useState<ElvSystem>('fire-alarm');
+  const [feederId, setFeederId] = useState('');
+  const [boardId, setBoardId] = useState('');
+  const [selected, setSelected] = useState<string | null>(null);
+  const [showDevices, setShowDevices] = useState(true);
+  // Model or a layout (paper space): the layout's sheet id (null = Model), its viewport selected, and the viewport worked in (MS).
+  const [layout, setLayoutState] = useState<string | null>(null);
+  const [vpSel, setVpSel] = useState<string | null>(null);
+  const [msVp, setMsVp] = useState<string | null>(null);
+  const setLayout = useCallback((id: string | null) => { setLayoutState(id); setVpSel(null); setMsVp(null); }, []);
+  /** Cable tray runs: the width drawn, and the tray route (none until the engineer assigns one). */
+  const [tray, setTray] = useState<{ widthMm: number; service: string; route: string }>({ widthMm: 300, service: 'Power', route: '' });
+  /** ELV coverage shown (Level → Coverage) for the system chosen on its arrow. */
+  const [coverage, setCoverage] = useState(false);
+  /** Circuit wiring tags shown on the plan (Wiring → Tags). */
+  const [wireTags, setWireTags] = useState(true);
+  /** The feeder whose cable route is drawn or linked. */
+  const [cableFeeder, setCableFeeder] = useState('');
+  /** The Layer roles table in the side panel (File → Layer roles). */
+  const [showRoles, setShowRoles] = useState(false);
+  /** Save DXF, Delete, Add found rooms, Update schedules and Copy to level (ribbon), set by the page while it is shown. */
+  const actions = useRef<CadActions>(NO_ACTIONS);
+  /** Text being typed for the TEXT tool: where it goes (drawing units). */
+  const [textAt, setTextAt] = useState<[number, number] | null>(null);
+  // A text placed at the next click as it is (a title block field from the Properties palette): its words, height and layer.
+  const [textPreset, setTextPreset] = useState<{ text: string; h: number; layer: string } | null>(null);
+  // Another tab shown ends the selection and the text being typed; a drawing opened fits to the window.
+  const { subscribe } = docs;
+  useEffect(() => subscribe(slot, (e) => {
+    if (e === 'shown') { setSelected(null); setTextAt(null); setTextPreset(null); }
+    else setFitKey((k) => k + 1);
+  }), [subscribe, slot]);
   // ORTHO and POLAR turn each other off, as they ask for different directions.
   const toggle = useCallback((k: keyof CadToggles) => setToggles((t) => ({ ...t, [k]: !t[k], ...(k === 'ortho' && !t.ortho ? { polar: false } : k === 'polar' && !t.polar ? { ortho: false } : {}) })), []);
   // The properties palette shown (Ctrl+1), and the taller command history (F2) or the command list (F1).
@@ -248,7 +277,7 @@ export function useCad(projectId: string | undefined) {
     else { setToggles((t) => ({ ...t, grid: false })); setGridDots(false); }
   };
 
-  return { view, drawings: tabs.open.map((d) => d.view), open, show, close, markDirty, isDirty, dirty, saved, setGridDots, setToggles, tabOf, projectOpened, sampleDone, toggles, toggle, gridDots, textPreset, setTextPreset, cycleGrid, fitKey, fit: () => setFitKey((k) => k + 1), showLayers, setShowLayers, showBlocks, setShowBlocks, history, say, tool, setTool, device, setDevice, fillDevice, setFillDevice, coverageSystem, setCoverageSystem, recentDevices, usedDevice, feederId, setFeederId, boardId, setBoardId, selected, setSelected, showDevices, setShowDevices, tray, setTray, cableFeeder, setCableFeeder, wireTags, setWireTags, coverage, setCoverage, showRoles, setShowRoles, actions, pending, ribbonInfo, setRibbonInfo, showProps, setShowProps, log, setLog, textAt, setTextAt, layout, setLayout, vpSel, setVpSel, msVp, setMsVp };
+  return { ...docs, slot, setGridDots, setToggles, toggles, toggle, gridDots, textPreset, setTextPreset, cycleGrid, fitKey, fit: () => setFitKey((k) => k + 1), showLayers, setShowLayers, showBlocks, setShowBlocks, tool, setTool, device, setDevice, fillDevice, setFillDevice, coverageSystem, setCoverageSystem, feederId, setFeederId, boardId, setBoardId, selected, setSelected, showDevices, setShowDevices, tray, setTray, cableFeeder, setCableFeeder, wireTags, setWireTags, coverage, setCoverage, showRoles, setShowRoles, actions, pending, ribbonInfo, setRibbonInfo, showProps, setShowProps, log, setLog, textAt, setTextAt, layout, setLayout, vpSel, setVpSel, msVp, setMsVp };
 }
 
 export type CadState = ReturnType<typeof useCad>;
