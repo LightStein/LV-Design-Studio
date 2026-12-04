@@ -1,4 +1,5 @@
 import { C_MAX, C_MV, localSources, standbyXdPct, MOTOR_LOCKED_ROTOR_MULTIPLE, cableImpedance, cableSizeText, DEFAULT_GRID_XR, DEFAULT_TRANSFORMER_XR, faultCurrentKA, gridFaultMva, gridImpedance, gridSourceOf, impedanceToBoard, runsOf, supplySourceLevel, transformerImpedance, type Impedance } from './electrical';
+import { boardVoltageV } from './boardVoltage';
 import { transformerPrimaryKv } from './transformerVoltage';
 import { feederFamily } from './cableFamily';
 import { lvSupplied, supplyIncomerFeeder, supplyXr, type Board, type Feeder, type Project } from '../types';
@@ -16,6 +17,8 @@ export interface PuBase { mva: number; kv: number; /** Base current, kA. */ ika:
 export const puBase = (mva: number, kv: number): PuBase => ({ mva, kv, ika: mva / (SQRT3 * kv), zOhm: (kv * kv) / mva });
 /** The base at the project's LV level. */
 export const lvBase = (project: Pick<Project, 'voltageV' | 'baseMva'>): PuBase => puBase(baseMvaOf(project), project.voltageV / 1000);
+/** The base at a board's voltage (its own, else the project's). */
+export const lvBaseAt = (project: Pick<Project, 'voltageV' | 'baseMva' | 'boards'>, boardId: string): PuBase => puBase(baseMvaOf(project), boardVoltageV(project, boardId) / 1000);
 
 export interface PuValue { r: number; x: number; z: number }
 export const toPu = (z: Impedance, base: PuBase): PuValue => ({ r: z.r / base.zOhm, x: z.x / base.zOhm, z: Math.hypot(z.r, z.x) / base.zOhm });
@@ -75,11 +78,11 @@ export function puElements(project: Project, boardIds?: Set<string>): PuElement[
 /** The fault at a board's busbar in per unit: the path impedance, its X/R, Ik″ = c · I_base ÷ Z and the peak ip = κ · √2 · Ik″. */
 export interface PuFault { board: Board; kv: number; pu: PuValue; xr: number; ikKa: number; kappa: number; ipKa: number }
 export function puFaultAt(project: Project, board: Board): PuFault {
-  const base = lvBase(project), z = impedanceToBoard(project, board.id), pu = toPu(z, base);
+  const base = lvBaseAt(project, board.id), z = impedanceToBoard(project, board.id), pu = toPu(z, base);
   const ikKa = pu.z > 0 ? (C_MAX * base.ika) / pu.z : NaN;
   const kappa = peakFactor(pu.r, pu.x);
   return { board, kv: base.kv, pu, xr: pu.r > 0 ? pu.x / pu.r : Infinity, ikKa, kappa, ipKa: kappa * Math.SQRT2 * ikKa };
 }
 
 /** The ohm method's Ik″ at the same busbar, for the identity check. */
-export const ohmFaultKa = (project: Project, board: Board): number => faultCurrentKA(impedanceToBoard(project, board.id), project.voltageV);
+export const ohmFaultKa = (project: Project, board: Board): number => faultCurrentKA(impedanceToBoard(project, board.id), boardVoltageV(project, board.id));

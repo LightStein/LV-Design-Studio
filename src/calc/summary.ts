@@ -1,4 +1,5 @@
 import { faultCurrentKA, impedanceToBoard, sourceAssumed, supplySourceLevel, upstreamVoltageDropPct, type Status } from './electrical';
+import { boardVoltageV } from './boardVoltage';
 import { lvSupplied, settingsOf, type Board, type Feeder, type LoadType, type Project } from '../types';
 import { switchedOnBoard } from './capSwitching';
 import { boardOf, feedersOn, memoized, perProject } from './network';
@@ -111,13 +112,14 @@ export function boardRatedA(board: Board): number | undefined {
 export function supplyAllowedA(project: Project, board: Board): number | undefined {
   if (!lvSupplied(board)) return undefined;
   if (board.supply!.allowedA! > 0) return board.supply!.allowedA;
-  return supplySourceLevel(project, board).basis === 'calculated' ? (board.supply!.ratedKva! * 1000) / (SQRT3 * project.voltageV) : undefined;
+  return supplySourceLevel(project, board).basis === 'calculated' ? (board.supply!.ratedKva! * 1000) / (SQRT3 * boardVoltageV(project, board.id)) : undefined;
 }
 
 export function boardSummary(project: Project, board: Board): BoardSummary {
   const totals = boardTotals(project, board.id);
   const demandKva = Math.hypot(totals.demandKw, totals.demandKvar);
-  const currentA = (demandKva * 1000) / (SQRT3 * project.voltageV);
+  const boardV = boardVoltageV(project, board.id);
+  const currentA = (demandKva * 1000) / (SQRT3 * boardV);
   const ratedA = boardRatedA(board);
   const loadingPct = ratedA ? (currentA / ratedA) * 100 : undefined;
   const voltagePct = 100 - upstreamVoltageDropPct(project, board.id);
@@ -132,8 +134,8 @@ export function boardSummary(project: Project, board: Board): BoardSummary {
     loadingPct,
     loadingStatus: loadingPct === undefined ? undefined : loadingStatus(loadingPct),
     voltagePct,
-    voltageV: (project.voltageV * voltagePct) / 100,
-    faultKA: faultCurrentKA(impedanceToBoard(project, board.id), project.voltageV),
+    voltageV: (boardV * voltagePct) / 100,
+    faultKA: faultCurrentKA(impedanceToBoard(project, board.id), boardV),
     ...(sourceAssumed(project, board.id) && { faultAssumed: true }),
     ...(allowedA !== undefined && { allowedA, allowedLoadingPct: (currentA / allowedA) * 100 }),
     outgoing: feedersOn(project, board.id).length,

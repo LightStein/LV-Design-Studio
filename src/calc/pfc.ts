@@ -1,4 +1,5 @@
 import type { Feeder, Project } from '../types';
+import { boardVoltageV } from './boardVoltage';
 import { settingsOf } from '../types';
 import { boardsInSupplyOrder, boardTotals, loadTypeOf } from './summary';
 import { applyRecommendation, breakerRatings, recommend } from './sizing';
@@ -170,7 +171,7 @@ export function planPfc(project: Project, plan: PfcPlan = pfcPlanOf(project)): P
     : [];
 
   const rows: PfcRow[] = [];
-  const i = (kva: number) => (kva * 1000) / (SQRT3 * project.voltageV);
+  const i = (kva: number, boardId: string) => (kva * 1000) / (SQRT3 * boardVoltageV(project, boardId));
   const existingIn = (boards: Set<string>) => project.feeders.filter((f) => boards.has(f.boardId) && isCap(f)).reduce((s, f) => s + (f.kvar ?? 0), 0);
 
   // Individual capacitors first (fixed, at the load; rounded down so the
@@ -219,15 +220,15 @@ export function planPfc(project: Project, plan: PfcPlan = pfcPlanOf(project)): P
     const kvaBefore = Math.hypot(a.p, a.q + a.downstream);
     const qAfter = a.q - a.bank;
     const kvaAfter = Math.hypot(a.p, qAfter);
-    const bankCurrentA = (a.bank * 1000) / (SQRT3 * project.voltageV);
+    const boardV = boardVoltageV(project, a.boardId), bankCurrentA = (a.bank * 1000) / (SQRT3 * boardV);
     const way = a.bank ? capacitorFeeder(project, a.boardId, 'x', 'x', a.bank, a.steps, a.detuned) : undefined;
     return {
       key: a.key, kind: a.kind, boardId: a.boardId, feederId: a.feederId, label: a.label, remainder: a.remainder,
       demandKw: a.p, demandKvar: a.q + a.downstream, existingKvar: a.existing, downstreamKvar: a.downstream,
       pfBefore: pfOf(a.p, a.q + a.downstream), pfTarget: target, requiredKvar: Math.max(0, a.q - kvarOf(a.p, target)),
       bankKvar: a.bank, steps: a.steps, stepKvar: a.stepKvar, pfAfter: pfOf(a.p, qAfter),
-      kvaBefore, kvaAfter, currentBeforeA: i(kvaBefore), currentAfterA: i(kvaAfter),
-      harmonicPct: a.harmonic * 100, detunedPct: a.detuned, capVoltageV: capVoltage(project.voltageV, a.detuned),
+      kvaBefore, kvaAfter, currentBeforeA: i(kvaBefore, a.boardId), currentAfterA: i(kvaAfter, a.boardId),
+      harmonicPct: a.harmonic * 100, detunedPct: a.detuned, capVoltageV: capVoltage(boardV, a.detuned),
       bankCurrentA, breakerA: way?.breakerRatingA ?? (a.bank ? breakerRatings().find((r) => r >= bankCurrentA * 1.43) : undefined), cable: way ? cableText(way) : undefined,
       notes: a.notes, warn: a.notes.some((n) => /leading|check harmonics/.test(n))
     };

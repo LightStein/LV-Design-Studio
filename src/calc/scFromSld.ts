@@ -1,4 +1,5 @@
 import { C_MV, GENERATOR_XR, gridFaultMva, gridSourceOf, parallelGroup, runsOf, standbyXdPct, supplySourceLevel, DEFAULT_TRANSFORMER_XR } from './electrical';
+import { boardVoltageV } from './boardVoltage';
 import { DEFAULT_FAMILY, feederFamily } from './cableFamily';
 import { isMotor, runningKva, starterOf } from './motor';
 import { baseMvaOf, peakFactor } from './perUnit';
@@ -30,15 +31,7 @@ export function scNeedsSolver(p: Project): boolean {
   return new Set([p.voltageV, ...p.boards.map((b) => b.voltageV).filter(positive)]).size > 1;
 }
 
-/** The voltage of a board, V: its own, else the board above's, else the project's. */
-export function boardVoltageV(project: Project, boardId: string): number {
-  const seen = new Set<string>();
-  for (let b = project.boards.find((x) => x.id === boardId); b && !seen.has(b.id); b = b.upstreamId ? project.boards.find((x) => x.id === b!.upstreamId) : undefined) {
-    seen.add(b.id);
-    if (positive(b.voltageV)) return b.voltageV;
-  }
-  return project.voltageV;
-}
+export { boardVoltageV };
 
 /** The boards below a board through plain cables (an in-line transformer further down starts its own level), the board first. */
 function levelBoards(project: Project, boardId: string): string[] {

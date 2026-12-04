@@ -1,4 +1,5 @@
 import type { Project } from '../types';
+import { boardVoltageV } from './boardVoltage';
 import { summarizeBuilding } from './building';
 import { boardTotals } from './summary';
 import { panelSummary } from './panelDemand';
@@ -178,6 +179,9 @@ export function riserDiversityOf(project: Project, r: BusRiser, tapOffs: number)
   return { value: rule === 'forms' ? 1 : iecDiversity(tapOffs), rule, allBoards };
 }
 
+/** The voltage of a riser, V: its source board's, else the project's. */
+const riserVoltageV = (project: Project, r: BusRiser): number => (r.sourceBoardId ? boardVoltageV(project, r.sourceBoardId) : project.voltageV);
+
 export function sizeRiser(project: Project, r: BusRiser, data: BusbarData = project.busbarData ?? TYPICAL_BUSBAR_DATA): RiserResult {
   const ambientC = r.ambientC ?? project.ambientC;
   // Each floor's load: the board's maximum demand on its MD form (TCL × DF), or the kW entered.
@@ -204,7 +208,8 @@ export function sizeRiser(project: Project, r: BusRiser, data: BusbarData = proj
   const pf = connectedKva > 0 ? P / connectedKva : 1;
   const demandKw = P * diversity;
   const demandKva = connectedKva * diversity;
-  const I = (kva: number) => (kva * 1000) / (SQRT3 * project.voltageV);
+  const vRiser = riserVoltageV(project, r);
+  const I = (kva: number) => (kva * 1000) / (SQRT3 * vRiser);
   const designA = I(demandKva);
   const derate = ambientFactor(ambientC);
   // Ib ≤ In ≤ busway rating × derating (IEC 60364-4-43): size for the feeding breaker.
@@ -214,7 +219,7 @@ export function sizeRiser(project: Project, r: BusRiser, data: BusbarData = proj
   const type = pick(r.material);
   const other: BusMaterial = r.material === 'cu' ? 'al' : 'cu';
   const faultKa = r.sourceBoardId && project.boards.some((b) => b.id === r.sourceBoardId)
-    ? faultCurrentKA(impedanceToBoard(project, r.sourceBoardId), project.voltageV)
+    ? faultCurrentKA(impedanceToBoard(project, r.sourceBoardId), vRiser)
     : undefined;
   const fault = faultKa !== undefined && Number.isFinite(faultKa) ? faultKa : undefined;
   const icwAssumed = fault !== undefined && !!type && sourceAssumed(project, r.sourceBoardId!);
@@ -223,7 +228,7 @@ export function sizeRiser(project: Project, r: BusRiser, data: BusbarData = proj
   // P and signed Q of the tap-offs above it — summed before the apparent power, so floors with
   // different PFs are combined correctly. ΔV% = 100 × 1000 × L × (R·P + X·Q) ÷ U² (R, X in Ω/m).
   const R = type ? type.rMohmPerM / 1000 : 0, X = type ? type.xMohmPerM / 1000 : 0;
-  const drop = (m: number, kw: number, kvar: number) => (100 * 1000 * m * (R * kw + X * kvar)) / (project.voltageV * project.voltageV);
+  const drop = (m: number, kw: number, kvar: number) => (100 * 1000 * m * (R * kw + X * kvar)) / (vRiser * vRiser);
   const levels: { x: typeof floors[number]; level: number; name: string }[] = [];
   let level = r.offsetFloors;
   for (const x of floors) for (let k = 0; k < x.count; k++) levels.push({ x, level: level++, name: x.count > 1 ? `${x.f.name} (${k + 1})` : x.f.name });
@@ -350,7 +355,7 @@ export function riserVd(project: Project, r: BusRiser): RiserVd {
   const upstreamPct = r.sourceBoardId ? upstreamVoltageDropPct(project, r.sourceBoardId) : 0;
   const sinφ = Math.sin(Math.acos(s.pf));
   const z = s.type ? (s.type.rMohmPerM * s.pf + s.type.xMohmPerM * sinφ) / 1000 : 0;
-  const vd = (a: number, m: number) => (SQRT3 * a * z * m / project.voltageV) * 100;
+  const vd = (a: number, m: number) => (SQRT3 * a * z * m / riserVoltageV(project, r)) * 100;
   // The sections and their drops come from sizeRiser (each section's own P and Q); here they are
   // added to the drop upstream of the feeding board.
   const taps = s.sections.slice(1).map((x, i) => ({ name: x.floor ?? '', h: s.sections.slice(1, i + 2).reduce((a, y) => a + y.lengthM, 0) }));

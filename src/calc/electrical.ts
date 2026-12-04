@@ -1,3 +1,4 @@
+import { boardVoltageV } from './boardVoltage';
 import { boardOf, feedersOn, memoized, networkOf, withNetwork } from './network';
 import { recordedPQ } from '../model/existing';
 import { ambientCorrectionFactor, cables, getCable } from './cableTable';
@@ -86,12 +87,12 @@ export function boardDemandKw(project: Project, boardId: string, path = new Set<
  * formula when the board's phases are balanced. */
 export function designCurrentA(feeder: Feeder, project: Project): number {
   if (feeder.feedsBoardId) return incomerBasis(feeder, project).current.a;
-  const u0 = project.voltageV / SQRT3;
+  const v = boardVoltageV(project, feeder.boardId), u0 = v / SQRT3;
   // Capacitor bank: I = Q ÷ (√3 · U), from its kvar rating.
-  if (feeder.kvar) return (feeder.kvar * 1000) / (SQRT3 * project.voltageV);
+  if (feeder.kvar) return (feeder.kvar * 1000) / (SQRT3 * v);
   const demandKw = feeder.loadKw * feeder.demandFactor;
   return feeder.cores >= 3
-    ? (demandKw * 1000) / (SQRT3 * project.voltageV * feeder.powerFactor)
+    ? (demandKw * 1000) / (SQRT3 * v * feeder.powerFactor)
     : (demandKw * 1000) / (u0 * feeder.powerFactor);
 }
 
@@ -104,7 +105,7 @@ export interface PhaseBasis { phase: 'R' | 'Y' | 'B'; a: number; pf: number; sin
  * L × (R·P + X·Q) ÷ (U0 · runs), chosen on its own (it can differ from the current phase).
  * This is a phase-conductor approximation, not a neutral-displacement / unbalanced load flow. */
 export function incomerBasis(feeder: Feeder, project: Project, csaMm2 = feeder.cableCsaMm2, runs = runsOf(feeder)): { phases: PhasePQ; current: PhaseBasis; vd: PhaseBasis & { pct: number }; totalP: number; totalQ: number } {
-  const u0 = project.voltageV / SQRT3;
+  const u0 = boardVoltageV(project, feeder.boardId) / SQRT3;
   const phases = boardPhasePQ(project, feeder.feedsBoardId!);
   const basis = (ph: 'R' | 'Y' | 'B'): PhaseBasis => {
     const { p, q } = phases[ph];
@@ -137,7 +138,7 @@ export const vdEvaluator = (feeder: Feeder, project: Project): ((csaMm2: number,
  * used for the actual cable and for every candidate size (Fix / Optimise, suggestions). */
 export function feederVdPctAt(feeder: Feeder, project: Project, csaMm2: number, runs: number): number {
   if (feeder.feedsBoardId) return incomerBasis(feeder, project, csaMm2, runs).vd.pct;
-  return vdPctFor(designCurrentA(feeder, project), csaMm2, feeder.lengthM, feeder.cores, feeder.powerFactor, project.voltageV, runs, project.vdTempC, feederFamily(project, feeder));
+  return vdPctFor(designCurrentA(feeder, project), csaMm2, feeder.lengthM, feeder.cores, feeder.powerFactor, boardVoltageV(project, feeder.boardId), runs, project.vdTempC, feederFamily(project, feeder));
 }
 
 /** Cable current rating after ambient temperature and grouping derating.
@@ -353,12 +354,12 @@ function gridZ(g: GridSource, c: number, mva: number, voltageV: number): Impedan
 /** Source impedance at a main board with a transformer: the transformers joined by closed couplers in
  * parallel, each in series with its grid source; transformers on one source share its impedance. */
 export function mainSourceImpedance(project: Project, board: Board, grid: (g: GridSource | undefined, voltageV: number) => Impedance | undefined = gridImpedance): Impedance {
-  const group = parallelGroup(project, board.id);
+  const group = parallelGroup(project, board.id), v = boardVoltageV(project, board.id);
   const bySource = new Map<string, { zq?: Impedance; zt: Impedance[] }>();
   for (const b of group.length ? group : [board]) {
     const g = gridSourceOf(project, b);
-    const e = bySource.get(g?.id ?? '') ?? { zq: grid(g, project.voltageV), zt: [] };
-    e.zt.push(transformerImpedance(b.sourceKva!, b.sourceImpedancePct!, project.voltageV, b.sourceXr));
+    const e = bySource.get(g?.id ?? '') ?? { zq: grid(g, v), zt: [] };
+    e.zt.push(transformerImpedance(b.sourceKva!, b.sourceImpedancePct!, v, b.sourceXr));
     bySource.set(g?.id ?? '', e);
   }
   const branches = [...bySource.values()].map((e) => {
@@ -383,7 +384,7 @@ export function cableImpedance(csaMm2: number, lengthM: number, runs = 1, family
 /** Placeholder source impedance (Ω) used where a first board has no transformer data and no supply fault level. */
 export const PLACEHOLDER_SOURCE_Z: Impedance = { r: 0, x: 0.01 };
 /** The fault level (kA) of that placeholder source at the project voltage, as the SLD prints it ("assumed"). */
-export const assumedSourceFaultKa = (project: Pick<Project, 'voltageV'>): number => faultCurrentKA(PLACEHOLDER_SOURCE_Z, project.voltageV);
+export const assumedSourceFaultKa = (project: Pick<Project, 'voltageV'> & Partial<Pick<Project, 'boards'>>, board?: Board): number => faultCurrentKA(PLACEHOLDER_SOURCE_Z, board ? boardVoltageV(project, board.id) : project.voltageV);
 
 export type SourceBasis = 'given' | 'calculated' | 'assumed';
 export interface SourceLevel { basis: SourceBasis; ka: number; z: Impedance; text?: string }
@@ -400,12 +401,12 @@ const positiveNum = (n: number | undefined): n is number => typeof n === 'number
  *   the safe side for the disconnection checks and immaterial for breaking capacity.
  * Limits: one source per first board (no parallel sources); motor contribution is not applied. The minimum fault
  * current of a generator is not this level: see generatorMinSource. */
-export function supplySourceLevel(project: Pick<Project, 'voltageV'>, board: Board): SourceLevel {
+export function supplySourceLevel(project: Pick<Project, 'voltageV'> & Partial<Pick<Project, 'boards'>>, board: Board): SourceLevel {
   const typed = supplyFaultKa(board);
-  if (typed) return { basis: 'given', ka: typed, z: supplyImpedance(typed, project.voltageV, supplyXr(board)) };
+  if (typed) return { basis: 'given', ka: typed, z: supplyImpedance(typed, boardVoltageV(project, board.id), supplyXr(board)) };
   const s = board.supply;
   if (lvSupplied(board) && s && s.fedBy !== 'board' && positiveNum(s.ratedKva)) { // a board outside the project is the source: its own rating is not read
-    const kind = s.kind, v = project.voltageV;
+    const kind = s.kind, v = boardVoltageV(project, board.id);
     const iRated = (s.ratedKva * 1000) / (SQRT3 * v);
     const kva = `${n2(s.ratedKva)} kVA`;
     const machine = kind === 'generator' || (kind === 'wind' && !positiveNum(s.faultMultiple));
@@ -420,7 +421,7 @@ export function supplySourceLevel(project: Pick<Project, 'voltageV'>, board: Boa
       return { basis: 'calculated', ka: (k * iRated) / 1000, z: { r: zAbs, x: 0 }, text: `${kva} · ${n2(k)} × rated` };
     }
   }
-  return { basis: 'assumed', ka: assumedSourceFaultKa(project), z: PLACEHOLDER_SOURCE_Z };
+  return { basis: 'assumed', ka: assumedSourceFaultKa(project, board), z: PLACEHOLDER_SOURCE_Z };
 }
 
 /** Transient reactance X′d of a generator (%), for its minimum fault current; typical for LV diesel sets (the
@@ -434,11 +435,11 @@ export const GENERATOR_XD_TRANSIENT_DEFAULT_PCT = 25;
  *   source's X/R with |Z| = U ÷ (√3 · k · I_rated), which gives c × k × rated at the supply point for the
  *   voltage factor c of the study that asks; or
  * - the transient reactance X′d (typed, or 25 % assumed: `assumed`), with the source's X/R. */
-export function generatorMinSource(project: Pick<Project, 'voltageV'>, board: Board): { z: Impedance; text: string; assumed: boolean } | undefined {
+export function generatorMinSource(project: Pick<Project, 'voltageV'> & Partial<Pick<Project, 'boards'>>, board: Board): { z: Impedance; text: string; assumed: boolean } | undefined {
   const s = board.supply;
   if (supplyFaultKa(board) || !lvSupplied(board) || !s || s.fedBy === 'board' || !positiveNum(s.ratedKva)) return undefined;
   if (!(s.kind === 'generator' || (s.kind === 'wind' && !positiveNum(s.faultMultiple)))) return undefined;
-  const v = project.voltageV, xr = supplyXr(board) ?? GENERATOR_XR;
+  const v = boardVoltageV(project, board.id), xr = supplyXr(board) ?? GENERATOR_XR;
   if (positiveNum(s.sustainedMultiple)) {
     const iRated = (s.ratedKva * 1000) / (SQRT3 * v);
     const r = v / (SQRT3 * s.sustainedMultiple * iRated) / Math.sqrt(1 + xr * xr);
@@ -452,12 +453,12 @@ export function generatorMinSource(project: Pick<Project, 'voltageV'>, board: Bo
 /** The source impedance of a board's standby set running alone, for its minimum fault current: X′d (typed in
  * the standby fields, or 25 % assumed) with the generator X/R, as generatorMinSource takes the supply generator's.
  * Undefined for a board with no standby set. */
-export function standbyMinSource(project: Pick<Project, 'voltageV'>, board: Board): { z: Impedance; text: string; assumed: boolean } | undefined {
+export function standbyMinSource(project: Pick<Project, 'voltageV'> & Partial<Pick<Project, 'boards'>>, board: Board): { z: Impedance; text: string; assumed: boolean } | undefined {
   const sb = board.standby;
   if (!sb || !positiveNum(sb.kva)) return undefined;
   const typed = positiveNum(sb.xdTransientPct);
   const xd = typed ? sb.xdTransientPct! : GENERATOR_XD_TRANSIENT_DEFAULT_PCT;
-  return { z: transformerImpedance(sb.kva, xd, project.voltageV, GENERATOR_XR), text: `standby set ${n2(sb.kva)} kVA, transient reactance X′d ${n2(xd)} %`, assumed: !typed };
+  return { z: transformerImpedance(sb.kva, xd, boardVoltageV(project, board.id), GENERATOR_XR), text: `standby set ${n2(sb.kva)} kVA, transient reactance X′d ${n2(xd)} %`, assumed: !typed };
 }
 
 /** The level's number as printed: two decimals below 1 kA (an inverter source gives a small level), else one. */
@@ -477,7 +478,7 @@ export const sourceRatingHint = (board: Board): string => (takesSourceRating(boa
 
 /** A calculated source in a sentence for the documents: "solar PV 100 kVA, fault current 1.2 × rated, 0.17 kA calculated";
  * undefined when the level is typed or assumed (those keep their own wording). */
-export function calculatedSourceText(project: Pick<Project, 'voltageV'>, board: Board): string | undefined {
+export function calculatedSourceText(project: Pick<Project, 'voltageV'> & Partial<Pick<Project, 'boards'>>, board: Board): string | undefined {
   const level = supplySourceLevel(project, board);
   if (level.basis !== 'calculated' || !level.text) return undefined;
   const label = SOURCE_KINDS.find((k) => k.value === board.supply?.kind)?.label ?? 'source';
@@ -487,7 +488,7 @@ export function calculatedSourceText(project: Pick<Project, 'voltageV'>, board: 
 
 /** A calculated supply fault level for a form cell and its remark ("2.4 (calc.)", "Ik″ 2.4 kA calculated: 250 kVA · X″d 15 %");
  * undefined when the level is typed or assumed (the form prints those as before). */
-export function calculatedLevelCell(project: Pick<Project, 'voltageV'>, board: Board): { cell: string; remark: string } | undefined {
+export function calculatedLevelCell(project: Pick<Project, 'voltageV'> & Partial<Pick<Project, 'boards'>>, board: Board): { cell: string; remark: string } | undefined {
   const level = supplySourceLevel(project, board);
   if (level.basis !== 'calculated') return undefined;
   const ka = levelKaText(level.ka);
@@ -519,7 +520,7 @@ export const MOTOR_RX = 0.42;
  * or a running motor (one row per motor, behind its own cable). `z` is its impedance up to the busbar. */
 export interface LocalSource { kind: 'generator' | 'motor'; label: string; kva: number; z: Impedance }
 export function localSources(project: Project, board: Board): LocalSource[] {
-  const v = project.voltageV, out: LocalSource[] = [];
+  const v = boardVoltageV(project, board.id), out: LocalSource[] = [];
   const sb = board.standby;
   if (sb?.parallel && positiveNum(sb.kva)) {
     out.push({ kind: 'generator', label: `Generator at ${board.id}, in parallel`, kva: sb.kva, z: transformerImpedance(sb.kva, standbyXdPct(board), v, GENERATOR_XR) });
@@ -542,6 +543,13 @@ const hasLocalSources = (project: Project): boolean =>
 /** The supply path alone to a board's busbar (no source at or below the board itself). */
 const supplyPathZ = (project: Project, board: Board, seen: Set<string>): Impedance => memoized(project, `zSupply:${board.id}`, () => impedanceToBoardOf(project, board, seen));
 
+/** An impedance seen from the busbar of board `to`, given at the busbar of board `from`: scaled by the square of the voltage ratio
+ * (an ideal transformer between them). Unchanged when both boards are at one voltage, which is every project without board voltages. */
+export const referredZ = (project: Pick<Project, 'voltageV' | 'boards'>, z: Impedance, from: string, to: string): Impedance => {
+  const k = boardVoltageV(project, to) / boardVoltageV(project, from);
+  return k === 1 ? z : { r: z.r * k * k, x: z.x * k * k };
+};
+
 const boardCable = (project: Project, f: Feeder): Impedance => cableImpedance(f.cableCsaMm2, f.lengthM, runsOf(f), feederFamily(project, f));
 
 /** The sources at a board and on every board below it, as one impedance seen from its busbar: its own sources in
@@ -554,7 +562,7 @@ function downSourcesZ(project: Project, board: Board, seen: Set<string>): Impeda
     for (const f of feedersOn(project, board.id)) {
       const child = f.feedsBoardId ? boardOf(project, f.feedsBoardId) : undefined;
       const d = child && child.upstreamId === board.id ? downSourcesZ(project, child, seen) : undefined;
-      if (d) branches.push(addZ(boardCable(project, f), d));
+      if (d) branches.push(addZ(boardCable(project, f), referredZ(project, d, child!.id, board.id)));
     }
     return branches.length ? parallelZ(branches) : undefined;
   });
@@ -616,22 +624,22 @@ function impedanceToBoardOf(project: Project, board: Board, seen: Set<string>): 
 
   const incomer = findIncomer(project, board);
   const incomerZ = incomer ? cableImpedance(incomer.cableCsaMm2, incomer.lengthM, runsOf(incomer), feederFamily(project, incomer)) : { r: 0, x: 0 };
-  if (!hasLocalSources(project)) return addZ(impedanceToBoard(project, board.upstreamId!, seen), incomerZ);
+  if (!hasLocalSources(project)) return addZ(referredZ(project, impedanceToBoard(project, board.upstreamId!, seen), board.upstreamId!, board.id), incomerZ);
   // With sources on the boards: what feeds this board from above is the parent's own supply path in parallel
   // with the parent's sources and its other sub-boards' — not this board's own branch, which is added once, below.
   const parent = boardOf(project, board.upstreamId!);
-  if (!parent || seen.has(parent.id)) return addZ(PLACEHOLDER_SOURCE_Z, incomerZ);
+  if (!parent || seen.has(parent.id)) return addZ(referredZ(project, PLACEHOLDER_SOURCE_Z, parent?.id ?? board.upstreamId!, board.id), incomerZ);
   seen.add(parent.id);
   const above = memoized(project, `zAbove:${board.id}`, () => {
     const branches = [supplyPathZ(project, parent, seen), ...localSources(project, parent).map((s) => s.z)];
     for (const f of feedersOn(project, parent.id)) {
       const sib = f.feedsBoardId && f.feedsBoardId !== board.id ? boardOf(project, f.feedsBoardId) : undefined;
       const d = sib && sib.upstreamId === parent.id ? downSourcesZ(project, sib, new Set([board.id])) : undefined;
-      if (d) branches.push(addZ(boardCable(project, f), d));
+      if (d) branches.push(addZ(boardCable(project, f), referredZ(project, d, sib!.id, parent.id)));
     }
     return branches.length > 1 ? parallelZ(branches) : branches[0];
   });
-  return addZ(above, incomerZ);
+  return addZ(referredZ(project, above, parent.id, board.id), incomerZ);
 }
 
 /** Maximum voltage factor for LV short-circuit currents, IEC 60909-0
@@ -712,12 +720,13 @@ function evaluateFeederOf(project: Project, feeder: Feeder): FeederResult {
   const vdTotalPct = vdUpstreamPct + vdPct;
 
   const zBoard = impedanceToBoard(project, feeder.boardId);
-  const breakerFaultKA = faultCurrentKA(zBoard, project.voltageV);
+  const vBoard = boardVoltageV(project, feeder.boardId);
+  const breakerFaultKA = faultCurrentKA(zBoard, vBoard);
   // Single-phase circuits: the fault at the far end is line-to-neutral, so
   // it flows through the phase and neutral conductors (2 × cable Z).
   const zCable = cableImpedance(feeder.cableCsaMm2, feeder.lengthM, runsOf(feeder), feederFamily(project, feeder));
   const loop = feeder.cores >= 3 ? 1 : 2;
-  const endFaultKA = faultCurrentKA(addZ(zBoard, { r: zCable.r * loop, x: zCable.x * loop }), project.voltageV);
+  const endFaultKA = faultCurrentKA(addZ(zBoard, { r: zCable.r * loop, x: zCable.x * loop }), vBoard);
 
   const vdStatus: Status = vdTotalPct > project.vdLimitPct ? 'bad' : vdTotalPct > project.vdLimitPct * 0.85 ? 'warn' : 'ok';
   const ampacityStatus = ampacity >= ib ? 'ok' : 'bad';

@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.360', date: '2026-12-04',
+    items: [
+      { title: 'Boards at their own voltage', text: 'A board with its own voltage now uses it for its currents, voltage drop, earth loop and fault levels; projects with one voltage give the same results as before.' }
+    ]
+  },
+  {
     version: '2.359', date: '2026-12-04',
     items: [
       { title: 'Drag a tab out to its own window', text: 'Drag a drawing tab in Design CAD, or an SLD tab, out of the window to give it a window of its own. Drag it back onto the tab row of the main window to put it back.' }
