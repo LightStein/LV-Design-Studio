@@ -1,4 +1,5 @@
 import { pickProject } from './model/projectStore';
+import { toggleLang, useLang, useT } from './i18n';
 import { autoCheckpoint } from './model/checkpoints';
 import { chooseProjectFile, downloadProjectFile } from './util/webApp';
 import WebBanner from './components/WebBanner';
@@ -238,6 +239,8 @@ const PALETTE_PAGES: [MainView, string][] = [
 ];
 
 export default function App() {
+  const [lang] = useLang();
+  const tr = useT();
   // The project, with undo / redo. Opening or starting a project clears the history.
   const [opening] = useState(() => normalised(sampleProject));
   const history = useHistory<Project>(opening);
@@ -1872,28 +1875,31 @@ export default function App() {
           <img className="brand-mark" src="icon.svg" alt="" />
           <div>
             LV Design Studio <span className="app-ver">v{__APP_VERSION__}</span>
-            <small>Low-voltage power design suite</small>
+            <small>{tr('Low-voltage power design suite')}</small>
           </div>
         </div>
         <div className="crumb">
-          {home ? <b>Projects</b> : <>
-            <button className="linkish" onClick={() => setView('projects')} title="All projects">Projects</button> / <button className="linkish crumb-project" onClick={() => setView('dashboard')} title={`${project.name} — Overview`}><b>{project.name}</b></button>
-            {' / '}{view === 'dashboard' ? <b>Overview</b> : <button className="linkish" onClick={() => setView('dashboard')} title="This project's overview">Overview</button>}
+          {home ? <b>{tr('Projects')}</b> : <>
+            <button className="linkish" onClick={() => setView('projects')} title="All projects">{tr('Projects')}</button> / <button className="linkish crumb-project" onClick={() => setView('dashboard')} title={`${project.name} — Overview`}><b>{project.name}</b></button>
+            {' / '}{view === 'dashboard' ? <b>{tr('Overview')}</b> : <button className="linkish" onClick={() => setView('dashboard')} title="This project's overview">{tr('Overview')}</button>}
           </>}
           {!home && dirty && <span className="dirty-dot" role="img" aria-label="Unsaved changes" title={currentFile ? 'Unsaved changes — Ctrl+S / ⌘S to save' : 'Not saved yet — Ctrl+S / ⌘S to save'} />}
           {status && <span className="saved" title={status}>{status}</span>}
         </div>
         <div className="sp" />
         {home
-          ? <button className="chip" onClick={() => setView('help')} title="Help">Help</button>
+          ? <button className="chip" onClick={() => setView('help')} title="Help">{tr('Help')}</button>
           : <>
-            <button className="chip cmdk-open" onClick={() => setPaletteOpen(true)} title="Find a board, sheet or page, or run a command (? lists every shortcut)">Search <kbd>{MOD}K</kbd></button>
+            <button className="chip cmdk-open" onClick={() => setPaletteOpen(true)} title="Find a board, sheet or page, or run a command (? lists every shortcut)">{tr('Search')} <kbd>{MOD}K</kbd></button>
             {saveState.kind === 'failed' && <span className="save-failed" role="alert" title={saveState.msg}>Not saved — {saveState.msg && saveState.msg.length > 60 ? `${saveState.msg.slice(0, 60)}…` : saveState.msg}</span>}
-            <button className="chip" disabled={saveState.kind === 'saving'} onClick={() => saveProject()} title="Save (Ctrl+S / ⌘S) — New, Open and Save as are on the Project tab">{saveState.kind === 'saving' ? 'Saving…' : saveState.kind === 'failed' ? 'Retry save' : <>Save{dirty && <span className="dirty-dot" role="img" aria-label="unsaved changes" />}</>}</button>
+            <button className="chip" disabled={saveState.kind === 'saving'} onClick={() => saveProject()} title="Save (Ctrl+S / ⌘S) — New, Open and Save as are on the Project tab">{saveState.kind === 'saving' ? tr('Saving…') : saveState.kind === 'failed' ? tr('Retry save') : <>{tr('Save')}{dirty && <span className="dirty-dot" role="img" aria-label="unsaved changes" />}</>}</button>
           </>}
-        {!home && !hasBridge && <button className="chip" onClick={() => setStatus(downloadProjectFile(project))} title="Download this project as a file to keep on your computer (opens here or in the desktop app)">Download file</button>}
+        {!home && !hasBridge && <button className="chip" onClick={() => setStatus(downloadProjectFile(project))} title="Download this project as a file to keep on your computer (opens here or in the desktop app)">{tr('Download file')}</button>}
+        <button className="chip" onClick={toggleLang} title={lang === 'ru' ? 'Switch interface to English (EN)' : 'Переключить интерфейс на русский (РУС)'} style={{ fontWeight: 700 }}>
+          {lang === 'ru' ? 'EN' : 'РУС'}
+        </button>
         <button className="chip user-chip" onClick={() => setShowPrefs(true)} title={prefs.profile.name ? `${signature(prefs.profile)} — profile & preferences` : 'Set up your profile: name, designation, company, logo and design defaults'}>
-          <span className="av">{initialsOf(prefs.profile.name)}</span>{prefs.profile.name ? prefs.profile.name.split(/\s+/)[0] : 'Profile'}
+          <span className="av">{initialsOf(prefs.profile.name)}</span>{prefs.profile.name ? prefs.profile.name.split(/\s+/)[0] : tr('Profile')}
         </button>
       </div>
       {!hasBridge && <WebBanner />}

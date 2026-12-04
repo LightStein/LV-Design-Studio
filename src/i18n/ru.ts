@@ -149,6 +149,13 @@ export const RU: Record<string, string> = {
   File: 'Файл',
   Profile: 'Профиль',
   'Share sample': 'Поделиться примером',
+  Overview: 'Обзор',
+  Help: 'Справка',
+  Search: 'Поиск',
+  'Saving…': 'Сохранение…',
+  'Retry save': 'Повторить сохранение',
+  'Download file': 'Скачать файл',
+  'Low-voltage power design suite': 'Проектирование и расчёт сетей 0,4 кВ',
 
   // Shared UI primitives (ui.tsx)
   PASS: 'НОРМА',
