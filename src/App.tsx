@@ -191,6 +191,7 @@ import type { CadShow } from './components/cad/cadObjectMenus';
 import { isFromWin, isHtmlEl } from './components/detached/ownerWindow';
 import DetachedWindow from './components/detached/DetachedWindow';
 import { openDetachedWindow } from './components/detached/detachedDoc';
+import SldTabs, { SLD_TAB_LABEL } from './components/sld/SldTabs';
 type DiagramMode = 'system' | 'board' | 'earthing' | 'riser';
 
 /** Fixed, read-only start position used only by the offline manual capture command. */
@@ -547,7 +548,36 @@ export default function App() {
   const [showFeederForm, setShowFeederForm] = useState<'new' | 'edit' | null>(null);
   const [showBoardForm, setShowBoardForm] = useState(false);
   const [boardPreset, setBoardPreset] = useState<{ kind: BoardKind; ratingA: number } | undefined>();
-  const [diagramMode, setDiagramMode] = useState<DiagramMode>('system');
+  const [diagramMode, setDiagramModeState] = useState<DiagramMode>('system');
+  // One SLD tab can run in a window of its own: the window and the tab it shows. The selection stays one state, so a
+  // board picked in either window shows in the other.
+  const [sldWin, setSldWinState] = useState<{ win: Window; mode: DiagramMode } | null>(null);
+  const sldWinRef = useRef<{ win: Window; mode: DiagramMode } | null>(null);
+  const setSldWin = (w: { win: Window; mode: DiagramMode } | null) => { sldWinRef.current = w; setSldWinState(w); };
+  /** Shows a tab in this window; one that is in its own window brings that window forward (this window shows the notice). */
+  const setDiagramMode = (m: DiagramMode) => { if (sldWinRef.current?.mode === m) sldWinRef.current.win.focus(); setDiagramModeState(m); };
+  /** Closes the window without changing the page shown (another project opens, or the projects list shows). */
+  const closeSldWin = () => { const o = sldWinRef.current; if (!o) return; setSldWin(null); try { if (!o.win.closed) o.win.close(); } catch { /* already gone */ } };
+  /** From a click: moves an SLD tab to a window of its own. */
+  function detachSld(mode: DiagramMode) {
+    if (sldWinRef.current) { sldWinRef.current.win.focus(); return; }
+    const w = openDetachedWindow('sld');
+    if (!w) { setStatus('The new window did not open. Allow pop-ups for this site, then try again.'); return; }
+    setSldWin({ win: w, mode });
+    if (diagramMode === mode) setDiagramModeState(mode === 'system' ? 'board' : 'system');
+    setStatus(`${SLD_TAB_LABEL[mode]} moved to its own window`);
+  }
+  /** Brings the tab back to this window and shows it (Put back, or the window was closed). */
+  function putSldBack() {
+    const o = sldWinRef.current;
+    if (!o) return;
+    closeSldWin();
+    setView('design');
+    setDiagramModeState(o.mode);
+    setStatus(`${SLD_TAB_LABEL[o.mode]} is back in the main window`);
+  }
+  useEffect(() => { closeSldWin(); }, [project.id]); // eslint-disable-line react-hooks/exhaustive-deps -- another project opens
+  useEffect(() => { if (view === 'projects') closeSldWin(); }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
   const [sheetsMenu, setSheetsMenu] = useState(false); // the Sheets menu after the diagram tabs (⌘5)
   const [panel, setPanel] = useState<'feeder' | 'board'>('board');
 
@@ -1420,13 +1450,14 @@ export default function App() {
   // field or a sheet keeps its own undo and delete.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      // A key in Design CAD's own window acts as on the Design CAD page.
+      // A key in Design CAD's own window acts as on the Design CAD page, one in an SLD tab's window as on the Design page.
       const inCadWin = !!cadWin && isFromWin(e, cadWin);
-      const here: MainView = inCadWin ? 'cad' : view;
+      const inSldWin = !!sldWin && isFromWin(e, sldWin.win);
+      const here: MainView = inCadWin ? 'cad' : inSldWin ? 'design' : view;
       if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k' && here !== 'projects') {
         // Command palette, from anywhere (also while typing).
         e.preventDefault();
-        if (inCadWin) window.focus();
+        if (inCadWin || inSldWin) window.focus();
         setHelpOpen(false);
         setPaletteOpen((o) => !o);
         return;
@@ -1455,16 +1486,16 @@ export default function App() {
       if (e.key === 'Escape' && getArmedItem()) setArmedItem(null); // chosen on the ribbon while the library is hidden
       if (e.key === '?' && !mod && !e.altKey && here !== 'projects') {
         e.preventDefault();
-        if (inCadWin) window.focus();
+        if (inCadWin || inSldWin) window.focus();
         setHelpOpen((o) => !o);
         return;
       }
-      if (mod && !e.shiftKey && !e.altKey && (e.key === '1' || e.key === '2' || e.key === '3' || e.key === '4') && here === 'design') {
+      if (mod && !e.shiftKey && !e.altKey && (e.key === '1' || e.key === '2' || e.key === '3' || e.key === '4') && here === 'design' && !inSldWin) { // a tab's own window shows one tab
         e.preventDefault();
         setDiagramMode(e.key === '1' ? 'system' : e.key === '2' ? 'board' : e.key === '3' ? 'earthing' : 'riser');
         return;
       }
-      if (mod && !e.shiftKey && !e.altKey && e.key === '5' && here === 'design') {
+      if (mod && !e.shiftKey && !e.altKey && e.key === '5' && here === 'design' && !inSldWin) {
         e.preventDefault();
         setSheetsMenu((o) => !o);
         return;
@@ -1508,7 +1539,8 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     cadWin?.addEventListener('keydown', onKey);
-    return () => { window.removeEventListener('keydown', onKey); cadWin?.removeEventListener('keydown', onKey); };
+    sldWin?.win.addEventListener('keydown', onKey);
+    return () => { window.removeEventListener('keydown', onKey); cadWin?.removeEventListener('keydown', onKey); sldWin?.win.removeEventListener('keydown', onKey); };
   });
 
   /** The results drawer's chips and the ribbon's Check: each click selects the next circuit of the list and centres it
@@ -1556,7 +1588,7 @@ export default function App() {
 
   const home = view === 'projects';
   // The panel tree where clicking a board does something; not on Projects, Overview, Help or settings pages.
-  const boardAccepts = useMemo(() => (view === 'design' && diagramMode === 'board' && board ? (item: PaletteItem) => boardTakes(project, item, board.id) : undefined), [view, diagramMode, board, project]);
+  const boardAcceptsFor = (mode: DiagramMode, b: Board | undefined) => (b && mode === 'board' ? (item: PaletteItem) => boardTakes(project, item, b.id) : undefined);
   const equipment = (accepts?: (item: PaletteItem) => boolean) => (
     <EquipmentPalette shortCircuit={isShortCircuit(project)} accepts={accepts} onHint={setStatus} library={libraryEntries(db.loads)} presets={userPresets} qty={dropQty} onQty={setDropQty}
                     onDeletePreset={(id) => savePresets(userPresets.filter((p) => p.id !== id), 'Deleted the preset')}
@@ -1669,6 +1701,130 @@ export default function App() {
     <CadPage cad={cadS} project={project} onUndo={history.undo} onRedo={history.redo} canUndo={history.canUndo} canRedo={history.canRedo} undoLabel={history.undoLabel} redoLabel={history.redoLabel} onShow={showFromCad} draft={cadDraft} aliases={cadAliases} keys={cadKeys} autosaveMin={prefs.app.autosaveMin} appPrefs={{ theme: prefs.app.theme, palette: prefs.app.palette, cadLabels: prefs.app.cadLabels, ribbonOrder: prefs.app.cadRibbonOrder ?? [] }} folders={hasBridge ? { chooseProjects: chooseFolder, chooseDatabase: async () => { await window.lvds.settings.chooseDatabaseFolder(); initDatabase(); } } : undefined} onOutput={(w) => setOutputDlg(w)} onPrefs={(x) => { const a = { ...prefs.app, cadDraft: x.draft, autosaveMin: x.autosaveMin }; if (x.app) { a.theme = x.app.theme; a.palette = x.app.palette; a.cadLabels = x.app.cadLabels || undefined; if (x.app.ribbonOrder.length) a.cadRibbonOrder = x.app.ribbonOrder; else delete a.cadRibbonOrder; if (Object.keys(x.app.aliases).length) a.cadAliases = x.app.aliases; else delete a.cadAliases; if (Object.keys(x.app.keys).length) a.cadKeys = x.app.keys; else delete a.cadKeys; } const p = { ...prefs, app: a }; setPrefs(p); savePrefs(p); }} onDetach={dock ? undefined : detachCad} onDock={dock ? putCadBack : undefined} onChange={(next, message, join) => { setProject(next, { step: !join, join, label: stepLabel(message) }); setStatus(message); }} onStatus={setStatus} sheetUi={sheetUi} run={run} onSheet={(id) => { setSheetTab(id); setView('drawings'); }} />
   );
 
+  // The SLD page's command bar and the tab it shows, drawn in this window or in the window of a tab that moved out.
+  const sldBar = (mode: DiagramMode, board: Board) => (
+    <div className="sld-bar" data-doc-id="sld-command-bar">
+      <MenuButton label="+ Add" title="Add a feeder, a board, or paste a copied board">
+        {(close) => (
+          <>
+            <button onClick={() => { close(); openAddFeeder({}); }}>Feeder on {board.id}</button>
+            <button onClick={() => { close(); setShowBoardForm(true); }}>Board</button>
+            {copiedBoard && project.boards.some((b) => b.id === copiedBoard) && <button onClick={() => { close(); setPasteTarget(board.id); }}>Paste {copiedBoard} on {board.id} (⌘V)</button>}
+          </>
+        )}
+      </MenuButton>
+      {selectedFeeder && panel === 'feeder' && (
+        <MenuButton label={selectedFeeder.id} title={`${selectedFeeder.id}: edit, save as preset`}>
+          {(close) => (
+            <>
+              <button onClick={() => { close(); setShowFeederForm('edit'); }}>Edit {selectedFeeder.id}…</button>
+              <button onClick={() => { close(); saveAsPreset(selectedFeeder); }} title="Save this way (breaker, RCD, meter, isolator and its load or sub-board) as a preset to drag onto any busbar">Save as preset</button>
+            </>
+          )}
+        </MenuButton>
+      )}
+      {mode === 'system' && (
+        <DiagramResultsBar
+          source={resultSource}
+          onSource={(s) => { setResultSource(s); setSimError(''); }}
+          onRun={runSimulation}
+          running={simRunning}
+          note={resultsNote}
+          supply={onGenerator ? 'generator' : outageId ? `outage:${outageId}` : 'normal'}
+          onSupply={setSupply}
+          calc={{ stale: staleKeys.length, staleWhat: stale.join(', '), fails: allResults.filter((r) => r.status === 'bad').length, at: MANUAL_CAPTURE ? undefined : run?.at, onRun: runNow }}
+        />
+      )}
+    </div>
+  );
+  const sldBody = (mode: DiagramMode, board: Board) => (
+    mode === 'system' || mode === 'board' ? (
+      <div className={`sld-edit${mode === 'system' && sldFull ? ' full' : ''}${mode === 'board' ? ' board-edit' : ''}`}>
+      {equipment(boardAcceptsFor(mode, board))}
+      {mode === 'board' ? (
+      <BoardSheetView project={project} board={board} results={allResults} selected={panel === 'feeder' ? selected : null} onSelect={selectFeeder} onBoard={selectBoard} onOpenEarthing={() => setDiagramMode('earthing')}
+        onChange={(p) => setProject(p, { step: true })} onStatus={setStatus}
+        diagram={{ incomerLabel: boardIncomerLabel(project, board), summary: project.drawing?.sldStyle === 'standard' ? undefined : { loc: boardLocation(project, board), ...panelSummary(project, board) } }}
+        onDropItem={(item, target) => dropItem(item, target, board.id)}
+        menuFor={boardTabMenuFor} onMenu={(t, action, value) => runSldMenu(boardTabMenuCtx, t, action, value)} />
+      ) : (
+      <SystemDiagram
+        {...canvasDrawing(showExport)}
+        project={sldDrawn}
+        wholeProject={sldShown ? project : undefined}
+        shown={sldShown}
+        calcProject={calcProject}
+        stale={staleKeys.length > 0}
+        results={genResults ?? allResults}
+        selectedFeederId={panel === 'feeder' ? selected : null}
+        selectedBoardId={panel === 'board' ? board.id : null}
+        onSelectFeeder={selectFeeder}
+        onSelectBoard={selectBoard}
+        tool={tool}
+        annotations={genAnnotations ?? annotations}
+        layers={sldLayers}
+        selectedFaultId={scStudy ? faultSel : null}
+        onEditFeeder={editFeeder}
+        onEditBoard={(id) => { selectBoard(id); setEditBoardId(id); }}
+        onOpenSchedule={(id) => { setActiveBoardId(id); setView('load-schedule'); }}
+        onConvertSpare={async (boardId, wayId) => {
+          const source = project.boards.find((b) => b.id === boardId)?.spareWays?.find((w) => w.id === wayId);
+          if (!source) { setStatus('That spare / space is no longer on the board'); return; }
+          const what = source.kind === 'spare' ? 'spare' : 'space';
+          const poles = source.phase === 'RYB' ? 'TP' : 'SP';
+          if (!(await askUser({ title: `Convert ${what} to a circuit?`, message: `${boardId}: ${source.ratingA} A ${poles}. The new circuit starts with no load; enter its load and cable length after converting.`, confirmLabel: 'Convert' }))) return;
+          const r = convertSpareWay(project, boardId, wayId);
+          if (r.project === project) { setStatus(r.message); return; }
+          setProject(r.project, { step: true });
+          if (r.id) { setSelected(r.id); setActiveBoardId(boardId); setPanel('feeder'); }
+          setStatus(`${r.message} (undo with ⌘Z)`);
+        }}
+        colorBy={colorBy}
+        scenario={genScenario}
+        chain={chain}
+        fit={sldFit}
+        resizable
+        fullScreen={sldFull}
+        onToggleFullScreen={() => setSldFull((v) => !v)}
+        focus={sldFocus}
+        onFixFeeder={fixFeeder}
+        onDrawing={(d) => setProject((p) => ({ ...p, drawing: { ...p.drawing, ...d } }))}
+        onEditTie={async (id) => {
+          const t = project.ties?.find((x) => x.id === id);
+          if (!t) return;
+          const r = await askForm({
+            title: `Bus coupler ${id}`, message: `${t.a} ↔ ${t.b}`, confirmLabel: 'Apply',
+            fields: [
+              { key: 'op', label: 'Operation', required: true, options: Object.values(TIE_OPERATION), initial: t.closed ? TIE_OPERATION.closed : TIE_OPERATION.open,
+                hint: 'Normally closed: the busbar fault is from both transformers and they share the load (checked in Transformer & generator)' },
+              { key: 'rating', label: 'Rating', required: true, options: tieRatings(t.ratingA), initial: `${t.ratingA} A` }
+            ]
+          });
+          if (!r) return;
+          if (r.op === TIE_OPERATION.remove) { await confirmRemoveTie(id); return; }
+          applyTie(id, { closed: r.op === TIE_OPERATION.closed, ratingA: parseInt(r.rating, 10) || t.ratingA });
+        }}
+        onDropItem={dropItem}
+        onMoveItem={moveItem}
+        onPatchFeeder={(id, patch) => {
+          setProject((p) => ({ ...p, feeders: p.feeders.map((f) => (f.id === id ? { ...f, ...patch, cpcMm2: patch.cableCsaMm2 && patch.cableCsaMm2 !== f.cableCsaMm2 ? undefined : f.cpcMm2 } : f)) }), { step: true });
+          selectFeeder(id);
+          setStatus(`${id}: cable ${patch.parallel ? `${patch.parallel} × ` : ''}${patch.cores}C × ${patch.cableCsaMm2} mm², ${patch.lengthM} m`);
+        }}
+        menuFor={sldMenuFor}
+        onMenu={(t, action, value) => runSldMenu(sldMenuCtx, t, action, value)}
+        onStatus={setStatus}
+        screenMarks={!showExport}
+      />
+      )}
+      </div>
+    ) : mode === 'riser' ? (
+      <RiserView project={project} onChange={(p) => setProject(p, { step: true })} onStatus={setStatus} onOpenSheet={(id) => { setSheetTab(id); setView('drawings'); }} />
+    ) : mode === 'earthing' ? (
+      <EarthingView embedded project={project} onChange={(p) => setProject(p, { step: true })} onSheets={openEarthSheet} />
+    ) : null
+  );
+
   return (
     <div className={`app-root${home ? ' home' : ''}`} data-doc-id="app-shell">
       <div className="top">
@@ -1730,6 +1886,21 @@ export default function App() {
         }}
         a={cadWin ? { ...ribbonA(view), cad: { ...ribbonA(view).cad!, out: true, onFocusWindow: () => cadWin.focus() } } : ribbonA(view)}
       />}
+      {sldWin && board && (
+        <DetachedWindow win={sldWin.win} title={`${SLD_TAB_LABEL[sldWin.mode]} — ${project.name} — LV Design Studio`} onClosed={putSldBack}>
+          <main className="mid dtw-main">
+            <ErrorBoundary level="page" resetKey={`${project.id} ${board.id} sld-window`}>
+              <section className="stage">
+                <div className="stage-head">
+                  <SldTabs inWindow mode={sldWin.mode} onMode={() => {}} boardId={board.id} mod={MOD} out={sldWin.mode} onDetach={detachSld} onDock={putSldBack} />
+                  {sldBar(sldWin.mode, board)}
+                </div>
+                {sldBody(sldWin.mode, board)}
+              </section>
+            </ErrorBoundary>
+          </main>
+        </DetachedWindow>
+      )}
       {cadWin && (
         <DetachedWindow win={cadWin} title={`Design CAD — ${project.name} — LV Design Studio`} onClosed={putCadBack}>
           <Ribbon only="cad" tab="cad" onTab={() => {}} a={ribbonA('cad')} />
@@ -1783,21 +1954,7 @@ export default function App() {
               {!!project.revisions?.length && <BaselineBar project={project} onCompare={() => setView('revisions')} onImpact={() => setView('modifications')} />}
               <section className="stage">
                 <div className="stage-head">
-                  <div className="sld-tabs" data-doc-id="sld-view-tabs">
-                    <div className="seg" role="tablist" aria-label="Diagram">
-                      <button role="tab" aria-selected={diagramMode === 'system'} className={diagramMode === 'system' ? 'on' : ''} onClick={() => setDiagramMode('system')} title={`Every board on one diagram (${MOD}1)`}>
-                        System diagram
-                      </button>
-                      <button role="tab" aria-selected={diagramMode === 'board'} className={diagramMode === 'board' ? 'on' : ''} onClick={() => setDiagramMode('board')} title={`The selected board's own diagram (${MOD}2)`}>
-                        Board: {board.id}
-                      </button>
-                      <button role="tab" aria-selected={diagramMode === 'earthing'} className={diagramMode === 'earthing' ? 'on' : ''} onClick={() => setDiagramMode('earthing')} title={`Earth pits: earthing schematic, pit tests and checks (${MOD}3)`}>
-                        Earthing
-                      </button>
-                      <button role="tab" aria-selected={diagramMode === 'riser'} className={diagramMode === 'riser' ? 'on' : ''} onClick={() => setDiagramMode('riser')} title={`Riser diagram of a building: each board on its level (${MOD}4)`}>
-                        Riser
-                      </button>
-                    </div>
+                  <SldTabs mode={diagramMode} onMode={setDiagramMode} boardId={board.id} mod={MOD} out={sldWin?.mode ?? null} onDetach={detachSld} onDock={putSldBack}>
                     <MenuButton open={sheetsMenu} onOpen={setSheetsMenu} label={<><Files size={14} strokeWidth={1.8} aria-hidden />Sheets</>}
                       title={`Sheets of this diagram and the sheet set, in Design CAD → Sheets (${MOD}5). Paper, scale and pens: Page setups there`}>
                       {(close) => (
@@ -1805,126 +1962,20 @@ export default function App() {
                           onOpen={(id) => { setSheetTab(id); setView('drawings'); }} onTab={sheetRibbon.onTab} onMakeBoardSheet={makeBoardSheet} />
                       )}
                     </MenuButton>
-                  </div>
-                  <div className="sld-bar" data-doc-id="sld-command-bar">
-                    <MenuButton label="+ Add" title="Add a feeder, a board, or paste a copied board">
-                      {(close) => (
-                        <>
-                          <button onClick={() => { close(); openAddFeeder({}); }}>Feeder on {board.id}</button>
-                          <button onClick={() => { close(); setShowBoardForm(true); }}>Board</button>
-                          {copiedBoard && project.boards.some((b) => b.id === copiedBoard) && <button onClick={() => { close(); setPasteTarget(board.id); }}>Paste {copiedBoard} on {board.id} (⌘V)</button>}
-                        </>
-                      )}
-                    </MenuButton>
-                    {selectedFeeder && panel === 'feeder' && (
-                      <MenuButton label={selectedFeeder.id} title={`${selectedFeeder.id}: edit, save as preset`}>
-                        {(close) => (
-                          <>
-                            <button onClick={() => { close(); setShowFeederForm('edit'); }}>Edit {selectedFeeder.id}…</button>
-                            <button onClick={() => { close(); saveAsPreset(selectedFeeder); }} title="Save this way (breaker, RCD, meter, isolator and its load or sub-board) as a preset to drag onto any busbar">Save as preset</button>
-                          </>
-                        )}
-                      </MenuButton>
-                    )}
-                    {diagramMode === 'system' && (
-                      <DiagramResultsBar
-                        source={resultSource}
-                        onSource={(s) => { setResultSource(s); setSimError(''); }}
-                        onRun={runSimulation}
-                        running={simRunning}
-                        note={resultsNote}
-                        supply={onGenerator ? 'generator' : outageId ? `outage:${outageId}` : 'normal'}
-                        onSupply={setSupply}
-                        calc={{ stale: staleKeys.length, staleWhat: stale.join(', '), fails: allResults.filter((r) => r.status === 'bad').length, at: MANUAL_CAPTURE ? undefined : run?.at, onRun: runNow }}
-                      />
-                    )}
-                  </div>
+                  </SldTabs>
+                  {sldBar(diagramMode, board)}
                 </div>
-                {diagramMode === 'system' || diagramMode === 'board' ? (
-                  <div className={`sld-edit${diagramMode === 'system' && sldFull ? ' full' : ''}${diagramMode === 'board' ? ' board-edit' : ''}`}>
-                  {equipment(boardAccepts)}
-                  {diagramMode === 'board' ? (
-                  <BoardSheetView project={project} board={board} results={allResults} selected={panel === 'feeder' ? selected : null} onSelect={selectFeeder} onBoard={selectBoard} onOpenEarthing={() => setDiagramMode('earthing')}
-                    onChange={(p) => setProject(p, { step: true })} onStatus={setStatus}
-                    diagram={{ incomerLabel: boardIncomerLabel(project, board), summary: project.drawing?.sldStyle === 'standard' ? undefined : { loc: boardLocation(project, board), ...panelSummary(project, board) } }}
-                    onDropItem={(item, target) => dropItem(item, target, board.id)}
-                    menuFor={boardTabMenuFor} onMenu={(t, action, value) => runSldMenu(boardTabMenuCtx, t, action, value)} />
-                  ) : (
-                  <SystemDiagram
-                    {...canvasDrawing(showExport)}
-                    project={sldDrawn}
-                    wholeProject={sldShown ? project : undefined}
-                    shown={sldShown}
-                    calcProject={calcProject}
-                    stale={staleKeys.length > 0}
-                    results={genResults ?? allResults}
-                    selectedFeederId={panel === 'feeder' ? selected : null}
-                    selectedBoardId={panel === 'board' ? board.id : null}
-                    onSelectFeeder={selectFeeder}
-                    onSelectBoard={selectBoard}
-                    tool={tool}
-                    annotations={genAnnotations ?? annotations}
-                    layers={sldLayers}
-                    selectedFaultId={scStudy ? faultSel : null}
-                    onEditFeeder={editFeeder}
-                    onEditBoard={(id) => { selectBoard(id); setEditBoardId(id); }}
-                    onOpenSchedule={(id) => { setActiveBoardId(id); setView('load-schedule'); }}
-                    onConvertSpare={async (boardId, wayId) => {
-                      const source = project.boards.find((b) => b.id === boardId)?.spareWays?.find((w) => w.id === wayId);
-                      if (!source) { setStatus('That spare / space is no longer on the board'); return; }
-                      const what = source.kind === 'spare' ? 'spare' : 'space';
-                      const poles = source.phase === 'RYB' ? 'TP' : 'SP';
-                      if (!(await askUser({ title: `Convert ${what} to a circuit?`, message: `${boardId}: ${source.ratingA} A ${poles}. The new circuit starts with no load; enter its load and cable length after converting.`, confirmLabel: 'Convert' }))) return;
-                      const r = convertSpareWay(project, boardId, wayId);
-                      if (r.project === project) { setStatus(r.message); return; }
-                      setProject(r.project, { step: true });
-                      if (r.id) { setSelected(r.id); setActiveBoardId(boardId); setPanel('feeder'); }
-                      setStatus(`${r.message} (undo with ⌘Z)`);
-                    }}
-                    colorBy={colorBy}
-                    scenario={genScenario}
-                    chain={chain}
-                    fit={sldFit}
-                    resizable
-                    fullScreen={sldFull}
-                    onToggleFullScreen={() => setSldFull((v) => !v)}
-                    focus={sldFocus}
-                    onFixFeeder={fixFeeder}
-                    onDrawing={(d) => setProject((p) => ({ ...p, drawing: { ...p.drawing, ...d } }))}
-                    onEditTie={async (id) => {
-                      const t = project.ties?.find((x) => x.id === id);
-                      if (!t) return;
-                      const r = await askForm({
-                        title: `Bus coupler ${id}`, message: `${t.a} ↔ ${t.b}`, confirmLabel: 'Apply',
-                        fields: [
-                          { key: 'op', label: 'Operation', required: true, options: Object.values(TIE_OPERATION), initial: t.closed ? TIE_OPERATION.closed : TIE_OPERATION.open,
-                            hint: 'Normally closed: the busbar fault is from both transformers and they share the load (checked in Transformer & generator)' },
-                          { key: 'rating', label: 'Rating', required: true, options: tieRatings(t.ratingA), initial: `${t.ratingA} A` }
-                        ]
-                      });
-                      if (!r) return;
-                      if (r.op === TIE_OPERATION.remove) { await confirmRemoveTie(id); return; }
-                      applyTie(id, { closed: r.op === TIE_OPERATION.closed, ratingA: parseInt(r.rating, 10) || t.ratingA });
-                    }}
-                    onDropItem={dropItem}
-                    onMoveItem={moveItem}
-                    onPatchFeeder={(id, patch) => {
-                      setProject((p) => ({ ...p, feeders: p.feeders.map((f) => (f.id === id ? { ...f, ...patch, cpcMm2: patch.cableCsaMm2 && patch.cableCsaMm2 !== f.cableCsaMm2 ? undefined : f.cpcMm2 } : f)) }), { step: true });
-                      selectFeeder(id);
-                      setStatus(`${id}: cable ${patch.parallel ? `${patch.parallel} × ` : ''}${patch.cores}C × ${patch.cableCsaMm2} mm², ${patch.lengthM} m`);
-                    }}
-                    menuFor={sldMenuFor}
-                    onMenu={(t, action, value) => runSldMenu(sldMenuCtx, t, action, value)}
-                    onStatus={setStatus}
-                    screenMarks={!showExport}
-                  />
-                  )}
+                {sldWin && sldWin.mode === diagramMode ? (
+                  <div className="dtw-note">
+                    <div className="card" role="status">
+                      <p>{SLD_TAB_LABEL[diagramMode]} is open in its own window.</p>
+                      <div className="dtw-actions">
+                        <button className="primary" onClick={() => sldWin.win.focus()}>Show window</button>
+                        <button onClick={putSldBack}>Put back here</button>
+                      </div>
+                    </div>
                   </div>
-                ) : diagramMode === 'riser' ? (
-                  <RiserView project={project} onChange={(p) => setProject(p, { step: true })} onStatus={setStatus} onOpenSheet={(id) => { setSheetTab(id); setView('drawings'); }} />
-                ) : diagramMode === 'earthing' ? (
-                  <EarthingView embedded project={project} onChange={(p) => setProject(p, { step: true })} onSheets={openEarthSheet} />
-                ) : null}
+                ) : sldBody(diagramMode, board)}
               </section>
               <section className={`res-drawer${resTabEff ? ' open' : ''}`} data-doc-id="sld-results">
                 <div className="rd-tabs" role="tablist" aria-label="Results">
@@ -2271,6 +2322,7 @@ export default function App() {
         <Suspense fallback={null}><SldExportDialog
           project={project}
           part={sldShown?.name}
+          liveDoc={sldWin && !sldWin.win.closed ? sldWin.win.document : undefined}
           stale={staleKeys.length > 0}
           onSave={(d) => setProject((p) => ({ ...p, drawing: d }))}
           onStatus={setStatus}

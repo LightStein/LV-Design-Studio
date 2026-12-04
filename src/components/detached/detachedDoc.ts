@@ -1,7 +1,7 @@
-// Helpers for a window the app opens for one of its pages (Design CAD): opening it, and giving its blank document the
+// Helpers for a window the app opens for one of its pages (Design CAD, an SLD tab): opening it, and giving its blank document the
 // app's styles and theme. Pure document work, so it can be tested with any two documents.
 
-export type DetachedKind = 'cad';
+export type DetachedKind = 'cad' | 'sld';
 
 /** Opens the blank window. Call it straight from a click: the browser allows the pop-up only then. Null when refused. */
 export function openDetachedWindow(kind: DetachedKind, opener: Window = window): Window | null {

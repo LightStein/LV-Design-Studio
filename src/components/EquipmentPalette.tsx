@@ -9,6 +9,7 @@ import { armHint, dropHint, dropsOn, itemKey, PALETTE, type DropTarget, type Pal
 import { BUILT_IN_PRESETS, presetCard, presetParts, type FeederPreset } from '../model/presets';
 import { getArmedItem, getDragItem, setArmedItem, setDragItem, subscribeArmedItem } from '../diagram/dragItem';
 import { hasSymbol, PaletteSymbol } from './paletteSymbols';
+import { useOwnerWindow } from './detached/ownerWindow';
 
 const ICON: Record<string, LucideIcon> = {
   'starter:DOL': Zap, 'starter:SD': Star, 'starter:SS': Gauge, 'starter:VFD': Activity,
@@ -101,6 +102,7 @@ export default function EquipmentPalette({ shortCircuit, accepts, onHint, librar
   const [dragging, setDragging] = useState(false);
   const [catTip, setCatTip] = useState<{ label: string; n: number; x: number; y: number } | null>(null);
   const asideRef = useRef<HTMLElement>(null);
+  const ow = useOwnerWindow(); // the window the strip is drawn in
   const [favs, setFavs] = useStored<string[]>('palette.favs', []);
   const [recent, setRecent] = useStored<string[]>('palette.recent', []);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -118,9 +120,9 @@ export default function EquipmentPalette({ shortCircuit, accepts, onHint, librar
   useEffect(() => {
     if (!armed) return;
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setArmedItem(null); };
-    window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
-  }, [armed]);
+    ow.addEventListener('keydown', key);
+    return () => ow.removeEventListener('keydown', key);
+  }, [armed, ow]);
 
   const groups = useMemo(() => [
     { group: 'Feeder presets', entries: BUILT_IN_PRESETS.map(presetEntry) },
@@ -160,7 +162,7 @@ export default function EquipmentPalette({ shortCircuit, accepts, onHint, librar
   };
   const left = side === 'left';
   // Hover cards open over the drawing: right of a strip on the left, left of one on the right.
-  const tipX = (r: DOMRect) => ((left ? r.right + 236 < window.innerWidth : r.left < 242) ? r.right + 6 : r.left - 236);
+  const tipX = (r: DOMRect) => ((left ? r.right + 236 < ow.innerWidth : r.left < 242) ? r.right + 6 : r.left - 236);
   const showTip = (entry: PaletteEntry) => (e: React.MouseEvent) => {
     const r = e.currentTarget.getBoundingClientRect();
     setTip({ entry, x: tipX(r), y: r.top });
@@ -174,9 +176,9 @@ export default function EquipmentPalette({ shortCircuit, accepts, onHint, librar
   useEffect(() => {
     if (!openList || pin) return;
     const down = (e: PointerEvent) => { if (!asideRef.current?.contains(e.target as Node)) setList(null); };
-    document.addEventListener('pointerdown', down);
-    return () => document.removeEventListener('pointerdown', down);
-  }, [openList, pin]);
+    ow.document.addEventListener('pointerdown', down);
+    return () => ow.document.removeEventListener('pointerdown', down);
+  }, [openList, pin, ow]);
   const listKeys = (e: React.KeyboardEvent) => {
     if (e.key !== 'Escape' || !openList) return;
     e.stopPropagation();

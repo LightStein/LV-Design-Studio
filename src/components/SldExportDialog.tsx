@@ -11,8 +11,8 @@ import { dxfToDwg } from '../engines/cad/cadEngine';
 import { safeFileName, saveBinary, savePdf, saveText } from '../util/files';
 
 /** The diagram on screen (full extent), as printable SVG. */
-function currentSvg(): { svg: string; w: number; h: number } | undefined {
-  const live = document.querySelector<SVGSVGElement>('.sysdiag > svg');
+function currentSvg(also?: Document): { svg: string; w: number; h: number } | undefined {
+  const live = document.querySelector<SVGSVGElement>('.sysdiag > svg') ?? also?.querySelector<SVGSVGElement>('.sysdiag > svg'); // `also`: the System diagram in a window of its own
   if (!live) return undefined;
   const w = Number(live.dataset.w);
   const h = Number(live.dataset.h);
@@ -22,7 +22,9 @@ function currentSvg(): { svg: string; w: number; h: number } | undefined {
 /** Title block details and export of the SLD as a drawing: PDF sheet with
  * frame and title block (A3 / A2 / A1), DXF or DWG for CAD, or plain SVG. The
  * drawing shows what's on screen — result labels, colours, generator mode. */
-export default function SldExportDialog({ project, onSave, onStatus, onClose, stale = false, part }: {
+export default function SldExportDialog({ project, onSave, onStatus, onClose, stale = false, part, liveDoc }: {
+  /** The document of the window that shows the System diagram, when it is not this one. */
+  liveDoc?: Document;
   project: Project;
   /** Show: the part of the network on screen (its name), added to the exported title and file name. */
   part?: string;
@@ -39,7 +41,7 @@ export default function SldExportDialog({ project, onSave, onStatus, onClose, st
   const name = safeFileName(`${project.name} ${d.number || 'SLD'}${part ? ` ${part}` : ''}`);
 
   async function run(kind: 'pdf' | 'dxf' | 'dwg' | 'svg') {
-    const cur = currentSvg();
+    const cur = currentSvg(liveDoc);
     if (!cur) return onStatus('Open the system diagram first');
     onSave(d);
     setBusy(kind);

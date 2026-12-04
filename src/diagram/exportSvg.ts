@@ -85,8 +85,9 @@ function printableSvgDark(live: SVGSVGElement, width: number, height: number): s
     out.setAttribute('style', style);
     // CAD uses a different font. Store the live text's length before this
     // clone is detached so TEXT Fit can preserve its horizontal footprint.
-    if (el instanceof SVGTextElement) {
-      const length = el.getComputedTextLength();
+    const textEl = el as Partial<SVGTextElement>; // a text of this or of another window
+    if (textEl.getComputedTextLength) {
+      const length = textEl.getComputedTextLength();
       if (Number.isFinite(length) && length > 0) out.setAttribute('data-dxf-width', String(length));
     }
   });
