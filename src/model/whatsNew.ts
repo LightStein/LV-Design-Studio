@@ -24,6 +24,12 @@ export const RELEASES: Release[] = [
     ]
   },
   {
+    version: '2.361', date: '2026-12-04',
+    items: [
+      { title: 'Move the whole Design CAD page from a tab', text: 'Right-click a drawing tab in the main window: below Move to new window (that drawing only) is Move Design CAD to new window, which moves the whole page, as the button at the end of the tab row does.' }
+    ]
+  },
+  {
     version: '2.360', date: '2026-12-04',
     items: [
       { title: 'Boards at their own voltage', text: 'A board with its own voltage now uses it for its currents, voltage drop, earth loop and fault levels; projects with one voltage give the same results as before.' }
