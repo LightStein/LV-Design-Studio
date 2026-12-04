@@ -3,6 +3,7 @@ import { rmuRecord, rmuSource } from './hvSupply';
 import { txTag } from '../model/transformers';
 import { feederFamily } from './cableFamily';
 import { earthFaultAtA } from './earthing';
+import { minCableImpedance, minFaultKa, minImpedanceToBoard } from './minFault';
 import { boardOf, feedersOn } from './network';
 import { baseMvaOf, lvBase, peakFactor, puBase, toPu, type PuValue } from './perUnit';
 import type { FaultPoint, Feeder, GridSource, Project } from '../types';
@@ -24,6 +25,9 @@ export interface FaultPointResult {
   ikKa: number;
   kappa: number;
   ipKa: number;
+  /** Minimum 3-phase fault current, kA (c min, cable R at 80 °C; line-to-neutral on a 2-core circuit's cable);
+   * undefined when the source fault level is assumed or the supply path is broken. */
+  ikMinKa?: number;
   /** Minimum line-to-earth fault current, kA; undefined when the earth loop to the place is not known. */
   earthKa?: number;
   /** Lowest breaking capacity that sees this fault, kA: the circuit's own breaker for a point on its cable, the
@@ -85,12 +89,19 @@ export function faultPointResult(project: Project, point: FaultPoint): FaultPoin
   const ikKa = pu.z > 0 ? (C_MAX * base.ika) / pu.z : NaN;
   const kappa = peakFactor(pu.r, pu.x);
   const earthA = earthFaultAtA(project, board.id, f, fraction);
+  const minPath = minImpedanceToBoard(project, board.id);
+  let ikMinKa: number | undefined;
+  if (!minPath.missing) {
+    const zc = f ? minCableImpedance(project, f) : { r: 0, x: 0 }, loop = f ? (f.cores >= 3 ? 1 : 2) * fraction : 0;
+    ikMinKa = minFaultKa({ r: minPath.z.r + zc.r * loop, x: minPath.z.x + zc.x * loop }, project.voltageV);
+  }
   // The device that clears it: the circuit's breaker (it sees the fault at its own terminals at most), or the weakest on the board.
   const icus = (f ? [f] : feedersOn(project, board.id)).map((x) => x.breakerIcuKa).filter((v) => v > 0);
   const icuKa = icus.length ? Math.min(...icus) : undefined;
   const atBreakerKa = (C_MAX * base.ika) / toPu(impedanceToBoard(project, board.id), base).z;
   return {
     point, place, kv: base.kv, pu, xr: pu.r > 0 ? pu.x / pu.r : Infinity, ikKa, kappa, ipKa: kappa * Math.SQRT2 * ikKa,
+    ...(ikMinKa !== undefined && Number.isFinite(ikMinKa) ? { ikMinKa } : {}),
     ...(earthA !== undefined ? { earthKa: earthA / 1000 } : {}),
     ...(icuKa !== undefined ? { icuKa, icuOk: icuKa >= atBreakerKa } : {})
   };

@@ -21,7 +21,7 @@ An island LV network fed by a diesel generator set through a step-up transformer
 | # | Item | What the app does today | Proposal | Kind |
 |---|---|---|---|---|
 | 1 | Generator sustained current in the minimum case | `generatorMinSource` and the sketch solver's min mode model 3 × In as a pure resistance, with c min cancelling. Result: F1 minimum 9.62 kA against 7.21 kA (+34 %) | Model the sustained current as a reactance, Z = Un / (√3 · k · In), with c min in the numerator (Ik = c · k · In at the terminals) | Engine, changes results. **Done, v2.344**: F1 7.22 kA |
-| 2 | Minimum three-phase fault per board | None for a board fed from a grid source. The sketch has no factor of 1.24 on R | Add Ik min per board with c min and R × kθ (1.24 at 80 °C; the earth loop now uses a flat 1.2) | Engine + report column. **Sketch part done, v2.354.** The board-study column waits for a mockup |
+| 2 | Minimum three-phase fault per board | None for a board fed from a grid source. The sketch has no factor of 1.24 on R | Add Ik min per board with c min and R × kθ (1.24 at 80 °C; the earth loop now uses a flat 1.2) | Engine + report column. **Sketch part done, v2.354; board study column v2.355** |
 | 3 | Island network in the sketch solver | Bus voltages come only from a grid source, so a generator-only network has no voltage | Take the generator bus voltage from the generator (a kV field) or from a bus nominal voltage | Engine + field |
 | 4 | Generator KG and ra | No KG; the board study's generator X/R is fixed at 10 | Apply KG = c max / (1 + x″d sin φ) (IEC 60909-0 eq. 18) and add an X/R or ra field | Engine + field |
 | 5 | Transformer load loss Pk | R comes from X/R and is used at 75 °C for the maximum case | Add a Pk field; derive R from it and use R20 for the maximum case | Field + engine |
@@ -37,6 +37,7 @@ An island LV network fed by a diesel generator set through a step-up transformer
 | 15 | Transformer name on the SLD | Numbered TX-1, TX-2…; `txRef` only on the summary form | Show `txRef` when typed | SLD wording (UI) |
 | 16 | Fault marks on final DBs and circuits | F4A–F4D and F5 are not drawn: the SDBs are end symbols and final circuits are not drawn | Draw the mark next to the end symbol and at a circuit's far end | SLD (UI) |
 | 17 | SLD labels below end symbols | The TCL / MDL labels of neighbouring final DBs run into each other ("kWTCL") | Wrap the label or shorten it below each symbol | SLD (UI) |
+| 18 | Minimum MV source fault level | The board study's Ik min takes the MV grid source at its maximum level (the LV supply already has a "Minimum Ik" field). On the island sample this gives +6 to +46 %, unsafe side | Add "Minimum fault level (MVA or kA)" to each MV source (MV supply and RMUs) and use it in Ik min | Field (UI) + engine |
 
 ## Not changes
 
@@ -50,3 +51,4 @@ An island LV network fed by a diesel generator set through a step-up transformer
 - **C.** Item 6: board study through the network solver, or step 7 as planned?
 - **D.** Items 8–12: one "protection checks" step?
 - **E.** Items 13–17: each on its own, when wanted.
+- **F.** Item 18: add the minimum MV fault level field? Recommended: yes, because a stiff MV source overstates every Ik min below it.

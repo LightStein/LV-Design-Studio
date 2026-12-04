@@ -81,8 +81,8 @@ Each cause is marked as method, missing element, or units/input.
    - The board study's generator board also has X/R fixed at 10, against 15 from ra 0.01.
    - Effect: F0 is 30.31 kA against 31.40 (−3.5 %). In the sketch, KG accounts for −1.3 % at F1.
 4. **Busduct W0: missing element.** It is left out of the sketch. Effect: +0.35 % at F1.
-5. **Minimum three-phase fault: missing in the board study, method in the sketch.**
-   - The board study has no minimum three-phase current for a board fed from a grid source.
+5. **Minimum three-phase fault: missing input in the board study, method in the sketch.**
+   - Since v2.355 the board study gives a minimum three-phase current per board (c min, cables at 80 °C). On this sample it is 6 to 46 % high: the grid source is the equivalent of the generator's sub-transient level, and an MV source has no minimum fault level to type, so the maximum is used. The sustained current of G1 cannot reach the board study. Use the sketch's figures below.
    - The sketch gives one. Since v2.344 it takes the generator's sustained current as a reactance, with c min applied once. Since v2.354 it takes cable resistance at 80 °C (× 1.24). F1 to F3 and F4C are within tolerance (F1 7.22 kA against 7.21).
    - F4A, F4B and F4D are −0.6 %, on the safe side. The app splits the generator's sustained impedance at X/R 15 (R 1.77 mΩ), where the hand calculation takes R = ra · Zb (0.53 mΩ). There is no ra field.
    - The app does not apply the factor of 1.24 to transformer resistance. IEC 60909-0 gives it for cables; the hand calculation applies it to every passive resistance. This makes the app up to about 0.4 % higher, partly offsetting the generator resistance.
@@ -134,7 +134,7 @@ These are listed rather than skipped:
   - Q1 ACB settings (Isd 4800 A, Ii off), Icu and Icm.
   - Cable R and X saved with the project.
 - **Calculations:**
-  - Minimum three-phase fault per board in the board study (the sketch has it).
+  - A minimum fault level for the MV grid source (the board study's minimum takes the maximum).
   - Phase-neutral loop, maximum and minimum.
   - Icm ≥ ip.
   - 1.2 sensitivity margin.
