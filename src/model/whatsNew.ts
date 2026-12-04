@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.356', date: '2026-12-04',
+    items: [
+      { title: 'A drawing in its own window', text: 'Right-click a drawing\'s tab in Design CAD and choose Move to new window: that drawing opens in a window of its own, so two plans can sit side by side. Close the window, or choose Move to main window on its tab, to bring it back.' }
+    ]
+  },
+  {
     version: '2.353', date: '2026-12-03',
     items: [
       { title: 'Design CAD and SLD windows open where they were', text: 'A Design CAD or SLD window that you moved to its own window opens in the same place and size as last time, on this computer. If that screen is not connected, it opens on the main window\'s screen.' }
