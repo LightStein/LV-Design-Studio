@@ -180,3 +180,14 @@ describe('meshes', () => {
     expect(s.warnings).toEqual([]);
   });
 });
+
+describe('minimum fault: MV source on its minimum level', () => {
+  it('the minimum case takes the source minimum level at c min 1.0; the maximum is not changed', () => {
+    const plain = solveSketch(sketch()), low = solveSketch(sketch({ sources: [{ id: 'G1', busId: 'HV', kv: 11, faultMva: 500, faultMvaMin: 200 }] }));
+    // 11 kV: Ik min = c min · Ib / (c min · Sb / Skmin) = Skmin / (√3 · 11).
+    expect(bus(low, 'HV').ikMinKa).toBeCloseTo(200 / (Math.sqrt(3) * 11), 6);
+    expect(bus(low, 'HV').ikMaxKa).toBeCloseTo(bus(plain, 'HV').ikMaxKa, 9);
+    expect(bus(low, 'MDB').ikMinKa).toBeLessThan(bus(plain, 'MDB').ikMinKa);
+    expect(scElements(sketch({ sources: [{ id: 'G1', busId: 'HV', kv: 11, faultMva: 500, faultKaMin: 10 }] }), 'min').elements[0].data).toContain('(minimum)');
+  });
+});

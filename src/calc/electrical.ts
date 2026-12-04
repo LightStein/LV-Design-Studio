@@ -300,6 +300,8 @@ export function supplyImpedance(faultKa: number, voltageV: number, xr = DEFAULT_
 
 /** Voltage factor for the MV network feeder impedance, IEC 60909-0 Table 1 (MV, maximum currents). */
 export const C_MV = 1.1;
+/** Voltage factor for the MV network feeder impedance in the minimum case, IEC 60909-0 Table 1 (MV, c min). */
+export const C_MV_MIN = 1.0;
 /** X/R of an MV network feeder when the authority gives none (RQ = 0.1 XQ, IEC 60909-0 §6.2). */
 export const DEFAULT_GRID_XR = 10;
 
@@ -308,6 +310,14 @@ export function gridFaultMva(g: GridSource): number | undefined {
   if (g.faultMva && g.faultMva > 0) return g.faultMva;
   if (g.faultKa && g.faultKa > 0 && g.kv > 0) return SQRT3 * g.kv * g.faultKa;
   return undefined;
+}
+
+/** Minimum short-circuit power S″kQ min (MVA) of a grid source: as stated, else √3 · U · Ik″ min; never above the
+ * maximum. Undefined when no minimum is given. */
+export function gridFaultMvaMin(g: GridSource): number | undefined {
+  const s = g.faultMvaMin && g.faultMvaMin > 0 ? g.faultMvaMin : g.faultKaMin && g.faultKaMin > 0 && g.kv > 0 ? SQRT3 * g.kv * g.faultKaMin : undefined;
+  const max = gridFaultMva(g);
+  return s !== undefined && max !== undefined ? Math.min(s, max) : s;
 }
 
 /** Grid source feeding a main board's transformer: the one its RMU names, else the project's first. */
@@ -323,8 +333,18 @@ export function gridSourceOf(project: Project, board: Board): GridSource | undef
  * tr = UnQ ÷ ULV), split by the network X/R. Undefined without a fault level (infinite network). */
 export function gridImpedance(g: GridSource | undefined, voltageV: number): Impedance | undefined {
   const s = g && gridFaultMva(g);
-  if (!s) return undefined;
-  const z = (C_MV * voltageV * voltageV) / (s * 1e6);
+  return s ? gridZ(g, C_MV, s, voltageV) : undefined;
+}
+
+/** MV network impedance referred to the LV side for the minimum fault currents: c min (1.0) · U²LV ÷ S″kQ min, so the
+ * minimum level is met exactly at the MV point. Without a minimum level: as gridImpedance (the maximum level). */
+export function gridImpedanceMin(g: GridSource | undefined, voltageV: number): Impedance | undefined {
+  const s = g && gridFaultMvaMin(g);
+  return s ? gridZ(g, C_MV_MIN, s, voltageV) : gridImpedance(g, voltageV);
+}
+
+function gridZ(g: GridSource, c: number, mva: number, voltageV: number): Impedance {
+  const z = (c * voltageV * voltageV) / (mva * 1e6);
   const xr = g.xr && g.xr > 0 ? g.xr : DEFAULT_GRID_XR;
   const r = z / Math.sqrt(1 + xr * xr);
   return { r, x: r * xr };
@@ -332,12 +352,12 @@ export function gridImpedance(g: GridSource | undefined, voltageV: number): Impe
 
 /** Source impedance at a main board with a transformer: the transformers joined by closed couplers in
  * parallel, each in series with its grid source; transformers on one source share its impedance. */
-export function mainSourceImpedance(project: Project, board: Board): Impedance {
+export function mainSourceImpedance(project: Project, board: Board, grid: (g: GridSource | undefined, voltageV: number) => Impedance | undefined = gridImpedance): Impedance {
   const group = parallelGroup(project, board.id);
   const bySource = new Map<string, { zq?: Impedance; zt: Impedance[] }>();
   for (const b of group.length ? group : [board]) {
     const g = gridSourceOf(project, b);
-    const e = bySource.get(g?.id ?? '') ?? { zq: gridImpedance(g, project.voltageV), zt: [] };
+    const e = bySource.get(g?.id ?? '') ?? { zq: grid(g, project.voltageV), zt: [] };
     e.zt.push(transformerImpedance(b.sourceKva!, b.sourceImpedancePct!, project.voltageV, b.sourceXr));
     bySource.set(g?.id ?? '', e);
   }

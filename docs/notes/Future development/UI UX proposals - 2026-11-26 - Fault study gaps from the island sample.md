@@ -1,6 +1,6 @@
 # Fault study gaps from the island sample — proposal (2026-11-26)
 
-Status: for discussion. Item 1 (decision A) built in v2.344; the sketch part of item 2 in v2.354; the rest need a decision before work starts.
+Status: for discussion. Item 1 (decision A) built in v2.344; item 2 in v2.354 (sketch) and v2.355 (board study); item 18 (decision F) in v2.356; the rest need a decision before work starts.
 
 Related:
 - [[UI UX proposals - 2026-11-24 - Per-unit fault study, fault points, transformers and cable types]] (step 7: voltage per board and the in-line transformer)
@@ -31,13 +31,13 @@ An island LV network fed by a diesel generator set through a step-up transformer
 | 9 | Making capacity | Icm not entered or checked | Add an Icm field and check Icm ≥ ip | Field + check |
 | 10 | ACB incomer settings | Q1 shown as non-automatic, with no Icu or trip fields | Add incomer Icu, Icm, Isd, tsd and Ii (with off) | Fields |
 | 11 | Sensitivity margin | If ≥ trip current, with no margin | Optional margin, 1.2 by default, on the trip check | Setting |
-| 12 | Phase conductor adiabatic check and let-through I²t | The CPC is checked at a fixed 0.1 s against the minimum current; C4C fails at 10.11 mm² against 10 mm², where the hand calculation passes at 0.01 s | Check the phase conductor at the maximum current with the device clearing time, then k²S² ≥ let-through I²t from the device data | Engine + device data |
+| 12 | Phase conductor adiabatic check and let-through I²t | The CPC is checked at a fixed 0.1 s against the minimum current; C4C failed at 10.11 mm² against 10 mm² (9.32 mm² since v2.356, with the MV minimum level), where the hand calculation passes at 0.01 s | Check the phase conductor at the maximum current with the device clearing time, then k²S² ≥ let-through I²t from the device data | Engine + device data |
 | 13 | Panel diversity in the sizing current | `mdDemandFactor` sets MDL only, and the boards above do not take it | Optional: use the panel DF for the incomer Ib and carry it up the tree | Engine, changes results |
 | 14 | Cable data per project | R and X only in Cables.xlsx (database-wide) | Save project-specific cable rows in the `.lvds` | Data model |
 | 15 | Transformer name on the SLD | Numbered TX-1, TX-2…; `txRef` only on the summary form | Show `txRef` when typed | SLD wording (UI) |
 | 16 | Fault marks on final DBs and circuits | F4A–F4D and F5 are not drawn: the SDBs are end symbols and final circuits are not drawn | Draw the mark next to the end symbol and at a circuit's far end | SLD (UI) |
 | 17 | SLD labels below end symbols | The TCL / MDL labels of neighbouring final DBs run into each other ("kWTCL") | Wrap the label or shorten it below each symbol | SLD (UI) |
-| 18 | Minimum MV source fault level | The board study's Ik min takes the MV grid source at its maximum level (the LV supply already has a "Minimum Ik" field). On the island sample this gives +6 to +46 %, unsafe side | Add "Minimum fault level (MVA or kA)" to each MV source (MV supply and RMUs) and use it in Ik min | Field (UI) + engine |
+| 18 | Minimum MV source fault level | The board study's Ik min takes the MV grid source at its maximum level (the LV supply already has a "Minimum Ik" field). On the island sample this gives +6 to +46 %, unsafe side | Add "Minimum fault level (MVA or kA)" to each MV source (MV supply and RMUs) and use it in Ik min | Field (UI) + engine. **Done, v2.356**: Min MVA / or kA on each grid source (the RMUs take their grid source's); used for Ik min, the earth loop and the sketch's minimum, at c min 1.0. Sample: −1.5 to −3.6 % |
 
 ## Not changes
 
@@ -51,4 +51,4 @@ An island LV network fed by a diesel generator set through a step-up transformer
 - **C.** Item 6: board study through the network solver, or step 7 as planned?
 - **D.** Items 8–12: one "protection checks" step?
 - **E.** Items 13–17: each on its own, when wanted.
-- **F.** Item 18: add the minimum MV fault level field? Recommended: yes, because a stiff MV source overstates every Ik min below it.
+- **F.** Item 18: add the minimum MV fault level field? Approved 2026-12-04, built in v2.356.

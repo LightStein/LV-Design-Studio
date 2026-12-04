@@ -382,6 +382,11 @@ export interface GridSource {
   faultMva?: number;
   /** Initial short-circuit current Ik″ (kA) at `kv`; used when `faultMva` is absent. */
   faultKa?: number;
+  /** Minimum short-circuit power S″kQ min (MVA), for the minimum fault currents; when absent, from `faultKaMin`.
+   * Neither given: the minimum cases take the maximum level. */
+  faultMvaMin?: number;
+  /** Minimum initial short-circuit current Ik″ min (kA) at `kv`; used when `faultMvaMin` is absent. */
+  faultKaMin?: number;
   /** Duration of the declared fault level (s), for the RMU short-time rating check. */
   faultDurationS?: number;
   /** X/R of the network (default 10, RQ = 0.1 XQ per IEC 60909-0). */

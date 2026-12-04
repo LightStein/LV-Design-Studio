@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { C_MAX, cableImpedance, faultCurrentKA, impedanceToBoard, mainSourceImpedance } from './electrical';
+import { C_MAX, cableImpedance, faultCurrentKA, gridImpedance, gridImpedanceMin, impedanceToBoard, mainSourceImpedance, transformerImpedance } from './electrical';
 import { minFaultAtBoardKa, minImpedanceToBoard } from './minFault';
 import type { Board, Feeder, Project } from '../types';
 
@@ -47,5 +47,23 @@ describe('minimum 3-phase fault per board', () => {
     expect(minFaultAtBoardKa(project({ boards: [{ id: 'MDB', name: 'M' }, { id: 'SMDB', name: 'S', upstreamId: 'MDB' }] }), 'SMDB')).toBeUndefined();
     expect(minImpedanceToBoard(project({ feeders: [] }), 'SMDB').missing).toBe('no incomer feeder from MDB to SMDB');
     expect(minFaultAtBoardKa(project(), 'GONE')).toBeUndefined();
+  });
+  it('an MV source with a minimum fault level: that level at c min 1.0 in front of the transformer', () => {
+    const p = project({ gridSources: [{ id: 'G1', name: 'Ring', kv: 11, faultMva: 500, faultMvaMin: 150 }] });
+    const zq = gridImpedanceMin(p.gridSources![0], 400)!, zt = transformerImpedance(1000, 6, 400);
+    expect(Math.hypot(zq.r, zq.x)).toBeCloseTo((1.0 * 400 * 400) / 150e6, 12);
+    expect(minFaultAtBoardKa(p, 'MDB')).toBeCloseTo(kaOf({ r: zq.r + zt.r, x: zq.x + zt.x }, 0.95), 9);
+    expect(minFaultAtBoardKa(p, 'MDB')!).toBeLessThan(minFaultAtBoardKa(project(), 'MDB')!);
+    // The same in kA at 11 kV; the maximum is not changed.
+    const ka = project({ gridSources: [{ id: 'G1', name: 'Ring', kv: 11, faultMva: 500, faultKaMin: 150 / (Math.sqrt(3) * 11) }] });
+    expect(minFaultAtBoardKa(ka, 'MDB')).toBeCloseTo(minFaultAtBoardKa(p, 'MDB')!, 9);
+    expect(faultCurrentKA(impedanceToBoard(p, 'MDB'), 400)).toBeCloseTo(faultCurrentKA(impedanceToBoard(project(), 'MDB'), 400), 12);
+  });
+  it('an MV minimum above the maximum is taken as the maximum; none given: the maximum level', () => {
+    const g = { id: 'G1', name: 'Ring', kv: 11, faultMva: 500 };
+    const zMax = gridImpedance(g, 400)!, zAt = (mva: number) => gridImpedanceMin({ ...g, faultMvaMin: mva }, 400)!;
+    expect(gridImpedanceMin(g, 400)).toEqual(zMax);
+    expect(Math.hypot(zAt(800).r, zAt(800).x)).toBeCloseTo((1.0 * 400 * 400) / 500e6, 12);
+    expect(gridImpedanceMin(undefined, 400)).toBeUndefined();
   });
 });

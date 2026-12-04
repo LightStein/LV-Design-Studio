@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { C_MIN, defaultCpcMm2, disconnectionLabel, earthLoopPath, earthLoopToBoard, evaluateEarthing, evaluateEarthingAll, evaluateStandbyEarthingAll, instantaneousTripA, requiredDisconnectionS } from './earthing';
-import { generatorMinSource, supplyImpedance, supplySourceLevel, transformerImpedance, zMagnitude } from './electrical';
+import { generatorMinSource, gridImpedance, gridImpedanceMin, supplyImpedance, supplySourceLevel, transformerImpedance, zMagnitude } from './electrical';
 import type { Feeder, Project } from '../types';
 
 const U0 = 415 / Math.sqrt(3);
@@ -277,5 +277,17 @@ describe('standby set alone: minimum fault current from X′d', () => {
     const r = evaluateStandbyEarthingAll(withSet({ kva: 500 }))[0];
     expect(r.faultA).toBeGreaterThanOrEqual(r.tripA);
     expect(disconnectionLabel(r)).toBe('Not verified — standby set X′d assumed, type X′d');
+  });
+});
+
+describe('earth loop: MV source on its minimum fault level', () => {
+  it('2/3 of the MV minimum impedance is in the loop; without one, the maximum', () => {
+    const g = { id: 'G', name: 'G', kv: 11, faultMva: 500 };
+    const zt = transformerImpedance(1000, 5, 415);
+    const at = (src: typeof g & { faultMvaMin?: number }) => earthLoopPath({ ...project([]), gridSources: [src] }, 'MDB').z;
+    const zMin = gridImpedanceMin({ ...g, faultMvaMin: 100 }, 415)!, zMax = gridImpedance(g, 415)!;
+    expect(at({ ...g, faultMvaMin: 100 }).r).toBeCloseTo(zt.r + (2 / 3) * zMin.r, 12);
+    expect(at({ ...g, faultMvaMin: 100 }).x).toBeCloseTo(zt.x + (2 / 3) * zMin.x, 12);
+    expect(at(g).x).toBeCloseTo(zt.x + (2 / 3) * zMax.x, 12);
   });
 });

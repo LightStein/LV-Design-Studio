@@ -16,6 +16,9 @@ export type IslandScenario = 'A' | 'B';
 /** Fault level of the equivalent source at 11 kV, kA, and its X/R (from the hand calculation: the source at F0A, R 0.93 / X 10.79 mΩ at 400 V). */
 const GRID_KA: Record<IslandScenario, number> = { A: 0.8144, B: 1.6289 };
 const GRID_XR = 11.56;
+/** Minimum fault level of the equivalent source at 11 kV, kA (the hand calculation's F0A Ik min, 10.505 kA at 400 V).
+ * Scenario B gives no minimum. */
+const GRID_KA_MIN: Partial<Record<IslandScenario, number>> = { A: 0.382 };
 
 export const ISLAND_NOTE = 'Anonymised demonstration data. Equipment, lengths and loads are illustrative. Revision S01, 400 V, 50 Hz, TN-S. '
   + 'The generator set G1, busduct W0, step-up transformer TU1 and 11 kV cable C1 are not modelled: the 11 kV bus is a grid source with the fault level of that chain (G1 + W0 + TU1 equivalent).';
@@ -39,7 +42,7 @@ export function islandSample(scenario: IslandScenario): Project {
     voltageV: 400, frequencyHz: 50, cableDataByType: true,
     notes: ISLAND_NOTE,
     info: { mdDemandFactor: 1 }, // the sample has no diversity except MP-01 (0.9, on the board)
-    gridSources: [{ id: 'grid-11kv', name: '11 kV bus – G1 + W0 + TU1 equivalent', kv: 11, faultKa: GRID_KA[scenario], xr: GRID_XR }],
+    gridSources: [{ id: 'grid-11kv', name: '11 kV bus – G1 + W0 + TU1 equivalent', kv: 11, faultKa: GRID_KA[scenario], ...(GRID_KA_MIN[scenario] ? { faultKaMin: GRID_KA_MIN[scenario] } : {}), xr: GRID_XR }],
     boards: [
       board(LVB, 'MDB', undefined, 'Substation LV board (T1 LV terminals)', {
         sourceKva: 1000, sourceImpedancePct: 6, sourceXr: 5.362, vectorGroup: 'Dyn11', sourcePrimaryKv: 11, ratedCurrentA: 1600, txRef: 'T1'
