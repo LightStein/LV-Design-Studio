@@ -53,6 +53,34 @@ describe('CadTabs: its own window', () => {
     expect(document.querySelector('[aria-label="Open a drawing"]')).not.toBeNull();
   });
 
+  it('a drawing\'s menu in the main window moves that drawing out, and the end button still moves the whole page', () => {
+    const onMoveOut = vi.fn(), onDetach = vi.fn();
+    show({ onMoveOut, onDetach });
+    rightClick();
+    expect(rows()).toEqual(['Move to new window', 'Close', 'Close others', 'Close all']);
+    act(() => (document.querySelector('.cad-tab-menu [role="menuitem"]') as HTMLButtonElement).click());
+    expect(onMoveOut).toHaveBeenCalledWith(view);
+    expect(onDetach).not.toHaveBeenCalled();
+    act(() => (document.querySelector('button[aria-label="Move Design CAD to a new window"]') as HTMLButtonElement).click());
+    expect(onDetach).toHaveBeenCalledTimes(1);
+  });
+
+  it('in the window of a drawing the menu starts with Move to main window and the row has no window buttons', () => {
+    const onMoveBack = vi.fn();
+    show({ onMoveBack });
+    rightClick();
+    expect(rows()).toEqual(['Move to main window', 'Close', 'Close others', 'Close all']);
+    act(() => (document.querySelector('.cad-tab-menu [role="menuitem"]') as HTMLButtonElement).click());
+    expect(onMoveBack).toHaveBeenCalledWith(view);
+    expect(document.querySelector('.dtw-out, .dtw-dock')).toBeNull();
+  });
+
+  it('in the whole-page window the menu offers both moving the drawing out and putting the page back', () => {
+    show({ onMoveOut: vi.fn(), onDock: vi.fn() });
+    rightClick();
+    expect(rows()).toEqual(['Move to new window', 'Put back in main window', 'Close', 'Close others', 'Close all']);
+  });
+
   it('with neither, nothing changes: the menu has only the close rows and no row shows without a drawing', () => {
     show();
     rightClick();

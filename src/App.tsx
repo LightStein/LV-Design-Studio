@@ -172,12 +172,12 @@ import { moveBoard, moveSummary, reorderBoard } from './model/moveBoard';
 const ProjectsDashboard = lazy(() => import('./components/ProjectsDashboard'));
 import { NameDialog, UnsavedDialog } from './components/FileDialogs';
 import type { BoardKind, ProjectStatus } from './types';
-import { rememberedDrawing, useCad, useCadDocs, type CadActions } from './components/cad/cadState';
+import { MAIN_SLOT, PLAN_SLOT, rememberedDrawing, useCad, useCadDocs, type CadActions } from './components/cad/cadState';
 import { draftSettings } from './model/cadDraft';
 import { ownAliases, ownKeys } from './components/cad/cadShortcuts';
 import { cadFileMenu, planLevel } from './components/cad/cadFileMenu';
 import { plansOf } from './model/cadPlans';
-import { chooseDrawing, openDrawing } from './engines/cad/cadEngine';
+import { chooseDrawing, openDrawing, type CadView } from './engines/cad/cadEngine';
 import { openTitleBlockInCad } from './model/titleBlockCad';
 import { isDrawingLayoutId } from './model/drawingLayouts';
 import { isFileLayoutId } from './model/fileLayouts';
@@ -372,7 +372,8 @@ export default function App() {
   const [showCadLoads, setShowCadLoads] = useState(false);
   // CAD view: the drawings stay open while other pages are shown.
   const cadDocs = useCadDocs(project.id);
-  const cadS = useCad(cadDocs, 'a');
+  const cadS = useCad(cadDocs, MAIN_SLOT);
+  const planS = useCad(cadDocs, PLAN_SLOT); // the drawings moved to the window of their own
   const cadDraft = useMemo(() => draftSettings(prefs.app.cadDraft), [prefs.app.cadDraft]);
   const cadAliases = useMemo(() => ownAliases(prefs.app.cadAliases), [prefs.app.cadAliases]);
   const cadKeys = useMemo(() => ownKeys(prefs.app.cadKeys), [prefs.app.cadKeys]);
@@ -402,9 +403,38 @@ export default function App() {
     setView('cad');
     setStatus('Design CAD is back in the main window');
   }
+  // A drawing in a window of its own: the window (drawings of slot PLAN_SLOT show there; the page of the main window keeps the rest).
+  const [planWin, setPlanWinState] = useState<Window | null>(null);
+  const planWinRef = useRef<Window | null>(null);
+  const setPlanWin = (w: Window | null) => { planWinRef.current = w; setPlanWinState(w); };
+  /** Gives the drawings of the window back to the main window (shown there as they were) and closes it: the window was
+   * closed, another project opens, or its last drawing left. */
+  const putPlansBack = () => {
+    const w = planWinRef.current; if (!w) return;
+    setPlanWin(null);
+    cadDocs.moveAll(PLAN_SLOT, MAIN_SLOT);
+    try { if (!w.closed) w.close(); } catch { /* already gone */ }
+  };
+  /** From a click on a drawing's tab menu: moves it to the window of drawings (opened now, or already open). */
+  function moveOutDrawing(v: CadView) {
+    if (planWinRef.current) { cadDocs.moveToSlot(v, PLAN_SLOT); planWinRef.current.focus(); return; }
+    const w = openDetachedWindow('cadplan');
+    if (!w) { setStatus(windowRefusedMessage()); return; }
+    setPlanWin(w);
+    cadDocs.moveToSlot(v, PLAN_SLOT);
+    setStatus(`${v.file} moved to its own window`);
+  }
+  function moveBackDrawing(v: CadView) {
+    cadDocs.moveToSlot(v, MAIN_SLOT);
+    setStatus(`${v.file} is back in the main window`);
+  }
+  useEffect(() => { putPlansBack(); }, [project.id]); // eslint-disable-line react-hooks/exhaustive-deps -- another project opens
+  // The last drawing of the window left or was closed: the window goes.
+  useEffect(() => { if (planWin && !cadDocs.tabs.some((d) => d.slot === PLAN_SLOT)) putPlansBack(); });
   useEffect(() => { closeCadWin(); }, [project.id]); // eslint-disable-line react-hooks/exhaustive-deps -- another project opens
-  useEffect(() => { if (view === 'projects') closeCadWin(); }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
-  const cadDo = (fn: (x: CadActions) => void) => {
+  useEffect(() => { if (view === 'projects') { closeCadWin(); putPlansBack(); } }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
+  const cadDo = (fn: (x: CadActions) => void, cs: typeof cadS = cadS) => {
+    if (cs.slot !== MAIN_SLOT) { fn(cs.actions.current); planWinRef.current?.focus(); return; } // the ribbon of a drawing's own window
     if (cadWinRef.current) { fn(cadS.actions.current); cadWinRef.current.focus(); }
     else if (view === 'cad') fn(cadS.actions.current);
     else { cadS.pending.current = fn; setView('cad'); }
@@ -413,9 +443,11 @@ export default function App() {
   const cadLast = rememberedDrawing(project.id), cadLastFile = cadLast?.split(/[\\/]/).pop();
   const cadReopen = cadLast && cadLastFile && window.lvds?.cadFile?.readBytes && !cadS.drawings.some((d) => d.file.toLowerCase() === cadLastFile.toLowerCase())
     ? { label: `Reopen ${cadLastFile}`, title: `Open ${cadLast} again: the drawing open last`, onClick: () => cadDo((x) => x.reopen()) } : undefined;
-  const openCad = async () => {
-    setView('cad');
-    try { const v = await chooseDrawing(); if (v) { cadS.open(v); setStatus(`${v.file} opened`); } } catch (e) { setStatus(e instanceof Error ? e.message : String(e)); }
+  /** The Design CAD page is shown by the page of the main window; a drawing's own window is always showing. */
+  const goCad = (cs: typeof cadS) => { if (cs.slot === MAIN_SLOT) setView('cad'); };
+  const openCad = async (cs: typeof cadS = cadS) => {
+    goCad(cs);
+    try { const v = await chooseDrawing(); if (v) { cs.open(v); setStatus(`${v.file} opened`); } } catch (e) { setStatus(e instanceof Error ? e.message : String(e)); }
   };
   // What's new: the releases this computer has not seen yet, shown once after an update; Help opens it again.
   // The release list is a long text that is rarely needed: it is read only when this version was not seen yet,
@@ -1455,7 +1487,7 @@ export default function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       // A key in Design CAD's own window acts as on the Design CAD page, one in an SLD tab's window as on the Design page.
-      const inCadWin = !!cadWin && isFromWin(e, cadWin);
+      const inCadWin = (!!cadWin && isFromWin(e, cadWin)) || (!!planWin && isFromWin(e, planWin)); // either Design CAD window
       const inSldWin = !!sldWin && isFromWin(e, sldWin.win);
       const here: MainView = inCadWin ? 'cad' : inSldWin ? 'design' : view;
       if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k' && here !== 'projects') {
@@ -1543,8 +1575,9 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     cadWin?.addEventListener('keydown', onKey);
+    planWin?.addEventListener('keydown', onKey);
     sldWin?.win.addEventListener('keydown', onKey);
-    return () => { window.removeEventListener('keydown', onKey); cadWin?.removeEventListener('keydown', onKey); sldWin?.win.removeEventListener('keydown', onKey); };
+    return () => { window.removeEventListener('keydown', onKey); cadWin?.removeEventListener('keydown', onKey); planWin?.removeEventListener('keydown', onKey); sldWin?.win.removeEventListener('keydown', onKey); };
   });
 
   /** The results drawer's chips and the ribbon's Check: each click selects the next circuit of the list and centres it
@@ -1605,10 +1638,10 @@ export default function App() {
   const showTree = !['projects', 'dashboard', 'help', 'parameters', 'titleblock', 'database', 'design-references', 'calculators', 'cad'].includes(view);
 
   // What the ribbon acts on, for the page it shows: `view` is the page (Design CAD's own window passes 'cad').
-  const ribbonA = (view: MainView): RibbonActions => ({
+  const ribbonA = (view: MainView, cs = cadS): RibbonActions => ({
           view,
           onView: setView,
-          sheets: { ...sheetRibbon, selected: (view === 'cad' && cadS.layout ? setOf(project).sheets.find((x) => x.id === cadS.layout) : openSheet)?.markups?.find((m) => m.id === sheetUi.selId) },
+          sheets: { ...sheetRibbon, selected: ((view === 'cad' || cs.slot !== 'a') && cs.layout ? setOf(project).sheets.find((x) => x.id === cs.layout) : openSheet)?.markups?.find((m) => m.id === sheetUi.selId) },
           onBom: (cmd) => { setView('boq'); setBomCmd((c) => ({ cmd, n: (c?.n ?? 0) + 1 })); },
           hasPriceList: !!project.priceList,
           tool,
@@ -1654,33 +1687,33 @@ export default function App() {
           onSaveAs: () => saveAs(),
           onExportJson: () => { void exportJson(); },
           onAnonymizedSample: () => setShowAnonymized(true),
-          cad: { tool: cadS.tool, onTool: (t) => { cadS.setTool(cadS.tool === t ? 'none' : t); setView('cad'); }, onOpen: () => void openCad(), onNew: () => cadDo((x) => x.newDrawing()), onSave: () => cadDo((x) => x.save()), onSaveDwg: () => cadDo((x) => x.saveDwg()), onClose: () => cadDo((x) => x.close()), onSaveAs: () => cadDo((x) => x.saveAs()), onCloseOthers: () => cadDo((x) => x.closeOthers()), onExport: (k) => cadDo((x) => x.exportAs(k)), onPublish: () => cadDo((x) => x.publish()), onSettings: () => cadDo((x) => x.settings()), onDelete: () => cadDo((x) => x.remove()), hasSelection: !!cadS.selected, onLayers: () => { cadS.setShowLayers(!cadS.showLayers); setView('cad'); }, onLayerManager: () => cadDo((x) => x.layerManager()), onRefs: () => cadDo((x) => x.refs()), inLayout: !!cadS.layout && view === 'cad', onLayoutCmd: (c) => cadDo((x) => x.layoutCmd(c)),
-            onPaper: !!cadS.layout && view === 'cad' && !cadS.msVp, onCommand: (c) => cadDo((x) => x.command(c)),
+          cad: { tool: cs.tool, onTool: (t) => { cs.setTool(cs.tool === t ? 'none' : t); goCad(cs); }, onOpen: () => void openCad(cs), onNew: () => cadDo((x) => x.newDrawing(), cs), onSave: () => cadDo((x) => x.save(), cs), onSaveDwg: () => cadDo((x) => x.saveDwg(), cs), onClose: () => cadDo((x) => x.close(), cs), onSaveAs: () => cadDo((x) => x.saveAs(), cs), onCloseOthers: () => cadDo((x) => x.closeOthers(), cs), onExport: (k) => cadDo((x) => x.exportAs(k), cs), onPublish: () => cadDo((x) => x.publish(), cs), onSettings: () => cadDo((x) => x.settings(), cs), onDelete: () => cadDo((x) => x.remove(), cs), hasSelection: !!cs.selected, onLayers: () => { cs.setShowLayers(!cs.showLayers); goCad(cs); }, onLayerManager: () => cadDo((x) => x.layerManager(), cs), onRefs: () => cadDo((x) => x.refs(), cs), inLayout: !!cs.layout && (view === 'cad' || cs.slot !== 'a'), onLayoutCmd: (c) => cadDo((x) => x.layoutCmd(c), cs),
+            onPaper: !!cs.layout && (view === 'cad' || cs.slot !== 'a') && !cs.msVp, onCommand: (c) => cadDo((x) => x.command(c), cs),
             reopen: cadReopen,
-            propsOn: cadS.showProps, onProps: () => { cadS.setShowProps(!cadS.showProps); setView('cad'); }, blocksOn: cadS.showBlocks,
-            info: cadS.ribbonInfo, onSetProps: (p) => cadDo((x) => x.setProps(p)),
+            propsOn: cs.showProps, onProps: () => { cs.setShowProps(!cs.showProps); goCad(cs); }, blocksOn: cs.showBlocks,
+            info: cs.ribbonInfo, onSetProps: (p) => cadDo((x) => x.setProps(p), cs),
             labels: !!prefs.app.cadLabels, onLabels: (on) => { const p = { ...prefs, app: { ...prefs.app, cadLabels: on || undefined } }; setPrefs(p); savePrefs(p); },
             panelOrder: prefs.app.cadRibbonOrder, onPanelOrder: (order) => { const p = { ...prefs, app: { ...prefs.app, cadRibbonOrder: order.length ? order : undefined } }; setPrefs(p); savePrefs(p); },
-            layersOn: cadS.showLayers, hasDrawing: !!cadS.view,
+            layersOn: cs.showLayers, hasDrawing: !!cs.view,
             file: (() => {
-              const f = cadFileMenu(project, cadS, (next, message) => { setProject(next, { step: true }); setStatus(message); }, setStatus);
-              const show = (m: { label: string; title: string; onClick: () => void; sep?: boolean }[]) => m.map((x) => ({ ...x, onClick: () => { setView('cad'); x.onClick(); } }));
+              const f = cadFileMenu(project, cs, (next, message) => { setProject(next, { step: true }); setStatus(message); }, setStatus);
+              const show = (m: { label: string; title: string; onClick: () => void; sep?: boolean }[]) => m.map((x) => ({ ...x, onClick: () => { goCad(cs); x.onClick(); } }));
               return { ...f, plans: show(f.plans), levels: show(f.levels), units: show(f.units) };
             })(),
-            onRoles: () => { cadS.setShowRoles(!cadS.showRoles); cadS.setShowLayers(true); setView('cad'); }, rolesOn: cadS.showRoles && cadS.showLayers, onAddFound: () => cadDo((x) => x.addFound()),
-            onSchedules: () => cadDo((x) => x.schedules()),
-            onPlaceBoard: () => { cadS.setDevice('db'); cadS.setTool('dev'); setView('cad'); }, placingBoard: cadS.tool === 'dev' && cadS.device === 'db',
-            onCoverage: () => { cadS.setCoverage(!cadS.coverage); setView('cad'); }, coverageOn: cadS.coverage,
-            device: cadS.device, recentDevices: cadS.recentDevices, onDevice: (id) => { cadS.setDevice(id); cadS.setTool('dev'); setView('cad'); },
-            fillDevice: cadS.fillDevice, onFill: (t) => { cadS.setFillDevice(t); cadS.setTool('fill'); setView('cad'); },
-            coverageSystem: cadS.coverageSystem, onCoverageOf: (s) => { if (s) cadS.setCoverageSystem(s); cadS.setCoverage(!!s); setView('cad'); },
-            onWireAll: () => cadDo((x) => x.wireAll()), onTags: () => { cadS.setWireTags(!cadS.wireTags); setView('cad'); }, tagsOn: cadS.wireTags,
-            onCopyLevels: () => cadDo((x) => x.copyLevels()),
+            onRoles: () => { cs.setShowRoles(!cs.showRoles); cs.setShowLayers(true); goCad(cs); }, rolesOn: cs.showRoles && cs.showLayers, onAddFound: () => cadDo((x) => x.addFound(), cs),
+            onSchedules: () => cadDo((x) => x.schedules(), cs),
+            onPlaceBoard: () => { cs.setDevice('db'); cs.setTool('dev'); goCad(cs); }, placingBoard: cs.tool === 'dev' && cs.device === 'db',
+            onCoverage: () => { cs.setCoverage(!cs.coverage); goCad(cs); }, coverageOn: cs.coverage,
+            device: cs.device, recentDevices: cs.recentDevices, onDevice: (id) => { cs.setDevice(id); cs.setTool('dev'); goCad(cs); },
+            fillDevice: cs.fillDevice, onFill: (t) => { cs.setFillDevice(t); cs.setTool('fill'); goCad(cs); },
+            coverageSystem: cs.coverageSystem, onCoverageOf: (s) => { if (s) cs.setCoverageSystem(s); cs.setCoverage(!!s); goCad(cs); },
+            onWireAll: () => cadDo((x) => x.wireAll(), cs), onTags: () => { cs.setWireTags(!cs.wireTags); goCad(cs); }, tagsOn: cs.wireTags,
+            onCopyLevels: () => cadDo((x) => x.copyLevels(), cs),
             copyWhy: (() => {
-              const here = planLevel(project, cadS.view?.file).floor;
+              const here = planLevel(project, cs.view?.file).floor;
               return view !== 'cad' ? 'the drawing is not showing' : !here ? 'this drawing is not the plan of a level yet: set its level in Drafting settings (DS)' : plansOf(project).every((x) => x.floor.key === here.key) ? 'the project has no other level' : undefined;
             })() },
-          output: { onPlot: () => { if (view === 'cad' && (isDrawingLayoutId(cadS.layout) || isFileLayoutId(cadS.layout))) cadDo((x) => x.layoutCmd('PLOT')); else setOutputDlg('plot'); }, onSetups: () => setOutputDlg('setups'), onPrinters: () => setOutputDlg('printers'), onPens: () => setOutputDlg('pens'), onBatch: () => setOutputDlg('batch'), onRegister: () => setOutputDlg('register') },
+          output: { onPlot: () => { if ((view === 'cad' || cs.slot !== 'a') && (isDrawingLayoutId(cs.layout) || isFileLayoutId(cs.layout))) cadDo((x) => x.layoutCmd('PLOT'), cs); else setOutputDlg('plot'); }, onSetups: () => setOutputDlg('setups'), onPrinters: () => setOutputDlg('printers'), onPens: () => setOutputDlg('pens'), onBatch: () => setOutputDlg('batch'), onRegister: () => setOutputDlg('register') },
           onProfile: () => setShowPrefs(true),
           onChooseFolder: chooseFolder,
           folderLabel: hasBridge ? `Folder: ${projectsFolder.split(/[\\/]/).pop() || 'choose…'}` : 'This browser',
@@ -1701,8 +1734,8 @@ export default function App() {
         });
 
   // The Design CAD page, drawn in this window or in its own (`dock`: it is in its own, so it offers Put back).
-  const cadPageEl = (dock: boolean) => (
-    <CadPage cad={cadS} project={project} onUndo={history.undo} onRedo={history.redo} canUndo={history.canUndo} canRedo={history.canRedo} undoLabel={history.undoLabel} redoLabel={history.redoLabel} onShow={showFromCad} draft={cadDraft} aliases={cadAliases} keys={cadKeys} autosaveMin={prefs.app.autosaveMin} appPrefs={{ theme: prefs.app.theme, palette: prefs.app.palette, cadLabels: prefs.app.cadLabels, ribbonOrder: prefs.app.cadRibbonOrder ?? [] }} folders={hasBridge ? { chooseProjects: chooseFolder, chooseDatabase: async () => { await window.lvds.settings.chooseDatabaseFolder(); initDatabase(); } } : undefined} onOutput={(w) => setOutputDlg(w)} onPrefs={(x) => { const a = { ...prefs.app, cadDraft: x.draft, autosaveMin: x.autosaveMin }; if (x.app) { a.theme = x.app.theme; a.palette = x.app.palette; a.cadLabels = x.app.cadLabels || undefined; if (x.app.ribbonOrder.length) a.cadRibbonOrder = x.app.ribbonOrder; else delete a.cadRibbonOrder; if (Object.keys(x.app.aliases).length) a.cadAliases = x.app.aliases; else delete a.cadAliases; if (Object.keys(x.app.keys).length) a.cadKeys = x.app.keys; else delete a.cadKeys; } const p = { ...prefs, app: a }; setPrefs(p); savePrefs(p); }} onDetach={dock ? undefined : detachCad} onDock={dock ? putCadBack : undefined} onChange={(next, message, join) => { setProject(next, { step: !join, join, label: stepLabel(message) }); setStatus(message); }} onStatus={setStatus} sheetUi={sheetUi} run={run} onSheet={(id) => { setSheetTab(id); setView('drawings'); }} />
+  const cadPageEl = (dock: boolean, cs = cadS) => (
+    <CadPage cad={cs} project={project} onUndo={history.undo} onRedo={history.redo} canUndo={history.canUndo} canRedo={history.canRedo} undoLabel={history.undoLabel} redoLabel={history.redoLabel} onShow={showFromCad} draft={cadDraft} aliases={cadAliases} keys={cadKeys} autosaveMin={prefs.app.autosaveMin} appPrefs={{ theme: prefs.app.theme, palette: prefs.app.palette, cadLabels: prefs.app.cadLabels, ribbonOrder: prefs.app.cadRibbonOrder ?? [] }} folders={hasBridge ? { chooseProjects: chooseFolder, chooseDatabase: async () => { await window.lvds.settings.chooseDatabaseFolder(); initDatabase(); } } : undefined} onOutput={(w) => setOutputDlg(w)} onPrefs={(x) => { const a = { ...prefs.app, cadDraft: x.draft, autosaveMin: x.autosaveMin }; if (x.app) { a.theme = x.app.theme; a.palette = x.app.palette; a.cadLabels = x.app.cadLabels || undefined; if (x.app.ribbonOrder.length) a.cadRibbonOrder = x.app.ribbonOrder; else delete a.cadRibbonOrder; if (Object.keys(x.app.aliases).length) a.cadAliases = x.app.aliases; else delete a.cadAliases; if (Object.keys(x.app.keys).length) a.cadKeys = x.app.keys; else delete a.cadKeys; } const p = { ...prefs, app: a }; setPrefs(p); savePrefs(p); }} onDetach={dock || cs.slot !== MAIN_SLOT ? undefined : detachCad} onDock={dock ? putCadBack : undefined} onMoveOut={cs.slot === MAIN_SLOT ? moveOutDrawing : undefined} onMoveBack={cs.slot === MAIN_SLOT ? undefined : moveBackDrawing} onChange={(next, message, join) => { setProject(next, { step: !join, join, label: stepLabel(message) }); setStatus(message); }} onStatus={setStatus} sheetUi={sheetUi} run={run} onSheet={(id) => { setSheetTab(id); setView('drawings'); }} />
   );
 
   // The SLD page's command bar and the tab it shows, drawn in this window or in the window of a tab that moved out.
@@ -1901,6 +1934,16 @@ export default function App() {
                 </div>
                 {sldBody(sldWin.mode, board)}
               </section>
+            </ErrorBoundary>
+          </main>
+        </DetachedWindow>
+      )}
+      {planWin && (
+        <DetachedWindow kind="cadplan" win={planWin} title={`${planS.view?.file ?? 'Design CAD'} — ${project.name} — LV Design Studio`} onClosed={putPlansBack}>
+          <Ribbon only="cad" tab="cad" onTab={() => {}} a={ribbonA('cad', planS)} />
+          <main className="mid dtw-main">
+            <ErrorBoundary level="page" resetKey={`${project.id} cad-plan-window`}>
+              {cadPageEl(false, planS)}
             </ErrorBoundary>
           </main>
         </DetachedWindow>

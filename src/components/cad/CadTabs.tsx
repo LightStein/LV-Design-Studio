@@ -10,7 +10,7 @@ import type { Project } from '../../types';
 
 /** The drawings open in Design CAD, a tab each with its level: a click shows it, × closes it, a right-click has the
  * other ways to close; + opens another. Nothing shows while no drawing is open (the page offers to open one). */
-export default function CadTabs({ cad, project, busy, onOpen, onClose, onDetach, onDock }: {
+export default function CadTabs({ cad, project, busy, onOpen, onClose, onDetach, onDock, onMoveOut, onMoveBack }: {
   cad: CadState;
   project: Project;
   busy: boolean;
@@ -21,6 +21,10 @@ export default function CadTabs({ cad, project, busy, onOpen, onClose, onDetach,
   onDetach?: () => void;
   /** In Design CAD's own window: puts it back in the main window. */
   onDock?: () => void;
+  /** Tab menu: moves this drawing to a window of its own. */
+  onMoveOut?: (v: CadView) => void;
+  /** In a drawing's own window, tab menu: moves this drawing back to the main window. */
+  onMoveBack?: (v: CadView) => void;
 }) {
   const ow = useOwnerWindow();
   const [menu, setMenu] = useState<{ view: CadView; x: number; y: number } | null>(null);
@@ -72,10 +76,11 @@ export default function CadTabs({ cad, project, busy, onOpen, onClose, onDetach,
         <>
           <div className="st-cover" onClick={() => setMenu(null)} onContextMenu={(e) => { e.preventDefault(); setMenu(null); }} />
           <div className="dw-menu st-ctx cad-tab-menu" role="menu" aria-label={`Close ${menu.view.file}`} style={{ left: Math.max(8, Math.min(menu.x, ow.innerWidth - 236)), top: menu.y }}>
-            {onDetach && <button role="menuitem" autoFocus className="dtw-item" onClick={() => { setMenu(null); onDetach(); }}><SquareArrowOutUpRight size={14} strokeWidth={1.8} aria-hidden />Move to new window</button>}
+            {(onMoveOut || onDetach) && <button role="menuitem" autoFocus className="dtw-item" onClick={() => { setMenu(null); if (onMoveOut) onMoveOut(menu.view); else onDetach?.(); }}><SquareArrowOutUpRight size={14} strokeWidth={1.8} aria-hidden />Move to new window</button>}
+            {onMoveBack && <button role="menuitem" autoFocus className="dtw-item" onClick={() => { setMenu(null); onMoveBack(menu.view); }}><SquareArrowDownLeft size={14} strokeWidth={1.8} aria-hidden />Move to main window</button>}
             {onDock && <button role="menuitem" autoFocus className="dtw-item" onClick={() => { setMenu(null); onDock(); }}><SquareArrowDownLeft size={14} strokeWidth={1.8} aria-hidden />Put back in main window</button>}
-            {(onDetach || onDock) && <hr />}
-            <button role="menuitem" autoFocus={!onDetach && !onDock} onClick={() => closeFromMenu([menu.view])}>Close</button>
+            {(onMoveOut || onMoveBack || onDetach || onDock) && <hr />}
+            <button role="menuitem" autoFocus={!onMoveOut && !onMoveBack && !onDetach && !onDock} onClick={() => closeFromMenu([menu.view])}>Close</button>
             <button role="menuitem" disabled={drawings.length < 2} onClick={() => closeFromMenu(drawings.filter((v) => v !== menu.view))}>Close others</button>
             <button role="menuitem" onClick={() => closeFromMenu()}>Close all</button>
           </div>

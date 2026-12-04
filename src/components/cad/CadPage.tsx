@@ -399,7 +399,7 @@ const DRAW_TOOLS: CadTool[] = ['point', 'line', 'xline', 'ray', 'pline', 'tray',
 const NO_ALIASES: OwnAliases = {};
 const NO_KEYS: OwnKeys = {};
 
-export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run: calcRun, onSheet, draft = DRAFT_DEFAULTS, autosaveMin = 2, onPrefs, aliases = NO_ALIASES, keys = NO_KEYS, appPrefs, folders, onOutput, onUndo, onRedo, canUndo = false, canRedo = false, undoLabel, redoLabel, onShow, onDetach, onDock }: {
+export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run: calcRun, onSheet, draft = DRAFT_DEFAULTS, autosaveMin = 2, onPrefs, aliases = NO_ALIASES, keys = NO_KEYS, appPrefs, folders, onOutput, onUndo, onRedo, canUndo = false, canRedo = false, undoLabel, redoLabel, onShow, onDetach, onDock, onMoveOut, onMoveBack }: {
   cad: CadState;
   /** Opens a board's load schedule, the SLD, the riser, the cable schedule or the ELV page (the right-click menus). */
   onShow?: (s: CadShow) => void;
@@ -407,6 +407,9 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
   onDetach?: () => void;
   /** In Design CAD's own window: puts it back in the main window. */
   onDock?: () => void;
+  /** A drawing's tab menu: moves it to a window of its own, or (in that window) back to the main window. */
+  onMoveOut?: (v: CadView) => void;
+  onMoveBack?: (v: CadView) => void;
   /** The project's undo and redo (UNDO, REDO and the right-click menu). */
   onUndo?: () => void;
   onRedo?: () => void;
@@ -6225,7 +6228,7 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
   return (
     <section className="cad" ref={page}>
       {hatchStrip && (stripHost ? createPortal(hatchStrip, stripHost) : <div className="hatch-strip-inline">{hatchStrip}</div>)}
-      <CadTabs cad={cad} project={project} busy={busy} onOpen={openFile} onClose={closeDrawings} onDetach={onDetach} onDock={onDock} />
+      <CadTabs cad={cad} project={project} busy={busy} onOpen={openFile} onClose={closeDrawings} onDetach={onDetach} onDock={onDock} onMoveOut={onMoveOut} onMoveBack={onMoveBack} />
       <div className="cad-work" style={{ gridTemplateColumns: workColumns }}>
         {dockSide === 'left' ? dock : info}
         {cad.showBlocks && view && (
