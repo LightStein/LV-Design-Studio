@@ -9,6 +9,7 @@ import { addFaultPoint, faultPointResult, removeFaultPoint, updateFaultPoint } f
 import type { SldTarget } from '../../model/sldMenu';
 import { changeFeeder, changeFeeders, duplicateBoard, duplicateFeeder, duplicateMany, moveMany, orderTarget, pasteFeeders, type PickItem } from '../../model/sldMenuEdit';
 import { addRmu, removeRmu } from '../../model/mvGrow';
+import { removeInlineTx } from '../../calc/scFromSld';
 import { newSubstationName, rmuConfig, rmuNormallyOpen, txRmu, txSubstation } from '../../model/substations';
 import type { Feeder, Project } from '../../types';
 
@@ -116,6 +117,11 @@ function runSeveral(ctx: SldMenuCtx, items: PickItem[], action: string, value?: 
 export function runSldMenu(ctx: SldMenuCtx, t: SldTarget, action: string, value?: string): void {
   const { project } = ctx;
   if (t.kind === 'several') { runSeveral(ctx, t.items, action, value); return; }
+  if (t.kind === 'inlinetx') {
+    if (action === 'edit') ctx.editFeeder(t.feederId);
+    else if (action === 'inltxremove') ctx.apply({ project: removeInlineTx(project, t.feederId), select: { type: 'feeder', id: t.feederId }, message: `Transformer in line on ${t.feederId} removed (undo with ⌘Z)` });
+    return;
+  }
   const boardId = t.kind === 'board' ? t.id : t.kind === 'supply' ? t.boardId : undefined;
   const feederId = t.kind === 'feeder' ? t.id : undefined;
   const picked: { kind: 'board' | 'feeder'; id: string } | undefined = boardId ? { kind: 'board', id: boardId } : feederId ? { kind: 'feeder', id: feederId } : undefined;

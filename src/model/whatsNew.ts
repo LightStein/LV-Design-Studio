@@ -18,6 +18,13 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.358', date: '2026-12-04',
+    items: [
+      { title: 'In-line transformer in a short circuit study', text: 'Drop an In-line transformer on the cable to a board: the board below takes its secondary voltage, and the fault table, marks and board labels read the whole network at each voltage level.' },
+      { title: 'Short circuit reference drawing', text: 'A sample project in docs/samples/short-circuit-study: source, RMU, transformers, generator and cables with fault points F1 to F4.' }
+    ]
+  },
+  {
     version: '2.356', date: '2026-12-04',
     items: [
       { title: 'Minimum MV fault level', text: 'Each grid source under MV supply and RMUs takes a minimum fault level (Min MVA or kA) beside the maximum. The minimum fault currents per board, the earth fault loops and the network fault study use it, so a weak MV supply no longer gives an overstated minimum. Left blank, the maximum is used as before.' }

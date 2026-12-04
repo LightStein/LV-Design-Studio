@@ -53,6 +53,7 @@ export function projectInputIssues(p: Project): InputIssue[] {
   for (const b of p.boards) {
     const bad: string[] = [];
     const pos = (v: number | undefined, label: string, unit: string) => { if (v !== undefined && v !== null && (!fin(v) || v <= 0)) bad.push(`${label} ${show(v)}${unit} (must be above 0)`); };
+    pos(b.voltageV, 'board voltage', ' V');
     pos(b.sourceKva, 'transformer rating', ' kVA');
     pos(b.sourceImpedancePct, 'transformer impedance', ' %');
     pos(b.sourceXr, 'transformer X/R', '');
@@ -115,6 +116,12 @@ export function projectInputIssues(p: Project): InputIssue[] {
     need([2, 3, 4].includes(f.cores), 'cores', f.cores, '2, 3 or 4');
     need(fin(f.breakerRatingA) && f.breakerRatingA > 0, 'breaker rating A', f.breakerRatingA, 'above 0');
     need(fin(f.breakerIcuKa) && f.breakerIcuKa > 0, 'breaker Icu kA', f.breakerIcuKa, 'above 0');
+    if (f.inlineTx) {
+      need(fin(f.inlineTx.sourceKva) && f.inlineTx.sourceKva > 0, 'in-line transformer kVA', f.inlineTx.sourceKva, 'above 0');
+      need(fin(f.inlineTx.sourceImpedancePct) && f.inlineTx.sourceImpedancePct > 0, 'in-line transformer impedance %', f.inlineTx.sourceImpedancePct, 'above 0');
+      if (f.inlineTx.sourceXr !== undefined) need(fin(f.inlineTx.sourceXr) && f.inlineTx.sourceXr > 0, 'in-line transformer X/R', f.inlineTx.sourceXr, 'above 0');
+      if (f.inlineTx.sourcePrimaryKv !== undefined) need(fin(f.inlineTx.sourcePrimaryKv) && f.inlineTx.sourcePrimaryKv > 0, 'in-line transformer primary kV', f.inlineTx.sourcePrimaryKv, 'above 0');
+    }
     if (f.loadItems !== undefined) {
       if (!Array.isArray(f.loadItems)) bad.push('load items (not a list)');
       else f.loadItems.forEach((it, i) => {

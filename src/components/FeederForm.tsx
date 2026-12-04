@@ -20,6 +20,9 @@ import { factorsText, REFERENCE_GROUND_C, REFERENCE_SOIL_KMW } from '../calc/ins
 import { designCurrentA, feederRating, incomerBasis, izEvaluator, selectCable, upstreamVoltageDropPct, vdEvaluator, voltageDropPct } from '../calc/electrical';
 import { Modal } from './ui';
 import { txt } from '../util/format';
+import { boardVoltageV, newInlineTx } from '../calc/scFromSld';
+import { DEFAULT_TRANSFORMER_XR } from '../calc/electrical';
+import { TAP_STEPS_PCT, VECTOR_GROUPS } from '../calc/transformerVoltage';
 
 type FeederTab = 'general' | 'cable' | 'protection' | 'metering';
 const FEEDER_TABS: [FeederTab, string][] = [['general', 'General & load'], ['cable', 'Cable'], ['protection', 'Protection'], ['metering', 'Metering']];
@@ -46,13 +49,16 @@ export default function FeederForm({
   preset?: Partial<Feeder>;
   /** Equipment from Loads.xlsx, offered as 'From library'. */
   library?: LibraryLoad[];
-  onSave: (f: Feeder) => void;
+  /** `level`: a short circuit study's in-line transformer was edited: the voltage of the board below it, V (undefined = back to the board above's). */
+  onSave: (f: Feeder, level?: { boardId: string; voltageV: number | undefined }) => void;
   onDelete?: () => void;
   onClose: () => void;
 }) {
   const [f, setF] = useState<Feeder>(initial ?? { ...emptyFeeder(boardId), ...preset });
   const [suggestion, setSuggestion] = useState<string>('');
   const [tab, setTab] = useState<FeederTab>('general');
+  // Short circuit study, an incomer to a board: a transformer in line; its secondary is the voltage of the board below.
+  const [secondaryV, setSecondaryV] = useState<number | undefined>(() => (initial?.inlineTx && initial.feedsBoardId ? boardVoltageV(project, initial.feedsBoardId) : undefined));
 
   /** Fills the form from a library item (power, PF, DF, phases, load type). */
   function fromLibrary(name: string) {
@@ -100,7 +106,8 @@ export default function FeederForm({
   function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!f.id.trim() || !f.name.trim()) { setTab('general'); return; }
-    onSave(f);
+    if (sc && f.feedsBoardId && (f.inlineTx || initial?.inlineTx)) onSave(f, { boardId: f.feedsBoardId, voltageV: f.inlineTx ? secondaryV : undefined });
+    else onSave(f);
   }
 
   return (
@@ -235,6 +242,38 @@ export default function FeederForm({
           </select>
         </label>}
       </div>
+      {sc && f.feedsBoardId && (
+        <>
+      <label className="row"><input type="checkbox" checked={!!f.inlineTx} onChange={(e) => {
+        if (e.target.checked) { set('inlineTx', newInlineTx()); setSecondaryV((v) => v ?? (Math.abs(boardVoltageV(project, f.boardId) - 400) < 1 ? 415 : 400)); } else set('inlineTx', undefined);
+      }} /> Transformer in line (the board below has its own voltage)</label>
+      {f.inlineTx && (() => {
+        const tx = f.inlineTx, up = boardVoltageV(project, f.boardId) / 1000;
+        const setTx = (patch: Partial<NonNullable<Feeder['inlineTx']>>) => setF((prev) => ({ ...prev, inlineTx: { ...prev.inlineTx, ...patch } }));
+        const numTx = (key: 'sourceKva' | 'sourceImpedancePct' | 'sourceXr', step: number, placeholder = '') => (
+          <input type="number" step={step} min="0" placeholder={placeholder} value={tx[key] ?? ''} onChange={(e) => setTx({ [key]: e.target.value === '' ? undefined : +e.target.value })} />
+        );
+        return (
+          <div className="grid2">
+            <label>Transformer (kVA){numTx('sourceKva', 50)}</label>
+            <label>Impedance Z (%){numTx('sourceImpedancePct', 0.1)}</label>
+            <label>X/R ratio{numTx('sourceXr', 0.5, String(DEFAULT_TRANSFORMER_XR))}</label>
+            <label>Vector group
+              <input value={tx.vectorGroup ?? ''} placeholder="Dyn11" list="inline-vector-groups" onChange={(e) => setTx({ vectorGroup: e.target.value.trim() || undefined })} />
+              <datalist id="inline-vector-groups">{VECTOR_GROUPS.map((g) => <option key={g} value={g} />)}</datalist>
+            </label>
+            <label>Primary voltage (kV)<input type="number" step="0.001" min="0" placeholder={`${up} (board above)`} value={tx.sourcePrimaryKv ?? ''} onChange={(e) => setTx({ sourcePrimaryKv: e.target.value === '' ? undefined : +e.target.value })} /></label>
+            <label>Secondary voltage (V), the board below<input type="number" step="1" min="0" value={secondaryV ?? ''} onChange={(e) => setSecondaryV(e.target.value === '' ? undefined : +e.target.value)} /></label>
+            <label>Tap
+              <select value={tx.sourceTapPct ?? 0} onChange={(e) => setTx({ sourceTapPct: +e.target.value === 0 ? undefined : +e.target.value })}>
+                {TAP_STEPS_PCT.map((t) => <option key={t} value={t}>{t === 0 ? '0 % (principal)' : `${t > 0 ? '+' : '−'}${Math.abs(t)} %`}</option>)}
+              </select>
+            </label>
+          </div>
+        );
+      })()}
+        </>
+      )}
       {!sc && <div className="suggest-row">
         <button type="button" className="chip" onClick={suggestCable}>Suggest cable size</button>
         {suggestion && <span className="m">{suggestion}</span>}

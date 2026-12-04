@@ -2,6 +2,7 @@ import type { Project } from '../types';
 import type { MainView } from '../views';
 import type { PaletteItem } from './sldEdit';
 import { itemKey } from './sldEdit';
+import { hasInlineTx } from '../calc/scFromSld';
 
 /** A short circuit study project: the SLD, its fault results and report only (see `project.purpose`). */
 export const isShortCircuit = (p: Pick<Project, 'purpose'>): boolean => p.purpose === 'shortCircuit';
@@ -15,19 +16,19 @@ export const scViewOk = (v: MainView): boolean => SC_VIEWS.includes(v);
 export const SC_TABS = ['home', 'sld', 'reports'];
 export const SC_FALLBACK_VIEW: MainView = 'design';
 
-/** Equipment strip items of a short circuit study: transformer, generator, board, cable and motor (the Source is
- * placed by the start and the MV supply; the fault point has its own ribbon tool). */
-const SC_STRIP_KEYS = ['transformer', 'generator', 'board:MDB', 'board:SMDB', 'cable', 'load:motor'];
+/** Equipment strip items of a short circuit study: transformer, in-line transformer, generator, board, cable and motor (the
+ * Source is placed by the start and the MV supply; the fault point has its own ribbon tool). */
+const SC_STRIP_KEYS = ['transformer', 'inlineTx', 'generator', 'board:MDB', 'board:SMDB', 'cable', 'load:motor'];
 export const scStripItem = (i: PaletteItem): boolean => SC_STRIP_KEYS.includes(itemKey(i));
 
-/** Distinct LV voltage levels of the drawing, V: the project voltage and any board's own voltage (a per-board voltage
- * comes with the in-line transformer, a later step). */
+/** Distinct LV voltage levels of the drawing, V: the project voltage and any board's own voltage (set by an in-line transformer). */
 export function voltageLevelsV(p: Project): number[] {
-  const own = p.boards.map((b) => (b as { voltageV?: number }).voltageV).filter((v): v is number => typeof v === 'number' && v > 0);
+  const own = p.boards.map((b) => b.voltageV).filter((v): v is number => typeof v === 'number' && v > 0);
   return [...new Set([p.voltageV, ...own])];
 }
-/** Turn into a full project is allowed for one voltage level; several wait for the voltage-per-board step. */
-export const canTurnIntoFull = (p: Project): boolean => voltageLevelsV(p).length <= 1;
+/** Turn into a full project is allowed for one voltage level and no in-line transformer (a full project's studies read one
+ * project voltage); several wait for the voltage-per-board step. */
+export const canTurnIntoFull = (p: Project): boolean => voltageLevelsV(p).length <= 1 && !hasInlineTx(p);
 export const SEVERAL_VOLTAGES_NOTE = 'This drawing has more than one voltage level. It can turn into a full project once a voltage per board is supported in every study.';
 
 /** The same project with the purpose cleared: everything drawn stays, the hidden parts come back. */

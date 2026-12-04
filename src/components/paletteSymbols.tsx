@@ -17,6 +17,7 @@ const CABLE = 'M4 16c4-8 6 8 10 0 1.5-3 3-3 6 0';
 
 const SYMBOLS: Record<string, ReactNode> = {
   transformer: <><circle cx="12" cy="8.5" r="5" /><circle cx="12" cy="15.5" r="5" /></>,
+  inlineTx: <><path d="M12 2v2" /><circle cx="12" cy="8.5" r="4.5" /><circle cx="12" cy="15.5" r="4.5" /><path d="M12 20v2" /></>,
   tie: <><path d="M3 12h6M15 12h6M9 12l5-4" /><circle cx="9" cy="12" r="1.2" /><circle cx="15" cy="12" r="1.2" /></>,
   generator: <><circle cx="12" cy="12" r="8" /><path d="M14.5 9.5A3.5 3.5 0 1 0 15 13h-3" /></>,
   'generator:ACB': <><circle cx="9" cy="12" r="5" /><path d="M17 7v10M17 12l3-3" /><circle cx="17" cy="7" r="1" /></>,

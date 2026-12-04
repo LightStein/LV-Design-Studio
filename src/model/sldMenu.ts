@@ -30,6 +30,8 @@ export type SldTarget =
   | { kind: 'board'; id: string }
   | { kind: 'feeder'; id: string }
   | { kind: 'supply'; boardId: string }
+  /** A short circuit study's transformer in line on a circuit (`Feeder.inlineTx`). */
+  | { kind: 'inlinetx'; feederId: string }
   | { kind: 'tie'; id: string }
   | { kind: 'several'; items: PickItem[] }
   | { kind: 'rmu'; name: string }
@@ -65,7 +67,7 @@ export interface SldMenuState {
 export const SLD_MENU_ACTIONS: readonly string[] = [
   'edit', 'schedule', 'diagram', 'add', 'copy', 'paste', 'duplicate', 'repeat', 'move', 'supplyfrom', 'addupstream', 'connectto', 'moveto', 'order', 'rename', 'cabletype', 'lengthchecked', 'delete', 'plan', 'zoom', 'properties',
   'quickfix', 'editcable', 'change', 'together', 'similar', 'below', 'select', 'deselect', 'txsizing', 'hv', 'addsupply', 'scenario', 'tieop', 'tierating', 'tieremove',
-  'undo', 'redo', 'branch', 'showall', 'fit', 'grid', 'text', 'values', 'colour', 'export', 'part', 'txsubstation', 'txrmu', 'rmuconfig', 'rmunop', 'addtx', 'rmuremove', 'faultadd', 'faultmv', 'faultat', 'faultremove'
+  'undo', 'redo', 'branch', 'showall', 'fit', 'grid', 'text', 'values', 'colour', 'export', 'part', 'txsubstation', 'txrmu', 'rmuconfig', 'rmunop', 'addtx', 'rmuremove', 'faultadd', 'faultmv', 'faultat', 'faultremove', 'inltxremove'
 ];
 
 /** Actions the drawing does itself (its view, its cable editor); the page is not told of them. */
@@ -329,6 +331,18 @@ function rmuRows(project: Project, name: string): CtxItem[] {
   ];
 }
 
+/** The menu of a transformer in line on a circuit (short circuit study): edit it with the circuit, or take it off. */
+function inlineTxMenu(s: SldMenuState, feederId: string) {
+  const f = s.project.feeders.find((x) => x.id === feederId);
+  if (!f?.inlineTx) return null;
+  const detail = [`${f.inlineTx.sourceKva} kVA`, f.inlineTx.sourceImpedancePct !== undefined ? `${f.inlineTx.sourceImpedancePct} %` : undefined, `on ${f.id}`].filter(Boolean).join(' · ');
+  return {
+    head: { icon: 'transformer', title: 'Transformer in line', detail } satisfies CtxHead,
+    items: groups([row('Edit transformer…', 'edit', { icon: 'edtext' })], [row('Remove transformer', 'inltxremove', { icon: 'delete', bad: true })]),
+    label: 'In-line transformer menu'
+  };
+}
+
 function supplyMenu(s: SldMenuState, boardId: string) {
   const { project } = s;
   const b = project.boards.find((x) => x.id === boardId);
@@ -444,6 +458,7 @@ export function sldMenu(s: SldMenuState, t: SldTarget, where: SldWhere = 'system
     case 'board': return boardMenu(s, t.id, where, here);
     case 'feeder': return loadMenu(s, t.id, where);
     case 'supply': return supplyMenu(s, t.boardId);
+    case 'inlinetx': return inlineTxMenu(s, t.feederId);
     case 'tie': return tieMenu(s, t.id);
     case 'several': return severalMenu(s, t.items);
     case 'rmu': case 'substation': return mvMenu(s, t);

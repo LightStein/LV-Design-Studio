@@ -27,10 +27,10 @@ const KEEP_PROJECT = ['schemaVersion', 'voltageV', 'frequencyHz', 'ambientC', 'v
 /** Project fields rebuilt below (with ids rewritten or text removed). Everything else is dropped and listed. */
 const REBUILT_PROJECT = new Set<string>(['name', 'boards', 'feeders', 'ties', 'vdSelection', 'studySettings', 'calc', 'info', 'trays', 'updatedAt', 'id']);
 
-const BOARD_KEEP = ['sourceKva', 'sourceImpedancePct', 'sourceXr', 'sourcePrimaryKv', 'sourceTapPct', 'kind', 'ratedCurrentA', 'busbarMaterial', 'busbarIcwKa', 'sections', 'incomerDevice', 'instruments', 'upsKva', 'spd', 'mdDemandFactor', 'pointWatts', 'elcbGroupSize', 'elcbKeepApart', 'rcboEveryCircuit', 'elcbs', 'elcbRatingA', 'elcbSensitivityMa', 'rcdType', 'summaryLoad', 'summaryMeters'] as const;
+const BOARD_KEEP = ['voltageV', 'sourceKva', 'sourceImpedancePct', 'sourceXr', 'sourcePrimaryKv', 'sourceTapPct', 'kind', 'ratedCurrentA', 'busbarMaterial', 'busbarIcwKa', 'sections', 'incomerDevice', 'instruments', 'upsKva', 'spd', 'mdDemandFactor', 'pointWatts', 'elcbGroupSize', 'elcbKeepApart', 'rcboEveryCircuit', 'elcbs', 'elcbRatingA', 'elcbSensitivityMa', 'rcdType', 'summaryLoad', 'summaryMeters'] as const;
 const BOARD_REBUILT = new Set<string>(['id', 'name', 'upstreamId', 'vectorGroup', 'ipRating', 'standby', 'protection', 'earthing', 'supply', 'spareWays']);
 const FEEDER_KEEP = ['loadKw', 'demandFactor', 'powerFactor', 'lengthM', 'cableCsaMm2', 'parallel', 'cores', 'breakerRatingA', 'breakerIcuKa', 'generation', 'loadType', 'breakerType', 'breakerImMultiple', 'cpcMm2', 'installMethod', 'standbyUnit', 'essential', 'phase', 'way', 'points', 'manualSize', 'starter', 'kvar', 'device', 'kwhMeter', 'circuitPurpose', 'rcdMa', 'localIsolator', 'rcbo', 'rcboKind', 'rcdType', 'capSteps', 'detunedPct', 'lengthToCheck', 'sizingPending'] as const;
-const FEEDER_REBUILT = new Set<string>(['id', 'boardId', 'feedsBoardId', 'name', 'cableType', 'loadItems', 'trayRoute', 'noRcd']);
+const FEEDER_REBUILT = new Set<string>(['id', 'boardId', 'feedsBoardId', 'name', 'cableType', 'loadItems', 'trayRoute', 'noRcd', 'inlineTx']);
 
 /** Short technical codes that cannot carry a name: vector group, IP rating, CT ratio, cable codes. */
 const VECTOR_GROUP = /^[DYZdyz]{1,2}[n]?\d{0,2}[dyzn]{0,2}\d{0,2}$/;
@@ -129,6 +129,7 @@ export function anonymizeProject(source: Project): AnonymizeResult {
       cableType: typeof f.cableType === 'string' && CABLE_TYPES.includes(f.cableType) ? f.cableType : undefined,
       loadItems,
       trayRoute,
+      inlineTx: f.inlineTx ? prune({ sourceKva: num(f.inlineTx.sourceKva), sourceImpedancePct: num(f.inlineTx.sourceImpedancePct), sourceXr: num(f.inlineTx.sourceXr), vectorGroup: onlyIf(f.inlineTx.vectorGroup, VECTOR_GROUP), sourcePrimaryKv: num(f.inlineTx.sourcePrimaryKv), sourceTapPct: num(f.inlineTx.sourceTapPct) }) : undefined,
       noRcd: f.noRcd ? 'No RCD' : undefined // the reason is free text: kept as the fact only
     }) as Feeder;
   });
