@@ -5,9 +5,9 @@ import { featuresFor, type DetachedKind } from './windowPlace';
 
 export type { DetachedKind };
 
-/** Opens the blank window. Call it straight from a click: the browser allows the pop-up only then. Null when refused. */
-export function openDetachedWindow(kind: DetachedKind, opener: Window = window): Window | null {
-  return opener.open('', `lvds-detached-${kind}`, featuresFor(kind, opener));
+/** Opens the blank window, at `at` when a tab was dragged out. Call it straight from a click: the browser allows the pop-up only then. Null when refused. */
+export function openDetachedWindow(kind: DetachedKind, opener: Window = window, at?: { x: number; y: number }): Window | null {
+  return opener.open('', `lvds-detached-${kind}`, featuresFor(kind, opener, undefined, at));
 }
 
 const THEME_ATTRS = ['data-theme', 'data-palette', 'class'];
