@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
 import type Ribbon from './components/Ribbon';
 import type { CadView } from './engines/cad/cadEngine';
+import { dragTo } from './components/detached/dragTestHelpers';
 
 /** The real App with a Design CAD drawing in a window of its own (an iframe stands in for the window): the tab moves
  * out as the same drawing (nothing is read again or closed), the window joins more tabs, and moving back or closing the
@@ -103,6 +104,40 @@ afterEach(() => {
 });
 
 describe('A drawing in its own window', () => {
+  it('a tab dragged out of the window moves as the same drawing, opening the window at the release point; dragged back over the main row it returns; a drop elsewhere does nothing', async () => {
+    await openCad();
+    const readBefore = read.length;
+    const tabBtn = (file: string, within: Document = document) => [...within.querySelectorAll<HTMLElement>('.cad-tab-name')].find((b) => b.textContent!.includes(file))!;
+    await act(async () => dragTo(tabBtn('plan1.dwg'), [300, 20], [250, 20], [-500, 200]));
+    await until('the drawing in the other window', () => tabs(other.document).includes('plan1.dwg'));
+    expect(window.open).toHaveBeenCalledWith('', 'lvds-detached-cadplan', 'width=1280,height=820,left=-540,top=180');
+    expect(tabs()).toEqual(['sample-villa-gf.dxf']);
+    expect(read.length).toBe(readBefore);
+    for (const v of read) expect(v.close).not.toHaveBeenCalled();
+    // Dropped inside the window's own area, away from the main row: nothing happens.
+    (document.querySelector('.cad-tabs') as HTMLElement).getBoundingClientRect = () => ({ left: 0, top: 0, right: 800, bottom: 30 }) as DOMRect;
+    await act(async () => dragTo(tabBtn('plan1.dwg', other.document), [300, 20], [300, 300]));
+    expect(tabs(other.document)).toEqual(['plan1.dwg']);
+    // Dropped over the main window's tab row: back.
+    await act(async () => dragTo(tabBtn('plan1.dwg', other.document), [300, 20], [200, 100], [200, 15]));
+    await until('the tab back', () => tabs().includes('plan1.dwg'));
+    expect(tabs()).toEqual(['sample-villa-gf.dxf', 'plan1.dwg']);
+    await until('the window closed', () => !other.document.querySelector('.dtw-root'));
+    for (const v of read) expect(v.close).not.toHaveBeenCalled();
+  });
+
+  it('a tab dragged out while the window is open joins it, and a short drag is only a click', async () => {
+    await openCad(3);
+    await moveOut('plan1.dwg');
+    const open = (window.open as unknown as { mock: { calls: unknown[] } }).mock.calls.length;
+    const t = [...document.querySelectorAll<HTMLElement>('.cad-tab-name')].find((b) => b.textContent!.includes('plan2.dwg'))!;
+    await act(async () => dragTo(t, [300, 20], [303, 22]));
+    expect(tabs()).toEqual(['sample-villa-gf.dxf', 'plan2.dwg']);
+    await act(async () => dragTo(t, [300, 20], [-500, 200]));
+    await until('the second tab', () => tabs(other.document).length === 2);
+    expect((window.open as unknown as { mock: { calls: unknown[] } }).mock.calls.length).toBe(open);
+  });
+
   it('moves out from the tab menu as the same drawing: its window has the CAD ribbon and the tab, this window keeps the others, nothing is read again or closed', async () => {
     await openCad();
     expect(tabs()).toEqual(['sample-villa-gf.dxf', 'plan1.dwg']);

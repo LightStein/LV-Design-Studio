@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CadTabs from './CadTabs';
 import type { CadState } from './cadState';
 import type { Project } from '../../types';
+import { dragHold, dragTo, release } from '../detached/dragTestHelpers';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root, host: HTMLDivElement;
@@ -87,5 +88,68 @@ describe('CadTabs: its own window', () => {
     expect(rows()).toEqual(['Close', 'Close others', 'Close all']);
     show({}, 0);
     expect(host.innerHTML).toBe('');
+  });
+});
+
+describe('CadTabs: dragging a tab', () => {
+  const tabBtn = () => document.querySelector('.cad-tab-name') as HTMLButtonElement;
+  const run = (fn: () => void) => act(fn);
+
+  it('a drag of less than 8 px is a click: nothing moves', () => {
+    const onMoveOut = vi.fn();
+    show({ onMoveOut });
+    run(() => dragTo(tabBtn(), [100, 20], [104, 22], [105, 21]));
+    expect(onMoveOut).not.toHaveBeenCalled();
+  });
+
+  it('released outside the window moves that drawing out, with the release point', () => {
+    const onMoveOut = vi.fn();
+    show({ onMoveOut }, 2);
+    run(() => dragTo(tabBtn(), [100, 20], [60, 20], [-500, 200]));
+    expect(onMoveOut).toHaveBeenCalledTimes(1);
+    expect(onMoveOut).toHaveBeenCalledWith(view, { x: -500, y: 200 });
+  });
+
+  it('released more than 40 px below the row inside the window moves it out; within 40 px it stays', () => {
+    const onMoveOut = vi.fn();
+    show({ onMoveOut });
+    (document.querySelector('.cad-tabs') as HTMLElement).getBoundingClientRect = () => ({ left: 0, top: 0, right: 800, bottom: 30 }) as DOMRect; // the row is 30 px high
+    run(() => dragTo(tabBtn(), [100, 20], [100, 60]));
+    expect(onMoveOut).not.toHaveBeenCalled();
+    run(() => dragTo(tabBtn(), [100, 20], [100, 300]));
+    expect(onMoveOut).toHaveBeenCalledWith(view, { x: 100, y: 300 });
+  });
+
+  it('Esc during the drag cancels it, and the cursor is grabbing only while dragging', () => {
+    const onMoveOut = vi.fn();
+    show({ onMoveOut });
+    run(() => dragHold(tabBtn(), [100, 20], [100, 200]));
+    expect(document.body.style.cursor).toBe('grabbing');
+    run(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
+    expect(document.body.style.cursor).toBe('');
+    run(() => release(tabBtn(), [-500, 200]));
+    expect(onMoveOut).not.toHaveBeenCalled();
+    run(() => dragTo(tabBtn(), [100, 20], [-500, 200]));
+    expect(onMoveOut).toHaveBeenCalledTimes(1);
+    expect(document.body.style.cursor).toBe('');
+  });
+
+  it('in a drawing\'s own window a drag ends with Move back, and the point is passed on', () => {
+    const onMoveBack = vi.fn(), onMoveOut = vi.fn();
+    show({ onMoveBack });
+    run(() => dragTo(tabBtn(), [100, 20], [100, 300]));
+    expect(onMoveBack).toHaveBeenCalledWith(view, { x: 100, y: 300 });
+    expect(onMoveOut).not.toHaveBeenCalled();
+  });
+
+  it('the right-click menu still opens, and a tab with no way out is not dragged', () => {
+    const onMoveOut = vi.fn();
+    show({ onMoveOut });
+    rightClick();
+    expect(rows()).toEqual(['Move to new window', 'Close', 'Close others', 'Close all']);
+    act(() => (document.querySelector('.st-cover') as HTMLElement).click());
+    show();
+    expect(() => run(() => dragTo(tabBtn(), [100, 20], [-500, 200]))).not.toThrow();
+    expect(onMoveOut).not.toHaveBeenCalled();
   });
 });

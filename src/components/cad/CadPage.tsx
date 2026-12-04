@@ -408,8 +408,8 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
   /** In Design CAD's own window: puts it back in the main window. */
   onDock?: () => void;
   /** A drawing's tab menu: moves it to a window of its own, or (in that window) back to the main window. */
-  onMoveOut?: (v: CadView) => void;
-  onMoveBack?: (v: CadView) => void;
+  onMoveOut?: (v: CadView, at?: { x: number; y: number }) => void;
+  onMoveBack?: (v: CadView, at?: { x: number; y: number }) => void;
   /** The project's undo and redo (UNDO, REDO and the right-click menu). */
   onUndo?: () => void;
   onRedo?: () => void;

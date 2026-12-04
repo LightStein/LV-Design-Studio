@@ -6,6 +6,7 @@ import SldTabs from './SldTabs';
 import SystemDiagram from '../SystemDiagram';
 import EquipmentPalette from '../EquipmentPalette';
 import DetachedWindow from '../detached/DetachedWindow';
+import { dragHold, dragTo, release } from '../detached/dragTestHelpers';
 import { dropTargetAt, getArmedItem, setArmedItem } from '../../diagram/dragItem';
 import { evaluateProject } from '../../calc/electrical';
 import { sampleProject } from '../../data/sampleProject';
@@ -125,5 +126,53 @@ describe('SLD pieces drawn in a window of their own use that window', () => {
     w.document.body.appendChild(el);
     w.document.elementFromPoint = () => el;
     expect(dropTargetAt(5, 5, w.document)?.target).toEqual({ type: 'bus', boardId: 'MDB-1' });
+  });
+});
+
+describe('SLD tabs: dragging a tab', () => {
+  const tabEl = (label: string) => [...host.querySelectorAll('[role="tab"]')].find((b) => b.textContent?.startsWith(label))!;
+
+  it('a drag of less than 8 px is a click: the tab is chosen and nothing moves', () => {
+    const onDetach = vi.fn(), onMode = vi.fn();
+    show({ onDetach, onMode });
+    act(() => { dragTo(tabEl('Earthing'), [100, 20], [103, 24]); tabEl('Earthing').dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+    expect(onDetach).not.toHaveBeenCalled();
+    expect(onMode).toHaveBeenCalledWith('earthing');
+  });
+
+  it('released outside the window, or well below the row, moves that tab out with the release point', () => {
+    const onDetach = vi.fn();
+    show({ onDetach });
+    act(() => dragTo(tabEl('Riser'), [100, 20], [60, 20], [-400, 300]));
+    expect(onDetach).toHaveBeenLastCalledWith('riser', { x: -400, y: 300 });
+    act(() => dragTo(tabEl('Earthing'), [100, 20], [100, 25]));
+    expect(onDetach).toHaveBeenCalledTimes(1); // still on the row
+    act(() => dragTo(tabEl('Earthing'), [100, 20], [100, 400]));
+    expect(onDetach).toHaveBeenLastCalledWith('earthing', { x: 100, y: 400 });
+  });
+
+  it('Esc during the drag cancels it', () => {
+    const onDetach = vi.fn();
+    show({ onDetach });
+    act(() => dragHold(tabEl('Riser'), [100, 20], [100, 400]));
+    expect(document.body.style.cursor).toBe('grabbing');
+    act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
+    act(() => release(tabEl('Riser'), [-400, 300]));
+    expect(document.body.style.cursor).toBe('');
+    expect(onDetach).not.toHaveBeenCalled();
+  });
+
+  it('in the tab\'s own window a drag reports the drop point to onDragBack and never detaches', () => {
+    const onDetach = vi.fn(), onDragBack = vi.fn();
+    show({ inWindow: true, mode: 'riser', out: 'riser', onDetach, onDragBack });
+    act(() => dragTo(tabEl('Riser'), [100, 20], [100, 200], [-300, 300]));
+    expect(onDragBack).toHaveBeenCalledWith({ x: -300, y: 300 });
+    expect(onDetach).not.toHaveBeenCalled();
+  });
+
+  it('the right-click menu is unchanged', () => {
+    show();
+    rightClick('Earthing');
+    expect(rows()).toEqual(['Move to new window']);
   });
 });

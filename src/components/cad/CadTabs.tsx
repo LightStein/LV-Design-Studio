@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Plus, SquareArrowDownLeft, SquareArrowOutUpRight, X } from 'lucide-react';
 import { useOwnerWindow } from '../detached/ownerWindow';
+import { leavesFrom, type ScreenPoint } from '../detached/tabDrag';
+import { useTabDrag } from '../detached/useTabDrag';
 import { planLevel } from './cadFileMenu';
 import { isTbFile } from '../../model/titleBlockCad';
 import { blockEditorOf } from '../../model/cadBlockEditor';
@@ -9,7 +11,8 @@ import type { CadView } from '../../engines/cad/cadEngine';
 import type { Project } from '../../types';
 
 /** The drawings open in Design CAD, a tab each with its level: a click shows it, × closes it, a right-click has the
- * other ways to close; + opens another. Nothing shows while no drawing is open (the page offers to open one). */
+ * other ways to close; + opens another. A tab dragged out of the window (or well below the row) moves to a window of its
+ * own; in a drawing's own window it goes back when dropped on the main window's row. Nothing shows while no drawing is open (the page offers to open one). */
 export default function CadTabs({ cad, project, busy, onOpen, onClose, onDetach, onDock, onMoveOut, onMoveBack }: {
   cad: CadState;
   project: Project;
@@ -21,10 +24,11 @@ export default function CadTabs({ cad, project, busy, onOpen, onClose, onDetach,
   onDetach?: () => void;
   /** In Design CAD's own window: puts it back in the main window. */
   onDock?: () => void;
-  /** Tab menu: moves this drawing to a window of its own. */
-  onMoveOut?: (v: CadView) => void;
-  /** In a drawing's own window, tab menu: moves this drawing back to the main window. */
-  onMoveBack?: (v: CadView) => void;
+  /** Tab menu or a drag out: moves this drawing to a window of its own (`at`: where the tab was dropped on the screen). */
+  onMoveOut?: (v: CadView, at?: ScreenPoint) => void;
+  /** In a drawing's own window, tab menu or a drag: moves this drawing back to the main window (`at`: where the tab was
+   * dropped on the screen; the caller moves it only when that is over the main window's tab row). */
+  onMoveBack?: (v: CadView, at?: ScreenPoint) => void;
 }) {
   const ow = useOwnerWindow();
   const [menu, setMenu] = useState<{ view: CadView; x: number; y: number } | null>(null);
@@ -38,6 +42,10 @@ export default function CadTabs({ cad, project, busy, onOpen, onClose, onDetach,
   const { drawings, view: shown } = cad;
   // The row scrolls when it is full: the tab showing stays in view.
   const row = useRef<HTMLDivElement>(null);
+  const drag = useTabDrag<CadView>(ow, (v, at) => {
+    if (onMoveOut && leavesFrom(ow, row.current, at)) onMoveOut(v, at);
+    else if (onMoveBack) onMoveBack(v, at);
+  });
   useEffect(() => { row.current?.querySelector('.cad-tab.on')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }); }, [shown]);
   if (!drawings.length && !onDock) return null;
   const closeFromMenu = (views?: CadView[]) => { setMenu(null); onClose(views); };
@@ -49,6 +57,7 @@ export default function CadTabs({ cad, project, busy, onOpen, onClose, onDetach,
           return (
             <div key={v.file} className={`cad-tab${v === shown ? ' on' : ''}`} onContextMenu={(e) => { e.preventDefault(); setMenu({ view: v, x: e.clientX, y: e.clientY }); }}>
               <button
+                onPointerDown={onMoveOut || onMoveBack ? (e) => drag(e, v) : undefined}
                 role="tab" aria-selected={v === shown} tabIndex={v === shown ? 0 : -1} className="cad-tab-name" title={`${v.path ?? v.file} — right-click for more`}
                 // A mouse click leaves the keys to the drawing (Space pans); the keyboard stays on the tab.
                 onClick={(e) => { cad.show(v); if (e.detail) e.currentTarget.blur(); }}
