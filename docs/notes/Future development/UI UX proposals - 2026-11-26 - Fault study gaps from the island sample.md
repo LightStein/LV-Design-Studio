@@ -1,6 +1,6 @@
 # Fault study gaps from the island sample — proposal (2026-11-26)
 
-Status: for discussion. Item 1 (decision A) built in v2.344; the rest need a decision before work starts.
+Status: for discussion. Item 1 (decision A) built in v2.344; the sketch part of item 2 in v2.354; the rest need a decision before work starts.
 
 Related:
 - [[UI UX proposals - 2026-11-24 - Per-unit fault study, fault points, transformers and cable types]] (step 7: voltage per board and the in-line transformer)
@@ -13,7 +13,7 @@ An island LV network fed by a diesel generator set through a step-up transformer
 
 - **Within tolerance:** only the cable impedances, T1's X and some peak factors.
 - **Maximum fault currents:** 1 to 3 % low.
-- **Minimum fault currents:** the network solver gave values up to 34 % high, on the unsafe side. Fixed in v2.344 (item 1); the final boards are still 4 to 16 % high for want of the factor of 1.24 (item 2).
+- **Minimum fault currents:** the network solver gave values up to 34 % high, on the unsafe side. Fixed in v2.344 (item 1) and v2.354 (the 1.24 on cables in the sketch, part of item 2): all within 0.6 %.
 - **Not in the app:** several checks.
 
 ## Items, most important first
@@ -21,7 +21,7 @@ An island LV network fed by a diesel generator set through a step-up transformer
 | # | Item | What the app does today | Proposal | Kind |
 |---|---|---|---|---|
 | 1 | Generator sustained current in the minimum case | `generatorMinSource` and the sketch solver's min mode model 3 × In as a pure resistance, with c min cancelling. Result: F1 minimum 9.62 kA against 7.21 kA (+34 %) | Model the sustained current as a reactance, Z = Un / (√3 · k · In), with c min in the numerator (Ik = c · k · In at the terminals) | Engine, changes results. **Done, v2.344**: F1 7.22 kA |
-| 2 | Minimum three-phase fault per board | None for a board fed from a grid source. The sketch has no factor of 1.24 on R | Add Ik min per board with c min and R × kθ (1.24 at 80 °C; the earth loop now uses a flat 1.2) | Engine + report column |
+| 2 | Minimum three-phase fault per board | None for a board fed from a grid source. The sketch has no factor of 1.24 on R | Add Ik min per board with c min and R × kθ (1.24 at 80 °C; the earth loop now uses a flat 1.2) | Engine + report column. **Sketch part done, v2.354.** The board-study column waits for a mockup |
 | 3 | Island network in the sketch solver | Bus voltages come only from a grid source, so a generator-only network has no voltage | Take the generator bus voltage from the generator (a kV field) or from a bus nominal voltage | Engine + field |
 | 4 | Generator KG and ra | No KG; the board study's generator X/R is fixed at 10 | Apply KG = c max / (1 + x″d sin φ) (IEC 60909-0 eq. 18) and add an X/R or ra field | Engine + field |
 | 5 | Transformer load loss Pk | R comes from X/R and is used at 75 °C for the maximum case | Add a Pk field; derive R from it and use R20 for the maximum case | Field + engine |

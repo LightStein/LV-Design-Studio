@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.354', date: '2026-12-04',
+    items: [
+      { title: 'Minimum fault current: cables at 80 °C', text: 'The network fault study now takes cable resistance at 80 °C (1.24 × the 20 °C value) for the minimum fault current, as IEC 60909-0 gives, so the minimum at boards fed by long cables is no longer overstated. The maximum still uses 20 °C.' }
+    ]
+  },
+  {
     version: '2.353', date: '2026-12-03',
     items: [
       { title: 'Design CAD and SLD windows open where they were', text: 'A Design CAD or SLD window that you moved to its own window opens in the same place and size as last time, on this computer. If that screen is not connected, it opens on the main window\'s screen.' }
