@@ -138,14 +138,18 @@ describe('short circuit report: fault points', () => {
     const d: CalcData = { project: r.project, results: r.results, earthing: r.earthing, selectivity: r.selectivity };
     const sc = buildSection('sc', d, scopeOf(marked, { boards: [], downstream: true }));
     const points = sc.tables.find((t) => t.title === 'Fault points')!;
-    expect(points.headers).toEqual(['Point', 'Place', 'kV', 'R (p.u.)', 'X (p.u.)', 'Z (p.u.)', 'X/R', 'Ik″ (kA)', 'Peak ip (kA)', 'Line-earth, minimum (kA)', 'Breaker Icu (kA)']);
+    expect(points.headers).toEqual(['Point', 'Place', 'kV', 'R (p.u.)', 'X (p.u.)', 'Z (p.u.)', 'X/R', 'Ik″ (kA)', 'Ik min (kA)', 'Peak ip (kA)', 'Line-earth, minimum (kA)', 'Breaker Icu (kA)']);
     expect(points.rows.map((row) => row[0])).toEqual(['F1', 'F2']); // F3's board is gone: left off
     expect(points.rows[0][1]).toBe(`${sub.id} busbar`);
     expect(String(points.rows[1][1])).toMatch(/^Riser: /);
     const busbars = sc.tables.find((t) => t.title === 'Fault at the busbars in per unit')!;
     const row = busbars.rows.find((x) => x[0] === sub.id)!;
     expect(points.rows[0][7]).toEqual(row[6]); // Ik″
-    expect(points.rows[0][8]).toEqual(row[8]); // ip
+    expect(points.rows[0][9]).toEqual(row[8]); // ip
+    const levels = sc.tables.find((t) => t.title === 'Fault levels at the busbars')!;
+    expect(levels.headers.slice(-2)).toEqual(['Ik″ max (kA)', 'Ik min (kA)']);
+    expect(points.rows[0][8]).toEqual(levels.rows.find((x) => x[0] === sub.id)![5]); // Ik min: busbar mark = busbar table
+    expect(Number(points.rows[0][8])).toBeLessThan(Number(points.rows[0][7]));
   });
 });
 

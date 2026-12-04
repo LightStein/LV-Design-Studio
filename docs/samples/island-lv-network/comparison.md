@@ -36,7 +36,7 @@ Expected = `sample_project.json` (`expectedResults`). App = the app's own calcul
 
 ### b. 7.1 Three-phase faults
 
-F1 to F4D: scenario A on the busbar of each board (`impedanceToBoard`, `faultCurrentKA`, `puFaultAt`); the last row of each point is scenario B. F0 is a separate in-memory generator board, not part of the saved project. The app has no minimum three-phase fault for a board fed from a grid source.
+F1 to F4D: scenario A on the busbar of each board (`impedanceToBoard`, `faultCurrentKA`, `puFaultAt`); the last row of each point is scenario B. F0 is a separate in-memory generator board, not part of the saved project. Minimum (`minImpedanceToBoard`, `minFaultKa`): c min, cables at 80 °C, the grid source at its maximum level (no minimum MV level can be entered), so high: the grid source stands for G1's sub-transient level, not its sustained current.
 
 | Item | Expected | App | Diff % | Result |
 |---|---:|---:|---:|---|
@@ -45,63 +45,63 @@ F1 to F4D: scenario A on the busbar of each board (`impedanceToBoard`, `faultCur
 | F1 Ik'' max, scenario A | 11.908 | 11.592 | -2.7 | differs |
 | F1 kappa | 1.708 | 1.680 | -1.7 | differs |
 | F1 ip | 28.769 | 27.534 | -4.3 | differs |
-| F1 sum R min | 2.849 | – | – | not supported |
-| F1 sum X min | 30.296 | – | – | not supported |
-| F1 Ik min | 7.210 | – | – | not supported |
+| F1 sum R min | 2.849 | 2.738 | -3.9 | differs |
+| F1 sum X min | 30.296 | 20.738 | -31.5 | differs |
+| F1 Ik min | 7.210 | 10.488 | 45.5 | differs |
 | F1 Ik'' max, scenario B | 16.215 | 15.897 | -2.0 | differs |
 | F2 sum R max | 5.171 | 5.527 | 6.9 | differs |
 | F2 sum X max | 23.184 | 23.698 | 2.2 | differs |
 | F2 Ik'' max, scenario A | 10.208 | 9.965 | -2.4 | differs |
 | F2 kappa | 1.522 | 1.507 | -1.0 | differs |
 | F2 ip | 21.972 | 21.234 | -3.4 | differs |
-| F2 sum R min | 6.308 | – | – | not supported |
-| F2 sum X min | 33.256 | – | – | not supported |
-| F2 Ik min | 6.482 | – | – | not supported |
+| F2 sum R min | 6.308 | 6.197 | -1.8 | differs |
+| F2 sum X min | 33.256 | 23.698 | -28.7 | differs |
+| F2 Ik min | 6.482 | 8.957 | 38.2 | differs |
 | F2 Ik'' max, scenario B | 13.177 | 12.941 | -1.8 | differs |
 | F3 sum R max | 7.155 | 7.511 | 5.0 | differs |
 | F3 sum X max | 24.464 | 24.978 | 2.1 | differs |
 | F3 Ik'' max, scenario A | 9.513 | 9.297 | -2.3 | differs |
 | F3 kappa | 1.428 | 1.418 | -0.7 | differs |
 | F3 ip | 19.206 | 18.638 | -3.0 | differs |
-| F3 sum R min | 8.768 | – | – | not supported |
-| F3 sum X min | 34.536 | – | – | not supported |
-| F3 Ik min | 6.157 | – | – | not supported |
+| F3 sum R min | 8.768 | 8.657 | -1.3 | differs |
+| F3 sum X min | 34.536 | 24.978 | -27.7 | differs |
+| F3 Ik min | 6.157 | 8.299 | 34.8 | differs |
 | F3 Ik'' max, scenario B | 11.998 | 11.792 | -1.7 | differs |
 | F4A sum R max | 38.265 | 38.621 | 0.9 | differs |
 | F4A sum X max | 25.994 | 26.508 | 2.0 | differs |
 | F4A Ik'' max, scenario A | 5.242 | 5.177 | -1.2 | differs |
 | F4A kappa | 1.032 | 1.032 | 0.1 | OK |
 | F4A ip | 7.649 | 7.558 | -1.2 | differs |
-| F4A sum R min | 47.344 | – | – | not supported |
-| F4A sum X min | 36.066 | – | – | not supported |
-| F4A Ik min | 3.686 | – | – | not supported |
+| F4A sum R min | 47.344 | 47.234 | -0.2 | OK |
+| F4A sum X min | 36.066 | 26.508 | -26.5 | differs |
+| F4A Ik min | 3.686 | 4.051 | 9.9 | differs |
 | F4A Ik'' max, scenario B | 5.633 | 5.579 | -1.0 | differs |
 | F4B sum R max | 24.540 | 24.896 | 1.5 | differs |
 | F4B sum X max | 25.319 | 25.833 | 2.0 | differs |
 | F4B Ik'' max, scenario A | 6.877 | 6.759 | -1.7 | differs |
 | F4B kappa | 1.073 | 1.074 | 0.1 | OK |
 | F4B ip | 10.441 | 10.270 | -1.6 | differs |
-| F4B sum R min | 30.325 | – | – | not supported |
-| F4B sum X min | 35.391 | – | – | not supported |
-| F4B Ik min | 4.707 | – | – | not supported |
+| F4B sum R min | 30.325 | 30.215 | -0.4 | OK |
+| F4B sum X min | 35.391 | 25.833 | -27.0 | differs |
+| F4B Ik min | 4.707 | 5.519 | 17.2 | differs |
 | F4B Ik'' max, scenario B | 7.760 | 7.656 | -1.3 | differs |
 | F4C sum R max | 17.220 | 17.576 | 2.1 | differs |
 | F4C sum X max | 24.959 | 25.473 | 2.1 | differs |
 | F4C Ik'' max, scenario A | 7.997 | 7.835 | -2.0 | differs |
 | F4C kappa | 1.144 | 1.144 | 0.0 | OK |
 | F4C ip | 12.934 | 12.673 | -2.0 | differs |
-| F4C sum R min | 21.249 | – | – | not supported |
-| F4C sum X min | 35.031 | – | – | not supported |
-| F4C Ik min | 5.355 | – | – | not supported |
+| F4C sum R min | 21.249 | 21.138 | -0.5 | differs |
+| F4C sum X min | 35.031 | 25.473 | -27.3 | differs |
+| F4C Ik min | 5.355 | 6.628 | 23.8 | differs |
 | F4C Ik'' max, scenario B | 9.414 | 9.266 | -1.6 | differs |
 | F4D sum R max | 54.735 | 55.091 | 0.7 | differs |
 | F4D sum X max | 26.804 | 27.318 | 1.9 | differs |
 | F4D Ik'' max, scenario A | 3.979 | 3.943 | -0.9 | differs |
 | F4D kappa | 1.022 | 1.022 | 0.0 | OK |
 | F4D ip | 5.751 | 5.701 | -0.9 | differs |
-| F4D sum R min | 67.767 | – | – | not supported |
-| F4D sum X min | 36.876 | – | – | not supported |
-| F4D Ik min | 2.844 | – | – | not supported |
+| F4D sum R min | 67.767 | 67.656 | -0.2 | OK |
+| F4D sum X min | 36.876 | 27.318 | -25.9 | differs |
+| F4D Ik min | 2.844 | 3.007 | 5.7 | differs |
 | F4D Ik'' max, scenario B | 4.157 | 4.128 | -0.7 | differs |
 | F0 (stand-alone generator board, not connected) sum R max | 0.514 | 0.796 | 54.9 | differs |
 | F0 sum X max | 7.706 | 7.960 | 3.3 | differs |

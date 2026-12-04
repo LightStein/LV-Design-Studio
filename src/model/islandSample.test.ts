@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
+import { minFaultKa, minImpedanceToBoard } from '../calc/minFault';
 import { islandSample, islandCableRows } from './islandSample';
 import { sampleFileText } from './startSamples';
 import { parseProject } from '../headless/project';
@@ -163,19 +164,21 @@ function comparison(): string {
 
   // b. 7.1 faults
   const bRows: Row[] = [];
-  const addPoint = (label: string, e: Fault, eB: Fault, zA: { r: number; x: number }, ikA: number, kappa: number, ipKa: number, ikB: number | null, minSupported: boolean) => {
+  const addPoint = (label: string, e: Fault, eB: Fault, zA: { r: number; x: number }, ikA: number, kappa: number, ipKa: number, ikB: number | null, zMin: { r: number; x: number } | null) => {
     bRows.push(
       { item: `${label} sum R max`, expected: e.Rmax, app: mohm(zA.r), dec: 3 }, { item: `${label} sum X max`, expected: e.Xmax, app: mohm(zA.x), dec: 3 },
       { item: `${label} Ik'' max, scenario A`, expected: e.Ik_max_kA, app: ikA, dec: 3 }, { item: `${label} kappa`, expected: e.kappa, app: kappa, dec: 3 }, { item: `${label} ip`, expected: e.ip_kA, app: ipKa, dec: 3 },
-      { item: `${label} sum R min`, expected: e.Rmin, app: null, dec: 3 }, { item: `${label} sum X min`, expected: e.Xmin, app: null, dec: 3 }, { item: `${label} Ik min`, expected: e.Ik_min_kA, app: null, dec: 3 },
+      { item: `${label} sum R min`, expected: e.Rmin, app: zMin && mohm(zMin.r), dec: 3 }, { item: `${label} sum X min`, expected: e.Xmin, app: zMin && mohm(zMin.x), dec: 3 },
+      { item: `${label} Ik min`, expected: e.Ik_min_kA, app: zMin && minFaultKa(zMin, 400), dec: 3 },
       { item: `${label} Ik'' max, scenario B`, expected: eB.Ik_max_kA, app: ikB, dec: 3 }
     );
-    void minSupported;
   };
   for (const { fp, board } of POINTS) {
     const z = impedanceToBoard(pA, board), pu = puFaultAt(pA, boardById(pA, board));
     expect(pu.ikKa).toBeCloseTo(faultCurrentKA(z, 400), 9);
-    addPoint(fp, EA.faults[fp], EB.faults[fp], z, faultCurrentKA(z, 400), pu.kappa, pu.ipKa, kA(pB, board), false);
+    const zMin = minImpedanceToBoard(pA, board);
+    expect(zMin.missing).toBeUndefined();
+    addPoint(fp, EA.faults[fp], EB.faults[fp], z, faultCurrentKA(z, 400), pu.kappa, pu.ipKa, kA(pB, board), zMin.z);
   }
   {
     // F0: a generator set alone on its own board, not connected to the network above.
@@ -198,7 +201,7 @@ function comparison(): string {
       { item: "F0A Ik'' max B", expected: eAB.Ik_max_kA, app: faultCurrentKA(gB, 400), dec: 3 }
     );
   }
-  out.push(table('b. 7.1 Three-phase faults', 'F1 to F4D: scenario A on the busbar of each board (`impedanceToBoard`, `faultCurrentKA`, `puFaultAt`); the last row of each point is scenario B. F0 is a separate in-memory generator board, not part of the saved project. The app has no minimum three-phase fault for a board fed from a grid source.', bRows));
+  out.push(table('b. 7.1 Three-phase faults', 'F1 to F4D: scenario A on the busbar of each board (`impedanceToBoard`, `faultCurrentKA`, `puFaultAt`); the last row of each point is scenario B. F0 is a separate in-memory generator board, not part of the saved project. Minimum (`minImpedanceToBoard`, `minFaultKa`): c min, cables at 80 °C, the grid source at its maximum level (no minimum MV level can be entered), so high: the grid source stands for G1\'s sub-transient level, not its sustained current.', bRows));
 
   // c. 7.2 phase-neutral
   const cRows: Row[] = [];
