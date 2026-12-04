@@ -316,7 +316,14 @@ export interface Feeder {
   feedsBoardId?: string; // if set, this feeder is the incomer to a downstream board —
   // its loadKw/demandFactor are ignored and its current is derived from that
   // board's total demand instead
+  /** Short circuit study only: a transformer in line on this incomer feeder, between the board it leaves and the board it
+   * feeds (the second board's `voltageV` is its secondary). Same field names as a main board's transformer. */
+  inlineTx?: InlineTransformer;
 }
+
+/** The transformer data of an in-line transformer: the main board's own transformer fields, so nothing is entered twice.
+ * `sourcePrimaryKv` absent = the voltage of the board it leaves; the secondary is the fed board's `voltageV`. */
+export type InlineTransformer = Pick<Board, 'sourceKva' | 'sourceImpedancePct' | 'sourceXr' | 'vectorGroup' | 'sourcePrimaryKv' | 'sourceTapPct'>;
 
 /** A spare or a space on a board. On a DB / EDB it takes a slot of the load schedule (phase + way);
  * on an MDB / SMDB / MCC it is listed after the outgoing feeders (phase RYB = TP, R/Y/B = SP). */
@@ -435,6 +442,8 @@ export interface Board {
   uid?: string;
   name: string;
   upstreamId?: string; // parent board id, or undefined for the main board
+  /** System voltage of this board, V (short circuit study with an in-line transformer; absent = the voltage of the board above, else the project's). */
+  voltageV?: number;
   sourceKva?: number; // only set on the main board (transformer rating)
   sourceImpedancePct?: number; // transformer impedance %, only on main board
   sourceXr?: number; // transformer X/R ratio, only on main board (default 5)

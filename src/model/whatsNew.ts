@@ -24,6 +24,13 @@ export const RELEASES: Release[] = [
     ]
   },
   {
+    version: '2.358', date: '2026-12-03',
+    items: [
+      { title: 'In-line transformer in a short circuit study', text: 'Drop an In-line transformer on the cable to a board: the board below takes its secondary voltage, and the fault table, marks and board labels read the whole network at each voltage level.' },
+      { title: 'Short circuit reference drawing', text: 'A sample project in docs/samples/short-circuit-study: source, RMU, transformers, generator and cables with fault points F1 to F4.' }
+    ]
+  },
+  {
     version: '2.357', date: '2026-12-04',
     items: [
       { title: 'A drawing in its own window', text: 'Right-click a drawing\'s tab in Design CAD and choose Move to new window: that drawing opens in a window of its own, so two plans can sit side by side. Close the window, or choose Move to main window on its tab, to bring it back.' }

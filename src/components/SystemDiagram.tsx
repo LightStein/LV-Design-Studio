@@ -35,6 +35,7 @@ import { earthPitsByDefault, supplyMode, supplyPoint } from '../diagram/supplyPo
 import { SourceSym } from '../diagram/sourceSymbol';
 import { cableSizeText, faultCurrentKA, impedanceToBoard, runsOf, sourceAssumed, upstreamVoltageDropPct } from '../calc/electrical';
 import { faultPointDistanceM, faultPointResults } from '../calc/faultPoints';
+import { boardVoltageV } from '../calc/scFromSld';
 import { FaultMark } from '../diagram/FaultMark';
 import { MOTOR_START_DIP_LIMIT_PCT, type GeneratorRun, type OutageScenario } from '../calc/scenario';
 import { boardRatio, COLOR_BY, earthRatio, feederRatio, heatColor, supplyOf, supplyTint, SUPPLY_COLOR, SUPPLY_LEGEND, type ColorBy } from '../diagram/heatmap';
@@ -1232,6 +1233,8 @@ export default function SystemDiagram({
     if (armed && onDropItem) { e.preventDefault(); setArmedItem(null); return; }
     if (!menuFor) return;
     e.preventDefault();
+    const inl = (e.target as Element).closest('g.inltx')?.getAttribute('data-lv-id')?.split(':').slice(1).join(':');
+    if (inl && project.feeders.some((x) => x.id === inl && x.inlineTx)) { openMenu({ kind: 'inlinetx', feederId: inl }, e.clientX, e.clientY); return; }
     const hit = (e.target as Element).closest('g.tie, g.tx, g.fd, g.bd, g.rmu, g.ss-frame');
     const id = hit?.getAttribute('data-lv-id')?.split(':').slice(1).join(':');
     if (hit && id && (hit.classList.contains('fd') || hit.classList.contains('bd'))) {
@@ -1787,6 +1790,7 @@ export default function SystemDiagram({
           const cadCableWidth = Math.max(1, cadSlot - (cableRefs ? 26 : 12) - 7);
           const cadDeviceWidth = Math.max(1, cadSlot - 26);
           const cable = cableLines(project, f, cableRefs);
+          const inlineTx = !!f.inlineTx && !!n.childBoardId; // short circuit study: a transformer on this incomer
           return (
             <g
               key={f.id}
@@ -1814,8 +1818,18 @@ export default function SystemDiagram({
               {dewa ? <text x={n.x + 10} y={y + 37} className="dev-k" data-dxf-max-width={cadDeviceWidth}>{icuText(f, iec)}</text>
                 : iec && <text x={n.x + 10} y={y + 41} className="acc-t" data-dxf-max-width={cadDeviceWidth}>{polesText(f)} · {f.breakerIcuKa} kA</text>}
               {dewa && <text x={n.x - (iec ? 12 : 5)} y={y + (iec ? 12 : 13)} textAnchor="end" className="acc-t way-no">{wayNo.get(f.id)}</text>}
-              <line x1={n.x} y1={y + 34} x2={n.x} y2={endY} className={`ln ${status !== 'ok' ? status : ''}${cableTypeOf(project, f).fireRated ? ' fr' : ''}${supplyC ? ' screen-c' : ''}`}
+              <line x1={n.x} y1={y + 34} x2={n.x} y2={inlineTx ? endY - 40 : endY} className={`ln ${status !== 'ok' ? status : ''}${cableTypeOf(project, f).fireRated ? ' fr' : ''}${supplyC ? ' screen-c' : ''}`}
                 style={supplyC ? { stroke: supplyC } : feederHeat(f.id) ? { stroke: feederHeat(f.id), strokeWidth: 3.5 } : undefined} />
+              {inlineTx && f.inlineTx && (
+                // A short circuit study's transformer in line: the library's transformer symbol on the cable, its data beside it.
+                <g className="inltx" data-lv-id={`feeder:${f.id}`}>
+                  <title>{`Transformer in line on ${f.id} — right-click to remove`}</title>
+                  <Sym id="tx" x={n.x} y={endY - 26} s={SYM_SCALE.load} />
+                  <line x1={n.x} y1={endY - 12} x2={n.x} y2={endY} className="ln" />
+                  <text className="b" x={n.x + 24} y={endY - 30}>{`${f.inlineTx.sourceKva ?? '—'} kVA · ${f.inlineTx.sourceImpedancePct ?? '—'}% Z`}</text>
+                  <text className="m" x={n.x + 24} y={endY - 17}>{`${f.inlineTx.vectorGroup ?? 'Dyn11'} · ${+(f.inlineTx.sourcePrimaryKv ?? boardVoltageV(project, f.boardId) / 1000).toFixed(3)} / ${+(boardVoltageV(project, f.feedsBoardId!) / 1000).toFixed(3)} kV`}</text>
+                </g>
+              )}
               {(project.faultPoints ?? []).filter((p) => p.feederId === f.id).map((p) => <FaultMark key={p.id} point={p} left ik={faultIk?.[p.id]} sel={selectedFaultId === p.id} x={n.x} y={y + 34 + (f.lengthM > 0 ? Math.min(1, Math.max(0, faultPointDistanceM(p, f) / f.lengthM)) : 1) * (endY - y - 34)} />)}
               {dewa ? <text className="dev" x={n.x + 10} y={y + 26} data-dxf-max-width={cadDeviceWidth}>{breakerText(f, iec)}</text>
                 : <text className="b" x={n.x + 10} y={y + 30} data-dxf-max-width={cadDeviceWidth}>{f.breakerRatingA} A{(iec ? rcdInSwitch(f) : f.rcdMa) && (sldDevices(f).elcb?.ma ?? f.rcdMa) ? <tspan className="acc-t"> · {iec ? sldDevices(f).elcb?.ma ?? f.rcdMa : f.rcdMa} mA</tspan> : null}</text>}

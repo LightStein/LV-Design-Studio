@@ -13,7 +13,7 @@ import { useOwnerWindow } from './detached/ownerWindow';
 
 const ICON: Record<string, LucideIcon> = {
   'starter:DOL': Zap, 'starter:SD': Star, 'starter:SS': Gauge, 'starter:VFD': Activity,
-  tie: Link2, transformer: Waves, 'board:MC': Gauge, cable: Cable, generator: Power, 'generator:ACB': Power, capacitor: BatteryCharging, 'board:UPS': BatteryFull,
+  tie: Link2, transformer: Waves, inlineTx: Waves, 'board:MC': Gauge, cable: Cable, generator: Power, 'generator:ACB': Power, capacitor: BatteryCharging, 'board:UPS': BatteryFull,
   'load:motor': Cog, 'load:ahu': Fan, 'load:chiller': Snowflake, 'load:fire-pump': Flame, 'load:ev': Car,
   'load:pv': Sun, 'load:lighting': Lightbulb, 'load:it': Cpu, 'load:general': Zap,
   'acc:meter': Gauge, 'acc:ct-meter': CircleDot, 'acc:rcd': ShieldAlert, 'acc:isolator': ToggleLeft, 'acc:spd': ZapOff, 'acc:pmu': Activity, 'acc:cable-fr': Flame, 'acc:cable-lszh': Cable
@@ -131,7 +131,7 @@ export default function EquipmentPalette({ shortCircuit, accepts, onHint, librar
     ...PALETTE,
     ...(library.length ? [{ group: 'My equipment', entries: library }] : [])
   ].map((g) => (accepts ? { ...g, entries: g.entries.filter((e) => accepts(e.item)) } : g))
-    .map((g) => (shortCircuit ? { ...g, entries: g.entries.filter((e) => scStripItem(e.item)) } : g))
+    .map((g) => (shortCircuit ? { ...g, entries: g.entries.filter((e) => scStripItem(e.item)) } : { ...g, entries: g.entries.filter((e) => e.item.kind !== 'inlineTx') })) // the in-line transformer is a short circuit study item
     .filter((g) => !shortCircuit || g.entries.length > 0), [presets, library, components, accepts, shortCircuit]);
   const cats = CATS.filter((c) => c.groups.some((g) => groups.some((x) => x.group === g && (!accepts || x.entries.length > 0 || c.id === 'mine' || c.id === 'components'))));
   // A list whose category left the strip (another board) is closed.
