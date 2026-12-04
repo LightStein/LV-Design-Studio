@@ -22,6 +22,11 @@ describe('PDF finishing', () => {
     expect(one.getAuthor()).toBe('PG');
     const many = await finishPdf(await PDFDocument.load(await blank(3)), { title: 'Voltage drop' });
     expect(many.length).toBeGreaterThan(0);
+    const cyrillic = await finishPdf(await PDFDocument.load(await blank(2)), {
+      title: 'Проект ВРУ-1',
+      frame: { headerLeft: 'Проект ВРУ-1', headerRight: 'Падение напряжения', footerLeft: 'Изм. А' }
+    });
+    expect(cyrillic.length).toBeGreaterThan(0);
     expect(htmlTitle('<html><head><title>A &amp; B</title></head></html>')).toBe('A & B');
   });
   it('rejects empty and malformed PDF input with the failing part number', async () => {

@@ -2,6 +2,7 @@ import { ask } from '../ConfirmDialog';
 import { useEffect, useMemo, useState } from 'react';
 import { ExternalLink, FolderOpen, RefreshCw, X } from 'lucide-react';
 import { BOOKS, DATABASE_FOLDER, type Database } from '../../database/database';
+import { parseLocaleNumber } from '../../util/text';
 import { Page } from '../ui';
 import StandardLoadsDialog from './StandardLoadsDialog';
 import { fmtTime } from '../../util/format';
@@ -91,7 +92,7 @@ export default function DatabaseView({ db, available, onRefresh, onApplyParamete
     if (!draft || !window.lvds?.database.write) return;
     const missing = draft.findIndex((r) => book.columns.some((c) => c.required && String(r[c.key] ?? '').trim() === '') && book.columns.some((c) => String(r[c.key] ?? '').trim() !== ''));
     if (missing >= 0) { onStatus?.(`Row ${missing + 2}: fill the required columns (${book.columns.filter((c) => c.required).map((c) => c.header).join(', ')})`); return; }
-    const bad = draft.findIndex((r) => book.columns.some((c) => c.number && String(r[c.key] ?? '').trim() !== '' && Number.isNaN(Number(String(r[c.key]).replace(/,/g, '')))));
+    const bad = draft.findIndex((r) => book.columns.some((c) => c.number && String(r[c.key] ?? '').trim() !== '' && Number.isNaN(parseLocaleNumber(r[c.key]) ?? NaN)));
     if (bad >= 0) { onStatus?.(`Row ${bad + 2}: a number column has text`); return; }
     setBusy(true);
     try {
@@ -191,7 +192,7 @@ export default function DatabaseView({ db, available, onRefresh, onApplyParamete
                         </select>
                       ) : (
                         <input className={c.number ? 'bi-num' : 'bi-text'} style={{ width: c.number ? 80 : Math.max(90, (c.width ?? 14) * 7) }} inputMode={c.number ? 'decimal' : undefined}
-                          value={String(r[c.key] ?? '')} aria-invalid={c.number && String(r[c.key] ?? '').trim() !== '' && Number.isNaN(Number(String(r[c.key]).replace(/,/g, '')))}
+                          value={String(r[c.key] ?? '')} aria-invalid={c.number && String(r[c.key] ?? '').trim() !== '' && Number.isNaN(parseLocaleNumber(r[c.key]) ?? NaN)}
                           onChange={(e) => setDraft(draft.map((x, k) => (k === i ? { ...x, [c.key]: e.target.value } : x)))} />
                       )
                     ) : String(r[c.key] ?? '')}

@@ -1,4 +1,7 @@
 import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNumber, PDFRef, PDFString, StandardFonts, rgb } from 'pdf-lib';
+import { transliterateCyrillic } from '../util/text';
+
+const pdfAscii = (s: string) => transliterateCyrillic(s).replace(/[^\x20-\x7E·]/g, '-');
 
 /** Finishing touches on every PDF the app makes: "title · Page n of N" at
  * the foot of multi-page documents, bookmarks for the parts of a combined
@@ -12,9 +15,8 @@ export async function stampPages(doc: PDFDocument, label: string, force = false,
   const pages = doc.getPages();
   if (pages.length < 2 && !force) return;
   const font = await doc.embedFont(StandardFonts.Helvetica);
-  const clean = (s: string) => s.replace(/[^\x20-\x7E·]/g, '-');
   pages.forEach((p, i) => {
-    const text = clean(`${label ? `${label}   ·   ` : ''}Page ${i + 1} of ${pages.length}`);
+    const text = pdfAscii(`${label ? `${label}   ·   ` : ''}Page ${i + 1} of ${pages.length}`);
     const size = 7;
     const w = font.widthOfTextAtSize(text, size);
     p.drawText(text, { x: p.getWidth() - w - 20, y, size, font, color: rgb(0.36, 0.42, 0.51) });
@@ -28,17 +30,16 @@ export async function stampPages(doc: PDFDocument, label: string, force = false,
 export async function stampFrame(doc: PDFDocument, f: { headerLeft: string; headerRight: string; footerLeft: string }): Promise<void> {
   const pages = doc.getPages();
   const font = await doc.embedFont(StandardFonts.Helvetica);
-  const clean = (s: string) => s.replace(/[^\x20-\x7E·]/g, '-');
   const grey = rgb(0.36, 0.42, 0.51), size = 7, inset = 40;
   pages.forEach((p, i) => {
     if (i === 0 || Math.max(p.getWidth(), p.getHeight()) > 900) return;
     const w = p.getWidth(), h = p.getHeight();
-    const right = (t: string, y: number) => p.drawText(clean(t), { x: w - inset - font.widthOfTextAtSize(clean(t), size), y, size, font, color: grey });
-    p.drawText(clean(f.headerLeft), { x: inset, y: h - 26, size, font, color: grey });
+    const right = (t: string, y: number) => p.drawText(pdfAscii(t), { x: w - inset - font.widthOfTextAtSize(pdfAscii(t), size), y, size, font, color: grey });
+    p.drawText(pdfAscii(f.headerLeft), { x: inset, y: h - 26, size, font, color: grey });
     right(f.headerRight, h - 26);
     p.drawLine({ start: { x: inset, y: h - 30 }, end: { x: w - inset, y: h - 30 }, thickness: 0.4, color: grey });
     p.drawLine({ start: { x: inset, y: 22 }, end: { x: w - inset, y: 22 }, thickness: 0.4, color: grey });
-    p.drawText(clean(f.footerLeft), { x: inset, y: 13, size, font, color: grey });
+    p.drawText(pdfAscii(f.footerLeft), { x: inset, y: 13, size, font, color: grey });
     right(`Page ${i + 1} of ${pages.length}`, 13);
   });
 }

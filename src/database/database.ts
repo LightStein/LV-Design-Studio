@@ -16,6 +16,7 @@ import type { RoomType, UnitType } from '../types';
 import type { PriceList } from '../model/priceList';
 import { POINT_TYPES, STUDY_DEFAULTS, type Board, type CircuitLoadItem, type Feeder, type PointType, type Project, type StudySettings } from '../types';
 import { forgetNetworks } from '../calc/network';
+import { parseLocaleNumber } from '../util/text';
 
 export const DATABASE_FOLDER = spec.folderName;
 export const BOOKS = spec.books;
@@ -84,11 +85,7 @@ export interface Database {
 
 export const EMPTY_DATABASE: Database = { loads: [], cables: [], breakers: [], parameters: {}, issues: [], catalog: EMPTY_CATALOG };
 
-const num = (v: unknown): number | undefined => {
-  if (v === '' || v === null || v === undefined) return undefined;
-  const n = typeof v === 'number' ? v : Number(String(v).replace(/[, ]/g, ''));
-  return Number.isFinite(n) ? n : NaN;
-};
+const num = (v: unknown): number | undefined => parseLocaleNumber(v);
 const str = (v: unknown) => (v === undefined || v === null ? '' : String(v).trim());
 const columnOf = (label: string): PointType | undefined =>
   POINT_TYPES.find((p) => p.label.toLowerCase() === label.toLowerCase())?.value ?? (label.toUpperCase() === 'OTHER' ? 'spare1' : undefined);

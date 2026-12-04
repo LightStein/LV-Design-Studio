@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { titleBlockDxf, toDxf, type DxfPrimitive } from './dxf';
+import { dxfBlockName, dxfText, titleBlockDxf, toDxf, type DxfPrimitive } from './dxf';
 
 type Tag = { code: number; value: string };
 const tags = (dxf: string): Tag[] => {
@@ -264,5 +264,26 @@ describe('R12 DXF geometry and text widths', () => {
     expect(extents(dxf, '$EXTMIN')).toEqual([-50, -1]);
     expect(extents(dxf, '$EXTMAX')).toEqual([159_949, 1]);
     expect(dxf).toContain('10\r\n159949\r\n20\r\n-1\r\n30\r\n0\r\n0\r\nSEQEND');
+  });
+
+  it('encodes Cyrillic text with \\U+XXXX escapes, ANSI_1251 codepage, and Arial TrueType style', () => {
+    expect(dxfText('ЩО-1 · Насос 15 кВт · 3×16 мм²')).toBe(
+      '\\U+0429\\U+041E-1 - \\U+041D\\U+0430\\U+0441\\U+043E\\U+0441 15 \\U+043A\\U+0412\\U+0442 - 3x16 \\U+043C\\U+043C2'
+    );
+    expect(dxfBlockName('Штамп ГОСТ')).toBe('SHTAMP_GOST');
+    const items = titleBlockDxf(240, 0, 240, [[['Проект', 'ВРУ-1'], ['Изм', 'А']]]);
+    const shortCell = items.find((i) => i.type === 'text' && i.text === 'ВРУ-1');
+    expect(shortCell?.type === 'text' ? shortCell.width : 'missing').toBeUndefined(); // display length, not escaped length
+    const dxf = toDxf(items);
+    const input = tags(dxf);
+    const cp = input.findIndex((t) => t.value === '$DWGCODEPAGE');
+    expect(cp).toBeGreaterThan(0);
+    expect(input[cp + 1]).toEqual({ code: 3, value: 'ANSI_1251' });
+    const styles = records(dxf, 'TABLES').filter((r) => value(r, 0) === 'STYLE');
+    expect(styles.some((r) => value(r, 2) === 'ARIAL' && value(r, 3) === 'arial.ttf')).toBe(true);
+    const texts = records(dxf, 'ENTITIES').filter((r) => value(r, 0) === 'TEXT');
+    expect(texts.every((r) => value(r, 7) === 'ARIAL')).toBe(true);
+    expect(texts.some((r) => value(r, 1) === '\\U+0412\\U+0420\\U+0423-1')).toBe(true);
+    expect(dxf.split('').every((ch) => { const c = ch.charCodeAt(0); return c === 9 || c === 10 || c === 13 || (c >= 0x20 && c <= 0x7e); })).toBe(true); // 100% pure ASCII bytes on disk
   });
 });

@@ -1,3 +1,5 @@
+import { transliterateCyrillic } from '../util/text';
+
 /** Minimal DXF (R12, ASCII) writer: lines, polylines, solids, circles and
  * text on named layers. R12 opens in every CAD program. Coordinates are in drawing units, y up. */
 
@@ -23,7 +25,7 @@ export interface DxfAttdef { tag: string; prompt: string; value: string; x: numb
 /** An attribute of an INSERT: its value where it prints (drawing coordinates). */
 export interface DxfAttrib { tag: string; value: string; x: number; y: number; height: number; align?: 'left' | 'center' | 'right'; rotation?: number }
 /** A block name as DXF allows it: letters, digits, _ - $, at most 31 characters. */
-export const dxfBlockName = (name: string) => (name.toUpperCase().replace(/[^A-Z0-9_$-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 31) || 'TITLE_BLOCK');
+export const dxfBlockName = (name: string) => (transliterateCyrillic(name).toUpperCase().replace(/[^A-Z0-9_$-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 31) || 'TITLE_BLOCK');
 
 /** Registered application name of the extended data that carries equipment tags. */
 export const DXF_APP = 'LVDS';
@@ -53,17 +55,27 @@ export const LINETYPES: Record<string, { description: string; pattern: number[] 
 export type Dashed = true | 'dashdot';
 
 const n = (v: number) => (Math.abs(v) < 1e-9 ? '0' : v.toFixed(4).replace(/\.?0+$/, ''));
-/** DXF text can't hold newlines; R12 is not Unicode, so keep printable ASCII
- * and spell out the few symbols the diagram uses. */
-export const dxfText = (s: string) =>
+/** Normalizes engineering symbols and newlines for DXF while keeping printable BMP Unicode characters (e.g. Cyrillic). */
+export const dxfDisplayText = (s: string) =>
   s.replace(/²/g, '2').replace(/[×]/g, 'x').replace(/[·•]/g, '-').replace(/[–—−]/g, '-').replace(/±/g, '+/-').replace(/[″]/g, '"').replace(/Δ/g, 'd')
-    .replace(/[≥]/g, '>=').replace(/[≤]/g, '<=').replace(/→/g, '->').replace(/[\r\n]+/g, ' ').replace(/[^\x20-\x7e]/g, '');
+    .replace(/[≥]/g, '>=').replace(/[≤]/g, '<=').replace(/→/g, '->').replace(/[\r\n]+/g, ' ')
+    .split('').filter((ch) => { const c = ch.charCodeAt(0); return c >= 0x20 && c !== 0x7f && (c < 0xd800 || c > 0xdfff); }).join('');
+
+/** DXF text can't hold newlines; R12 is ASCII-encoded, so keep printable ASCII
+ * verbatim and encode non-ASCII BMP characters (such as Cyrillic) with AutoCAD
+ * \U+XXXX Unicode escapes so every CAD reader decodes them without codepage loss. */
+export const dxfText = (s: string) =>
+  dxfDisplayText(s).replace(/[^\x20-\x7e]/g, (ch) => `\\U+${ch.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}`);
+
+const hasNonAsciiText = (s: string) => /[^\x20-\x7e]/.test(dxfDisplayText(s));
+const hasCyrillicText = (s: string) => /[\u0400-\u04ff]/.test(dxfDisplayText(s));
 
 const positiveWidth = (width?: number) => typeof width === 'number' && Number.isFinite(width) && width > 0 ? width : 0;
-// Roman Duplex provides stronger lettering than the thin fallback font. The
-// style name must match the font basename: LibreCAD resolves TEXT's style
-// name as its font, while other CAD programs resolve the STYLE table's SHX filename.
+// Roman Duplex provides stronger lettering for ASCII drawings. When a drawing
+// carries Cyrillic or other non-ASCII scripts, switch to Arial (TrueType), which
+// ships on Windows/AutoCAD with full Cyrillic + Latin glyph coverage.
 const TEXT_STYLE = 'ROMAND';
+const UNICODE_TEXT_STYLE = 'ARIAL';
 type DxfTextPrimitive = Extract<DxfPrimitive, { type: 'text' }>;
 type DxfStrokePrimitive = Extract<DxfPrimitive, { type: 'line' | 'polyline' }>;
 type Point = [number, number];
@@ -168,8 +180,27 @@ export function toDxf(items: DxfPrimitive[], layerColours: Record<string, number
     }
   }
 
+  // Detect non-ASCII Unicode (e.g. Russian Cyrillic) across all text/attribute payloads.
+  let hasUnicode = false;
+  let hasCyrillic = false;
+  const checkText = (v: string) => {
+    if (!hasUnicode && hasNonAsciiText(v)) hasUnicode = true;
+    if (!hasCyrillic && hasCyrillicText(v)) hasCyrillic = true;
+  };
+  const scanPrimitive = (i: DxfPrimitive) => {
+    if (i.type === 'text') checkText(i.text);
+    else if (i.type === 'insert') {
+      for (const a of i.attribs) checkText(a.value);
+      for (const a of i.block.attdefs) { checkText(a.value); checkText(a.prompt); }
+      for (const b of i.block.items) if (b.type === 'text') checkText(b.text);
+    }
+  };
+  for (const item of items) scanPrimitive(item);
+  const textStyle = hasUnicode ? UNICODE_TEXT_STYLE : TEXT_STYLE;
+
   g(0, 'SECTION'); g(2, 'HEADER');
   g(9, '$ACADVER'); g(1, 'AC1009');
+  if (hasUnicode) { g(9, '$DWGCODEPAGE'); g(3, hasCyrillic ? 'ANSI_1251' : 'ANSI_1252'); }
   g(9, '$FILLMODE'); g(70, 1);
   // Linetypes used by entities, including those inside block definitions.
   const usedLinetypes = new Set<string>();
@@ -193,7 +224,9 @@ export function toDxf(items: DxfPrimitive[], layerColours: Record<string, number
   g(0, 'TABLE'); g(2, 'LAYER'); g(70, layers.length);
   for (const l of layers) { g(0, 'LAYER'); g(2, l); g(70, 0); g(62, layerColours[l] ?? 7); g(6, 'CONTINUOUS'); }
   g(0, 'ENDTAB');
-  const textStyles = [['STANDARD', 'txt.shx'], [TEXT_STYLE, 'romand.shx']];
+  const textStyles = hasUnicode
+    ? [['STANDARD', 'txt.shx'], [UNICODE_TEXT_STYLE, 'arial.ttf']]
+    : [['STANDARD', 'txt.shx'], [TEXT_STYLE, 'romand.shx']];
   g(0, 'TABLE'); g(2, 'STYLE'); g(70, textStyles.length);
   for (const [name, font] of textStyles) {
     g(0, 'STYLE'); g(2, name); g(70, 0); g(40, 0); g(41, 1); g(50, 0); g(71, 0); g(42, 2.5); g(3, font); g(4, '');
@@ -233,11 +266,11 @@ export function toDxf(items: DxfPrimitive[], layerColours: Record<string, number
   };
 
   const textEntity = (kind: 'TEXT' | 'ATTDEF' | 'ATTRIB', layer: string, x: number, y: number, height: number, value: string, align?: 'left' | 'center' | 'right', rotation?: number, tag?: string, prompt?: string) => {
-    g(0, kind); g(8, layer); g(7, TEXT_STYLE); g(10, x); g(20, y); g(30, 0); g(40, height); g(1, dxfText(value));
+    g(0, kind); g(8, layer); g(7, textStyle); g(10, x); g(20, y); g(30, 0); g(40, height); g(1, dxfText(value));
     if (rotation) g(50, rotation);
     const h = align === 'center' ? 1 : align === 'right' ? 2 : 0;
     if (h) { g(72, h); g(11, x); g(21, y); g(31, 0); }
-    if (kind !== 'TEXT') { if (kind === 'ATTDEF') g(3, prompt ?? tag ?? ''); g(2, tag ?? ''); g(70, 0); }
+    if (kind !== 'TEXT') { if (kind === 'ATTDEF') g(3, dxfText(prompt ?? tag ?? '')); g(2, tag ?? ''); g(70, 0); }
   };
   const entity = (i: DxfPrimitive) => {
     if (i.type === 'line') {
@@ -261,7 +294,7 @@ export function toDxf(items: DxfPrimitive[], layerColours: Record<string, number
     } else if (i.type === 'text') {
       if (!dxfText(i.text).trim()) return;
       const fit = positiveWidth(i.width) ? fittedBaseline(i) : undefined;
-      g(0, 'TEXT'); g(8, i.layer); g(7, TEXT_STYLE); g(10, fit?.start[0] ?? i.x); g(20, fit?.start[1] ?? i.y); g(30, 0); g(40, i.height); g(1, dxfText(i.text));
+      g(0, 'TEXT'); g(8, i.layer); g(7, textStyle); g(10, fit?.start[0] ?? i.x); g(20, fit?.start[1] ?? i.y); g(30, 0); g(40, i.height); g(1, dxfText(i.text));
       if (i.rotation) g(50, i.rotation);
       const h = i.align === 'center' ? 1 : i.align === 'right' ? 2 : 0;
       if (fit) { g(72, 5); g(73, 0); g(11, fit.end[0]); g(21, fit.end[1]); g(31, 0); }
@@ -312,7 +345,7 @@ export function titleBlockDxf(x: number, y: number, width: number, rows: [string
       const text = (value: string, height: number, baseline: number): DxfPrimitive => {
         // Manual title cells have no SVG/font measurement. Only constrain long
         // values: ordinary short labels keep their natural CAD text width.
-        const estimate = dxfText(value).length * height * 0.8;
+        const estimate = dxfDisplayText(value).length * height * 0.8;
         return { type: 'text', layer: 'TITLE', x: cx + rowH * 0.12, y: y0 + rowH * baseline, height, text: value, ...(estimate > available && available > 0 ? { width: available } : {}) };
       };
       out.push(text(k.toUpperCase(), rowH * 0.18, 0.66));

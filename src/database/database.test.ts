@@ -129,4 +129,14 @@ describe('cable families in Cables.xlsx', () => {
       'Cables.xlsx row 6: duplicate size 95 mm² — skipped'
     ]);
   });
+
+  it('reads Russian/European decimal commas in Cables.xlsx and Loads.xlsx without multiplying by 10x', () => {
+    const db = parseDatabase(raw({
+      loads: { file: 'Loads.xlsx', rows: [{ _row: 2, name: 'Насос 1', watts: '1 500,5', pf: '0,85', demandFactor: '0,8', phases: 3 }] },
+      cables: { file: 'Cables.xlsx', rows: [{ _row: 2, csaMm2: '1,5', rOhmPerKm20C: '12,1', xOhmPerKm: '0,095', ampacityA: '19,5' }] }
+    }));
+    expect(db.issues).toEqual([]);
+    expect(db.loads[0]).toMatchObject({ name: 'Насос 1', watts: 1500.5, pf: 0.85, demandFactor: 0.8, phases: 3 });
+    expect(db.cables[0]).toMatchObject({ csaMm2: 1.5, rOhmPerKm20C: 12.1, xOhmPerKm: 0.095, ampacityA: 19.5 });
+  });
 });

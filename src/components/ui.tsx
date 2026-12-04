@@ -4,6 +4,7 @@ import { Info, Play, TriangleAlert, X } from 'lucide-react';
 import { STATUS_TEXT } from '../calc/statusText';
 import type { Status } from '../calc/electrical';
 import { isHtmlEl, useOwnerWindow } from './detached/ownerWindow';
+import { parseLocaleNumber } from '../util/text';
 
 export const STATUS_LABEL: Record<Status, string> = STATUS_TEXT;
 
@@ -200,11 +201,7 @@ export function ruleText({ min, max, minExclusive, maxExclusive, unit }: NumRule
 /** Checks typed text ("1,250", "12,50,000", "0,8" and "−5" are read as numbers). Nothing is clamped:
  * a value outside the rule is an error in words, shown under the field. */
 export function checkNumber(text: string, rule: NumRule = {}): { value?: number; error?: string } {
-  const t = text.trim().replace(/[−–]/g, '-');
-  // Commas: digit grouping (1,250 · 12,50,000) unless a single one reads as a decimal point (0,8).
-  const commas = (t.match(/,/g) ?? []).length;
-  const s = commas > 1 || /,\d{3}(\.|$)/.test(t) ? t.replace(/,/g, '') : t.replace(',', '.');
-  const n = s === '' ? NaN : Number(s);
+  const n = parseLocaleNumber(text) ?? NaN;
   if (!Number.isFinite(n)) return { error: rule.min !== undefined || rule.max !== undefined ? `Enter ${ruleText(rule)}` : 'Enter a number' };
   const { min, max, minExclusive, maxExclusive } = rule;
   const low = min !== undefined && (minExclusive ? n <= min : n < min), high = max !== undefined && (maxExclusive ? n >= max : n > max);
