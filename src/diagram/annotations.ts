@@ -1,4 +1,5 @@
 import type { FeederResult, Status } from '../calc/electrical';
+import { puFaultAt } from '../calc/perUnit';
 import { boardSummary } from '../calc/summary';
 import type { StudyResults } from '../engines/types';
 import type { Project } from '../types';
@@ -50,6 +51,8 @@ export interface BoardAnnotation {
   voltagePct?: number;
   voltageStatus?: Status;
   faultKA?: number;
+  /** Peak current ip, kA: set in a short circuit study project only. */
+  ipKA?: number;
   pf?: number;
 }
 
@@ -60,6 +63,9 @@ export interface Annotations {
 
 const vdStatus = (pct: number, limit: number): Status => (pct > limit ? 'bad' : pct > limit * 0.85 ? 'warn' : 'ok');
 const loadStatus = (pct: number): Status => (pct > 100 ? 'bad' : pct > 85 ? 'warn' : 'ok');
+
+/** Peak current of the fault at a busbar: ip = κ × √2 × Ik″ (IEC 60909-0). */
+const peakKa = (project: Project, board: Project['boards'][number], ikKa: number): number => puFaultAt(project, board).kappa * Math.SQRT2 * ikKa;
 
 /** Diagram labels from the built-in results, with any values a full
  * engine study returned (current, voltage drop, fault levels, busbar
@@ -77,6 +83,7 @@ export function buildAnnotations(project: Project, results: FeederResult[], engi
       voltageV: (project.voltageV * voltagePct) / 100,
       voltageStatus: vdStatus(100 - voltagePct, limit),
       faultKA: e?.faultKA ?? s.faultKA,
+      ...(project.purpose === 'shortCircuit' ? { ipKA: peakKa(project, b, e?.faultKA ?? s.faultKA) } : {}),
       pf: s.demandKva > 0 ? s.powerFactor : undefined
     };
   }
