@@ -24,6 +24,12 @@ export const RELEASES: Release[] = [
     ]
   },
   {
+    version: '2.353', date: '2026-12-03',
+    items: [
+      { title: 'Design CAD and SLD windows open where they were', text: 'A Design CAD or SLD window that you moved to its own window opens in the same place and size as last time, on this computer. If that screen is not connected, it opens on the main window\'s screen.' }
+    ]
+  },
+  {
     version: '2.352', date: '2026-12-03',
     items: [
       { title: 'Short circuit study: fault table and labels', text: 'Each board shows Ik″ and ip beside its name, and each fault mark shows its Ik″. A Fault points table under the SLD lists every mark live from the drawing; click a row to pick its mark. The report and the SLD sheet print the marks with their Ik″.' }

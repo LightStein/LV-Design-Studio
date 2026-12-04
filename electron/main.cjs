@@ -1,4 +1,4 @@
-const { app, BrowserWindow, session, ipcMain, dialog, shell } = require('electron');
+const { app, BrowserWindow, session, ipcMain, dialog, shell, screen } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -6,6 +6,7 @@ const check = require('./ipcValidate.cjs');
 const database = require('./database.cjs');
 const projectFiles = require('./projectFiles.cjs');
 const trust = require('./trust.cjs');
+const windowPlace = require('./windowPlace.cjs');
 const { LIMITS, readTextFileLimited, readJsonLimited } = require('./limits.cjs');
 const { runJsonProcess } = require('./engineRunner.cjs');
 const safeFs = require('./safeFs.cjs');
@@ -115,6 +116,12 @@ function createWindow() {
   win.webContents.on('did-create-window', (child) => {
     detachedOpen += 1;
     win.webContents.setBackgroundThrottling(false);
+    // A remembered place on a screen that is no longer connected: open on the main window's screen instead.
+    try {
+      if (!windowPlace.boundsVisible(child.getBounds(), screen.getAllDisplays().map((d) => d.workArea))) {
+        child.setBounds(windowPlace.centredIn(child.getBounds(), screen.getDisplayMatching(win.getBounds()).workArea));
+      }
+    } catch { /* keep the place the system gave */ }
     child.webContents.setWindowOpenHandler(({ url }) => {
       const external = trust.externalUrl(url);
       if (external) shell.openExternal(external);
