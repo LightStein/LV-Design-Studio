@@ -46,3 +46,17 @@ describe('HvSupplyCard: operator', () => {
     expect(options()).toEqual([supplyNameSuggestion(named), 'Private network']);
   });
 });
+
+describe('HvSupplyCard: minimum fault level', () => {
+  const cell = (n: number) => document.querySelector<HTMLInputElement>(`tbody tr td:nth-child(${n}) input`)!;
+  const blur = (el: HTMLInputElement, v: string) => act(() => { el.value = v; el.dispatchEvent(new FocusEvent('focusout', { bubbles: true })); });
+  it('has Min MVA / or kA after the fault level, stored on blur; a kA clears the MVA', () => {
+    act(() => root.render(<Harness initial={{ ...base, gridSources: [{ id: 'G1', name: 'G1', kv: 11, faultMva: 500 }] }} />));
+    expect([...document.querySelectorAll('thead th')].slice(3, 7).map((t) => t.textContent)).toEqual(['Fault MVA', 'or kA', 'Min MVA', 'or kA']);
+    blur(cell(6), '250');
+    expect(last.gridSources![0].faultMvaMin).toBe(250);
+    blur(cell(7), '12');
+    expect(last.gridSources![0]).toMatchObject({ faultKaMin: 12 });
+    expect(last.gridSources![0].faultMvaMin).toBeUndefined();
+  });
+});

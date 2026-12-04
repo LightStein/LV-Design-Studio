@@ -9,7 +9,7 @@ import { checkReferences } from './integrity';
 import { projectInputIssues } from './projectValidate';
 import { setCables } from '../calc/cableTable';
 import { feederFamily, type CableFamily } from '../calc/cableFamily';
-import { cableImpedance, designCurrentA, evaluateFeeder, faultCurrentKA, generatorMinSource, gridImpedance, impedanceToBoard, supplySourceLevel, transformerImpedance } from '../calc/electrical';
+import { cableImpedance, designCurrentA, evaluateFeeder, faultCurrentKA, generatorMinSource, gridImpedance, gridImpedanceMin, impedanceToBoard, supplySourceLevel, transformerImpedance } from '../calc/electrical';
 import { C_MIN, cpcOf, evaluateEarthing, instantaneousTripA } from '../calc/earthing';
 import { panelSummary } from '../calc/panelDemand';
 import { peakFactor, puFaultAt } from '../calc/perUnit';
@@ -197,11 +197,11 @@ function comparison(): string {
     bRows.push(
       { item: 'F0A (grid source, input equivalent) sum R max', expected: eA.Rmax, app: mohm(gridZ.r), dec: 3 }, { item: 'F0A sum X max', expected: eA.Xmax, app: mohm(gridZ.x), dec: 3 },
       { item: "F0A Ik'' max (c 1.05)", expected: eA.Ik_max_kA, app: ik0, dec: 3 }, { item: 'F0A kappa', expected: eA.kappa, app: k0, dec: 3 }, { item: 'F0A ip', expected: eA.ip_kA, app: k0 * Math.SQRT2 * ik0, dec: 3 },
-      { item: 'F0A Ik min', expected: eA.Ik_min_kA, app: null, dec: 3 },
+      { item: 'F0A Ik min (c 0.95)', expected: eA.Ik_min_kA, app: minFaultKa(gridImpedanceMin(pA.gridSources![0], 400)!, 400), dec: 3 },
       { item: "F0A Ik'' max B", expected: eAB.Ik_max_kA, app: faultCurrentKA(gB, 400), dec: 3 }
     );
   }
-  out.push(table('b. 7.1 Three-phase faults', 'F1 to F4D: scenario A on the busbar of each board (`impedanceToBoard`, `faultCurrentKA`, `puFaultAt`); the last row of each point is scenario B. F0 is a separate in-memory generator board, not part of the saved project. Minimum (`minImpedanceToBoard`, `minFaultKa`): c min, cables at 80 °C, the grid source at its maximum level (no minimum MV level can be entered), so high: the grid source stands for G1\'s sub-transient level, not its sustained current.', bRows));
+  out.push(table('b. 7.1 Three-phase faults', 'F1 to F4D: scenario A on the busbar of each board (`impedanceToBoard`, `faultCurrentKA`, `puFaultAt`); the last row of each point is scenario B. F0 is a separate in-memory generator board, not part of the saved project. Minimum (`minImpedanceToBoard`, `minFaultKa`): c min, cables at 80 °C, the grid source on its minimum level (0.382 kA at 11 kV, the hand calculation\'s F0A minimum, at c min 1.0 as IEC 60909-0 gives for MV).', bRows));
 
   // c. 7.2 phase-neutral
   const cRows: Row[] = [];
@@ -328,6 +328,8 @@ describe('island LV network sample', () => {
     expect(pA.boards.map((b) => b.id)).toEqual(['LVB-01', 'DB-01', 'MP-01', 'SDB-A', 'SDB-B', 'SDB-C', 'SDB-D']);
     expect(pA.gridSources![0].faultKa).toBe(0.8144);
     expect(pB.gridSources![0].faultKa).toBe(1.6289);
+    expect(pA.gridSources![0].faultKaMin).toBe(0.382);
+    expect(pB.gridSources![0].faultKaMin).toBeUndefined();
     expect(pA.faultPoints!.map((p) => p.id)).toEqual(['F1', 'F2', 'F3', 'F4A', 'F4B', 'F4C', 'F4D', 'F5']);
     expect(feeder(pA, 'C2').cableType).toBe('XLPE 1C');
     expect(feeder(pA, 'C5')).toMatchObject({ phase: 'R', cores: 2, cableCsaMm2: 2.5, lengthM: 26, breakerRatingA: 20, breakerType: 'B', breakerIcuKa: 10, rcdMa: 30 });

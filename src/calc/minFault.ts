@@ -1,4 +1,4 @@
-import { C_MAX, cableImpedance, generatorMinSource, mainSourceImpedance, runsOf, supplyImpedance, supplySourceLevel, type Impedance } from './electrical';
+import { C_MAX, cableImpedance, generatorMinSource, gridImpedanceMin, mainSourceImpedance, runsOf, supplyImpedance, supplySourceLevel, type Impedance } from './electrical';
 import { feederFamily } from './cableFamily';
 import { C_MIN } from './earthing';
 import { boardOf, feedersOn, memoized } from './network';
@@ -8,8 +8,8 @@ import { supplyIncomerFeeder, supplyXr, type Board, type Feeder, type Project } 
 // Minimum three-phase fault current at a board's busbar in the board-by-board study (IEC 60909-0): c min = 0.95,
 // cable R at 80 °C (R20 × 1.24, as the network solver takes it), a generator source on its sustained current or
 // X′d (generatorMinSource), an LV supply on its typed minimum fault level, and no running motors or sets in
-// parallel with the supply (they may be off). An MV grid source has no minimum level: its maximum is taken, as are
-// the transformers.
+// parallel with the supply (they may be off). An MV grid source on its minimum fault level when given (c min 1.0),
+// else on its maximum; the transformers as in the maximum case.
 
 /** A cable's phase impedance in the minimum case: R20 × 1.24, X unchanged. */
 export function minCableImpedance(project: Project, f: Feeder, family = feederFamily(project, f)): Impedance {
@@ -32,7 +32,7 @@ export function minImpedanceToBoard(project: Project, boardId: string, seen = ne
 
 function pathOf(project: Project, board: Board, seen: Set<string>): { z: Impedance; missing?: string } {
   if (!board.upstreamId) {
-    if (board.sourceKva && board.sourceImpedancePct) return { z: mainSourceImpedance(project, board) };
+    if (board.sourceKva && board.sourceImpedancePct) return { z: mainSourceImpedance(project, board, gridImpedanceMin) };
     const level = supplySourceLevel(project, board);
     if (level.basis === 'assumed') return { z: { r: 0, x: 0 }, missing: `no source data at ${board.id}` };
     // A typed minimum level: the impedance that gives exactly that current at the supply point at c min.

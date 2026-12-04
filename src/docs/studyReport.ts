@@ -43,7 +43,7 @@ import { numberSubsections, coverPageHtml, documentControlHtml, numberSections, 
 import { cableTypeOf, fireRatingIssues } from '../model/cableTypes';
 import { cableSchedule } from './schedules';
 import { fig, type Figure } from '../util/format';
-import { mvNetworkText } from '../calc/hvSupply';
+import { mvMinNetworkText, mvNetworkText } from '../calc/hvSupply';
 
 /** Submission reports for chosen studies on a chosen part of the network:
  * e.g. only the short circuit study, only for MDB-3 and what it feeds.
@@ -209,7 +209,7 @@ function baseSection(key: StudyReportKind, data: CalcData, scope: Scope): Sectio
       method: [
         `Maximum prospective symmetrical 3-phase fault current Ik″, simplified method based on IEC 60909-0 (preliminary — not a full IEC 60909 study): voltage factor c max = 1.05, cable R at 20 °C, ${mvNetworkText(p) ? 'MV network impedance from the grid fault level' : 'upstream MV network infinite'}, transformer correction factor KT not applied.`,
         ...(mvNetworkText(p) ? [`${mvNetworkText(p)}.`] : []),
-        'Minimum 3-phase fault current Ik min (IEC 60909-0): voltage factor c min = 0.95, cable R at 80 °C (1.24 × the 20 °C value), an LV supply on its minimum fault level when given, a generator source on its sustained fault current or X′d, running motors and sets in parallel left out. The MV source and the transformers are taken as in the maximum case (no minimum MV fault level is entered). No result where the source fault level is assumed.',
+        `Minimum 3-phase fault current Ik min (IEC 60909-0): voltage factor c min = 0.95, cable R at 80 °C (1.24 × the 20 °C value), an LV supply on its minimum fault level when given, a generator source on its sustained fault current or X′d, running motors and sets in parallel left out. ${mvMinNetworkText(p)} No result where the source fault level is assumed.`,
         'Source impedance from the transformer rating and %Z (split by its X/R ratio); cable R at 20 °C and X per km; parallel runs divide the impedance.',
         ...((p.ties ?? []).some((t) => t.closed) ? ['Main boards joined by a closed bus coupler: the transformers run in parallel and their impedances combine (coupler impedance neglected), so the busbar fault is from all of them together.'] : []),
         'Breaking capacity check: the fault at the breaker terminals (supply busbar) must not exceed the breaker Icu. Fault at the cable end: 3-phase for 3/4-core circuits, line-to-neutral for 2-core.',

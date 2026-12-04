@@ -36,7 +36,7 @@ Expected = `sample_project.json` (`expectedResults`). App = the app's own calcul
 
 ### b. 7.1 Three-phase faults
 
-F1 to F4D: scenario A on the busbar of each board (`impedanceToBoard`, `faultCurrentKA`, `puFaultAt`); the last row of each point is scenario B. F0 is a separate in-memory generator board, not part of the saved project. Minimum (`minImpedanceToBoard`, `minFaultKa`): c min, cables at 80 °C, the grid source at its maximum level (no minimum MV level can be entered), so high: the grid source stands for G1's sub-transient level, not its sustained current.
+F1 to F4D: scenario A on the busbar of each board (`impedanceToBoard`, `faultCurrentKA`, `puFaultAt`); the last row of each point is scenario B. F0 is a separate in-memory generator board, not part of the saved project. Minimum (`minImpedanceToBoard`, `minFaultKa`): c min, cables at 80 °C, the grid source on its minimum level (0.382 kA at 11 kV, the hand calculation's F0A minimum, at c min 1.0 as IEC 60909-0 gives for MV).
 
 | Item | Expected | App | Diff % | Result |
 |---|---:|---:|---:|---|
@@ -45,63 +45,63 @@ F1 to F4D: scenario A on the busbar of each board (`impedanceToBoard`, `faultCur
 | F1 Ik'' max, scenario A | 11.908 | 11.592 | -2.7 | differs |
 | F1 kappa | 1.708 | 1.680 | -1.7 | differs |
 | F1 ip | 28.769 | 27.534 | -4.3 | differs |
-| F1 sum R min | 2.849 | 2.738 | -3.9 | differs |
-| F1 sum X min | 30.296 | 20.738 | -31.5 | differs |
-| F1 Ik min | 7.210 | 10.488 | 45.5 | differs |
+| F1 sum R min | 2.849 | 3.655 | 28.3 | differs |
+| F1 sum X min | 30.296 | 31.339 | 3.4 | differs |
+| F1 Ik min | 7.210 | 6.953 | -3.6 | differs |
 | F1 Ik'' max, scenario B | 16.215 | 15.897 | -2.0 | differs |
 | F2 sum R max | 5.171 | 5.527 | 6.9 | differs |
 | F2 sum X max | 23.184 | 23.698 | 2.2 | differs |
 | F2 Ik'' max, scenario A | 10.208 | 9.965 | -2.4 | differs |
 | F2 kappa | 1.522 | 1.507 | -1.0 | differs |
 | F2 ip | 21.972 | 21.234 | -3.4 | differs |
-| F2 sum R min | 6.308 | 6.197 | -1.8 | differs |
-| F2 sum X min | 33.256 | 23.698 | -28.7 | differs |
-| F2 Ik min | 6.482 | 8.957 | 38.2 | differs |
+| F2 sum R min | 6.308 | 7.114 | 12.8 | differs |
+| F2 sum X min | 33.256 | 34.299 | 3.1 | differs |
+| F2 Ik min | 6.482 | 6.263 | -3.4 | differs |
 | F2 Ik'' max, scenario B | 13.177 | 12.941 | -1.8 | differs |
 | F3 sum R max | 7.155 | 7.511 | 5.0 | differs |
 | F3 sum X max | 24.464 | 24.978 | 2.1 | differs |
 | F3 Ik'' max, scenario A | 9.513 | 9.297 | -2.3 | differs |
 | F3 kappa | 1.428 | 1.418 | -0.7 | differs |
 | F3 ip | 19.206 | 18.638 | -3.0 | differs |
-| F3 sum R min | 8.768 | 8.657 | -1.3 | differs |
-| F3 sum X min | 34.536 | 24.978 | -27.7 | differs |
-| F3 Ik min | 6.157 | 8.299 | 34.8 | differs |
+| F3 sum R min | 8.768 | 9.574 | 9.2 | differs |
+| F3 sum X min | 34.536 | 35.579 | 3.0 | differs |
+| F3 Ik min | 6.157 | 5.954 | -3.3 | differs |
 | F3 Ik'' max, scenario B | 11.998 | 11.792 | -1.7 | differs |
 | F4A sum R max | 38.265 | 38.621 | 0.9 | differs |
 | F4A sum X max | 25.994 | 26.508 | 2.0 | differs |
 | F4A Ik'' max, scenario A | 5.242 | 5.177 | -1.2 | differs |
 | F4A kappa | 1.032 | 1.032 | 0.1 | OK |
 | F4A ip | 7.649 | 7.558 | -1.2 | differs |
-| F4A sum R min | 47.344 | 47.234 | -0.2 | OK |
-| F4A sum X min | 36.066 | 26.508 | -26.5 | differs |
-| F4A Ik min | 3.686 | 4.051 | 9.9 | differs |
+| F4A sum R min | 47.344 | 48.151 | 1.7 | differs |
+| F4A sum X min | 36.066 | 37.109 | 2.9 | differs |
+| F4A Ik min | 3.686 | 3.609 | -2.1 | differs |
 | F4A Ik'' max, scenario B | 5.633 | 5.579 | -1.0 | differs |
 | F4B sum R max | 24.540 | 24.896 | 1.5 | differs |
 | F4B sum X max | 25.319 | 25.833 | 2.0 | differs |
 | F4B Ik'' max, scenario A | 6.877 | 6.759 | -1.7 | differs |
 | F4B kappa | 1.073 | 1.074 | 0.1 | OK |
 | F4B ip | 10.441 | 10.270 | -1.6 | differs |
-| F4B sum R min | 30.325 | 30.215 | -0.4 | OK |
-| F4B sum X min | 35.391 | 25.833 | -27.0 | differs |
-| F4B Ik min | 4.707 | 5.519 | 17.2 | differs |
+| F4B sum R min | 30.325 | 31.132 | 2.7 | differs |
+| F4B sum X min | 35.391 | 36.434 | 2.9 | differs |
+| F4B Ik min | 4.707 | 4.578 | -2.7 | differs |
 | F4B Ik'' max, scenario B | 7.760 | 7.656 | -1.3 | differs |
 | F4C sum R max | 17.220 | 17.576 | 2.1 | differs |
 | F4C sum X max | 24.959 | 25.473 | 2.1 | differs |
 | F4C Ik'' max, scenario A | 7.997 | 7.835 | -2.0 | differs |
 | F4C kappa | 1.144 | 1.144 | 0.0 | OK |
 | F4C ip | 12.934 | 12.673 | -2.0 | differs |
-| F4C sum R min | 21.249 | 21.138 | -0.5 | differs |
-| F4C sum X min | 35.031 | 25.473 | -27.3 | differs |
-| F4C Ik min | 5.355 | 6.628 | 23.8 | differs |
+| F4C sum R min | 21.249 | 22.055 | 3.8 | differs |
+| F4C sum X min | 35.031 | 36.074 | 3.0 | differs |
+| F4C Ik min | 5.355 | 5.189 | -3.1 | differs |
 | F4C Ik'' max, scenario B | 9.414 | 9.266 | -1.6 | differs |
 | F4D sum R max | 54.735 | 55.091 | 0.7 | differs |
 | F4D sum X max | 26.804 | 27.318 | 1.9 | differs |
 | F4D Ik'' max, scenario A | 3.979 | 3.943 | -0.9 | differs |
 | F4D kappa | 1.022 | 1.022 | 0.0 | OK |
 | F4D ip | 5.751 | 5.701 | -0.9 | differs |
-| F4D sum R min | 67.767 | 67.656 | -0.2 | OK |
-| F4D sum X min | 36.876 | 27.318 | -25.9 | differs |
-| F4D Ik min | 2.844 | 3.007 | 5.7 | differs |
+| F4D sum R min | 67.767 | 68.573 | 1.2 | differs |
+| F4D sum X min | 36.876 | 37.919 | 2.8 | differs |
+| F4D Ik min | 2.844 | 2.800 | -1.5 | differs |
 | F4D Ik'' max, scenario B | 4.157 | 4.128 | -0.7 | differs |
 | F0 (stand-alone generator board, not connected) sum R max | 0.514 | 0.796 | 54.9 | differs |
 | F0 sum X max | 7.706 | 7.960 | 3.3 | differs |
@@ -116,7 +116,7 @@ F1 to F4D: scenario A on the busbar of each board (`impedanceToBoard`, `faultCur
 | F0A Ik'' max (c 1.05) | 22.397 | 21.378 | -4.5 | differs |
 | F0A kappa | 1.776 | 1.776 | 0.0 | OK |
 | F0A ip | 56.254 | 53.694 | -4.6 | differs |
-| F0A Ik min | 10.505 | – | – | not supported |
+| F0A Ik min (c 0.95) | 10.505 | 9.980 | -5.0 | differs |
 | F0A Ik'' max B | 44.794 | 42.759 | -4.5 | differs |
 
 ### c. 7.2 Phase-neutral faults
@@ -148,11 +148,11 @@ Expected = the hand calculation's minimum phase-neutral current. App = `evaluate
 
 | Item | Expected | App | Diff % | Result | Note |
 |---|---:|---:|---:|---|---|
-| F4A earth fault loop, minimum (C4A), phase-CPC | 2.174 | 2.285 | 5.1 | not comparable | CPC 10 mm2, Ze 0.0282 Ohm, Zs 0.0960 Ohm |
-| F4B earth fault loop, minimum (C4B), phase-CPC | 3.109 | 3.414 | 9.8 | not comparable | CPC 10 mm2, Ze 0.0282 Ohm, Zs 0.0643 Ohm |
-| F4C earth fault loop, minimum (C4C), phase-CPC | 3.907 | 4.572 | 17.0 | not comparable | CPC 10 mm2, Ze 0.0282 Ohm, Zs 0.0480 Ohm |
-| F4D earth fault loop, minimum (C4D), phase-CPC | 1.571 | 1.626 | 3.5 | not comparable | CPC 10 mm2, Ze 0.0282 Ohm, Zs 0.1349 Ohm |
-| F5 earth fault loop, minimum (C5), phase-CPC | 0.384 | 0.394 | 2.8 | not comparable | CPC 2.5 mm2, Ze 0.0960 Ohm, Zs 0.5563 Ohm |
+| F4A earth fault loop, minimum (C4A), phase-CPC | 2.174 | 2.227 | 2.4 | not comparable | CPC 10 mm2, Ze 0.0342 Ohm, Zs 0.0985 Ohm |
+| F4B earth fault loop, minimum (C4B), phase-CPC | 3.109 | 3.247 | 4.4 | not comparable | CPC 10 mm2, Ze 0.0342 Ohm, Zs 0.0676 Ohm |
+| F4C earth fault loop, minimum (C4C), phase-CPC | 3.907 | 4.213 | 7.8 | not comparable | CPC 10 mm2, Ze 0.0342 Ohm, Zs 0.0521 Ohm |
+| F4D earth fault loop, minimum (C4D), phase-CPC | 1.571 | 1.602 | 2.0 | not comparable | CPC 10 mm2, Ze 0.0342 Ohm, Zs 0.1369 Ohm |
+| F5 earth fault loop, minimum (C5), phase-CPC | 0.384 | 0.394 | 2.6 | not comparable | CPC 2.5 mm2, Ze 0.0985 Ohm, Zs 0.5572 Ohm |
 
 ### d. 7.3 Devices Q1 to Q5
 
@@ -177,8 +177,8 @@ Q1 is the T1 incomer: a board device with no breaking-capacity or trip fields in
 | Q2 making (Icm) | OK | – | – | not supported |
 | Q2 pick-up (A): app = instantaneousTripA | 2500.0 | 2500.0 | 0.0 | OK |
 | Q2 trip current used by the app's check (A): 5 x IΔn when the circuit has an RCD | 2500.00 | 2500.00 | 0.0 | not comparable |
-| Q2 minimum fault protected (kA): app = phase-CPC at the far end of the cable | 6.482 | 9.314 | 43.7 | not comparable |
-| Q2 sensitivity ratio: app = If / trip current used | 2.59 | 3.73 | 43.7 | not comparable |
+| Q2 minimum fault protected (kA): app = phase-CPC at the far end of the cable | 6.482 | 7.304 | 12.7 | not comparable |
+| Q2 sensitivity ratio: app = If / trip current used | 2.59 | 2.92 | 12.7 | not comparable |
 | Q2 sensitivity (app trip check) | OK | OK | – | OK |
 | Q3 duty Ik'' (kA) | 10.208 | 9.965 | -2.4 | differs |
 | Q3 duty ip (kA) | 21.972 | 21.234 | -3.4 | differs |
@@ -187,8 +187,8 @@ Q1 is the T1 incomer: a board device with no breaking-capacity or trip fields in
 | Q3 making (Icm) | OK | – | – | not supported |
 | Q3 pick-up (A): app = instantaneousTripA | 2000.0 | 2000.0 | 0.0 | OK |
 | Q3 trip current used by the app's check (A): 5 x IΔn when the circuit has an RCD | 2000.00 | 2000.00 | 0.0 | not comparable |
-| Q3 minimum fault protected (kA): app = phase-CPC at the far end of the cable | 6.157 | 7.770 | 26.2 | not comparable |
-| Q3 sensitivity ratio: app = If / trip current used | 3.08 | 3.88 | 26.2 | not comparable |
+| Q3 minimum fault protected (kA): app = phase-CPC at the far end of the cable | 6.157 | 6.413 | 4.2 | not comparable |
+| Q3 sensitivity ratio: app = If / trip current used | 3.08 | 3.21 | 4.2 | not comparable |
 | Q3 sensitivity (app trip check) | OK | OK | – | OK |
 | Q4A duty Ik'' (kA) | 9.513 | 9.297 | -2.3 | differs |
 | Q4A duty ip (kA) | 19.206 | 18.638 | -3.0 | differs |
@@ -197,8 +197,8 @@ Q1 is the T1 incomer: a board device with no breaking-capacity or trip fields in
 | Q4A making (Icm) | OK | – | – | not supported |
 | Q4A pick-up (A): app = instantaneousTripA | 500.0 | 500.0 | 0.0 | OK |
 | Q4A trip current used by the app's check (A): 5 x IΔn when the circuit has an RCD | 500.00 | 500.00 | 0.0 | not comparable |
-| Q4A minimum fault protected (kA): app = phase-CPC at the far end of the cable | 3.686 | 2.285 | -38.0 | not comparable |
-| Q4A sensitivity ratio: app = If / trip current used | 7.37 | 4.57 | -38.0 | not comparable |
+| Q4A minimum fault protected (kA): app = phase-CPC at the far end of the cable | 3.686 | 2.227 | -39.6 | not comparable |
+| Q4A sensitivity ratio: app = If / trip current used | 7.37 | 4.45 | -39.6 | not comparable |
 | Q4A sensitivity (app trip check) | OK | OK | – | OK |
 | Q4B duty Ik'' (kA) | 9.513 | 9.297 | -2.3 | differs |
 | Q4B duty ip (kA) | 19.206 | 18.638 | -3.0 | differs |
@@ -207,8 +207,8 @@ Q1 is the T1 incomer: a board device with no breaking-capacity or trip fields in
 | Q4B making (Icm) | OK | – | – | not supported |
 | Q4B pick-up (A): app = instantaneousTripA | 320.0 | 320.0 | 0.0 | OK |
 | Q4B trip current used by the app's check (A): 5 x IΔn when the circuit has an RCD | 320.00 | 320.00 | 0.0 | not comparable |
-| Q4B minimum fault protected (kA): app = phase-CPC at the far end of the cable | 4.707 | 3.414 | -27.5 | not comparable |
-| Q4B sensitivity ratio: app = If / trip current used | 14.71 | 10.67 | -27.5 | not comparable |
+| Q4B minimum fault protected (kA): app = phase-CPC at the far end of the cable | 4.707 | 3.247 | -31.0 | not comparable |
+| Q4B sensitivity ratio: app = If / trip current used | 14.71 | 10.15 | -31.0 | not comparable |
 | Q4B sensitivity (app trip check) | OK | OK | – | OK |
 | Q4C duty Ik'' (kA) | 9.513 | 9.297 | -2.3 | differs |
 | Q4C duty ip (kA) | 19.206 | 18.638 | -3.0 | differs |
@@ -217,8 +217,8 @@ Q1 is the T1 incomer: a board device with no breaking-capacity or trip fields in
 | Q4C making (Icm) | OK | – | – | not supported |
 | Q4C pick-up (A): app = instantaneousTripA | 400.0 | 400.0 | 0.0 | OK |
 | Q4C trip current used by the app's check (A): 5 x IΔn when the circuit has an RCD | 400.00 | 400.00 | 0.0 | not comparable |
-| Q4C minimum fault protected (kA): app = phase-CPC at the far end of the cable | 5.355 | 4.572 | -14.6 | not comparable |
-| Q4C sensitivity ratio: app = If / trip current used | 13.39 | 11.43 | -14.6 | not comparable |
+| Q4C minimum fault protected (kA): app = phase-CPC at the far end of the cable | 5.355 | 4.213 | -21.3 | not comparable |
+| Q4C sensitivity ratio: app = If / trip current used | 13.39 | 10.53 | -21.3 | not comparable |
 | Q4C sensitivity (app trip check) | OK | OK | – | OK |
 | Q4D duty Ik'' (kA) | 9.513 | 9.297 | -2.3 | differs |
 | Q4D duty ip (kA) | 19.206 | 18.638 | -3.0 | differs |
@@ -227,8 +227,8 @@ Q1 is the T1 incomer: a board device with no breaking-capacity or trip fields in
 | Q4D making (Icm) | OK | – | – | not supported |
 | Q4D pick-up (A): app = instantaneousTripA | 500.0 | 500.0 | 0.0 | OK |
 | Q4D trip current used by the app's check (A): 5 x IΔn when the circuit has an RCD | 500.00 | 500.00 | 0.0 | not comparable |
-| Q4D minimum fault protected (kA): app = phase-CPC at the far end of the cable | 2.844 | 1.626 | -42.8 | not comparable |
-| Q4D sensitivity ratio: app = If / trip current used | 5.69 | 3.25 | -42.8 | not comparable |
+| Q4D minimum fault protected (kA): app = phase-CPC at the far end of the cable | 2.844 | 1.602 | -43.6 | not comparable |
+| Q4D sensitivity ratio: app = If / trip current used | 5.69 | 3.20 | -43.6 | not comparable |
 | Q4D sensitivity (app trip check) | OK | OK | – | OK |
 | Q5 duty Ik'' (kA) | 5.242 | 5.177 | -1.2 | differs |
 | Q5 duty ip (kA) | 7.649 | 7.558 | -1.2 | differs |
@@ -237,8 +237,8 @@ Q1 is the T1 incomer: a board device with no breaking-capacity or trip fields in
 | Q5 making (Icm) | n/a | – | – | not supported |
 | Q5 pick-up (A): app = instantaneousTripA | 100.0 | 100.0 | 0.0 | OK |
 | Q5 trip current used by the app's check (A): 5 x IΔn when the circuit has an RCD | 100.00 | 0.15 | -99.8 | not comparable |
-| Q5 minimum fault protected (kA): app = phase-CPC at the far end of the cable | 0.384 | 0.394 | 2.8 | not comparable |
-| Q5 sensitivity ratio: app = If / trip current used | 3.84 | 2629.36 | 68401.5 | not comparable |
+| Q5 minimum fault protected (kA): app = phase-CPC at the far end of the cable | 0.384 | 0.394 | 2.6 | not comparable |
+| Q5 sensitivity ratio: app = If / trip current used | 3.84 | 2624.75 | 68281.4 | not comparable |
 | Q5 sensitivity (app trip check) | OK | OK | – | OK |
 
 ### e. 7.4 Cable adiabatic check
@@ -261,12 +261,12 @@ The app checks the protective conductor against the minimum earth fault current,
 | C4D k2S2 against let-through I2t | 2044900 | – | – | not supported |
 | C5 S min, phase conductor (mm2), I'k at origin x sqrt(0.01) / 143 | 3.67 | – | – | not supported |
 | C5 k2S2 against let-through I2t | 127810 | – | – | not supported |
-| C2 nearest app figure: CPC S required (mm2), t 0.1 s, CPC 120 mm2, OK | 8.33 | 20.60 | 147.4 | not comparable |
-| C3 nearest app figure: CPC S required (mm2), t 0.1 s, CPC 95 mm2, OK | 7.14 | 17.18 | 140.7 | not comparable |
-| C4A nearest app figure: CPC S required (mm2), t 0.1 s, CPC 10 mm2, OK | 6.65 | 5.05 | -24.1 | not comparable |
-| C4B nearest app figure: CPC S required (mm2), t 0.1 s, CPC 10 mm2, OK | 6.65 | 7.55 | 13.5 | not comparable |
-| C4C nearest app figure: CPC S required (mm2), t 0.1 s, CPC 10 mm2, FAIL | 6.65 | 10.11 | 52.0 | not comparable |
-| C4D nearest app figure: CPC S required (mm2), t 0.1 s, CPC 10 mm2, OK | 6.65 | 3.60 | -45.9 | not comparable |
+| C2 nearest app figure: CPC S required (mm2), t 0.1 s, CPC 120 mm2, OK | 8.33 | 16.15 | 94.0 | not comparable |
+| C3 nearest app figure: CPC S required (mm2), t 0.1 s, CPC 95 mm2, OK | 7.14 | 14.18 | 98.7 | not comparable |
+| C4A nearest app figure: CPC S required (mm2), t 0.1 s, CPC 10 mm2, OK | 6.65 | 4.92 | -26.0 | not comparable |
+| C4B nearest app figure: CPC S required (mm2), t 0.1 s, CPC 10 mm2, OK | 6.65 | 7.18 | 7.9 | not comparable |
+| C4C nearest app figure: CPC S required (mm2), t 0.1 s, CPC 10 mm2, OK | 6.65 | 9.32 | 40.0 | not comparable |
+| C4D nearest app figure: CPC S required (mm2), t 0.1 s, CPC 10 mm2, OK | 6.65 | 3.54 | -46.7 | not comparable |
 | C5 nearest app figure: CPC S required (mm2), t 0.1 s, CPC 2.5 mm2, OK | 3.67 | 0.87 | -76.2 | not comparable |
 
 ### f. 7.5 Loads
@@ -308,21 +308,21 @@ The per-unit table of the short circuit report, as printed for the marks F1 to F
 | F4A Ik'' (SDB-A busbar) | 5.242 | 5.177 | -1.2 | differs |
 | F4A kappa | 1.032 | 1.032 | 0.1 | OK |
 | F4A ip | 7.649 | 7.558 | -1.2 | differs |
-| F4A earth fault current (minimum, phase-CPC) against Ik1 min | 2.174 | 2.285 | 5.1 | not comparable |
+| F4A earth fault current (minimum, phase-CPC) against Ik1 min | 2.174 | 2.227 | 2.4 | not comparable |
 | F4B Ik'' (SDB-B busbar) | 6.877 | 6.759 | -1.7 | differs |
 | F4B kappa | 1.073 | 1.074 | 0.1 | OK |
 | F4B ip | 10.441 | 10.270 | -1.6 | differs |
-| F4B earth fault current (minimum, phase-CPC) against Ik1 min | 3.109 | 3.414 | 9.8 | not comparable |
+| F4B earth fault current (minimum, phase-CPC) against Ik1 min | 3.109 | 3.247 | 4.4 | not comparable |
 | F4C Ik'' (SDB-C busbar) | 7.997 | 7.835 | -2.0 | differs |
 | F4C kappa | 1.144 | 1.144 | 0.0 | OK |
 | F4C ip | 12.934 | 12.673 | -2.0 | differs |
-| F4C earth fault current (minimum, phase-CPC) against Ik1 min | 3.907 | 4.572 | 17.0 | not comparable |
+| F4C earth fault current (minimum, phase-CPC) against Ik1 min | 3.907 | 4.213 | 7.8 | not comparable |
 | F4D Ik'' (SDB-D busbar) | 3.979 | 3.943 | -0.9 | differs |
 | F4D kappa | 1.022 | 1.022 | 0.0 | OK |
 | F4D ip | 5.751 | 5.701 | -0.9 | differs |
-| F4D earth fault current (minimum, phase-CPC) against Ik1 min | 1.571 | 1.626 | 3.5 | not comparable |
+| F4D earth fault current (minimum, phase-CPC) against Ik1 min | 1.571 | 1.602 | 2.0 | not comparable |
 | F5 Ik (line-to-neutral at the far end of C5; nearest to the phase-neutral figure) | 0.526 | 0.570 | 8.4 | not comparable |
-| F5 earth fault current (minimum) | 0.384 | 0.394 | 2.8 | not comparable |
+| F5 earth fault current (minimum) | 0.384 | 0.394 | 2.6 | not comparable |
 
 ### h. The same network in the short circuit sketch solver (`solveSketch`, no screen yet)
 

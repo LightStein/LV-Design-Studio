@@ -34,7 +34,7 @@ export default function HvSupplyCard({ project, onChange }: { project: Project; 
       <p className="m">The grid fault level from the authority sets the network impedance in front of each transformer. Without one the MV network is taken as infinite.</p>
       <div className="pp-table">
         <table className="bi-table compact">
-          <thead><tr><th>Grid source</th><th>Operator</th><th>kV</th><th>Fault MVA</th><th>or kA</th><th>Duration s</th><th>X/R</th><th>Ik″ kA</th><th>Primary substation</th><th>Feeder</th><th></th></tr></thead>
+          <thead><tr><th>Grid source</th><th>Operator</th><th>kV</th><th>Fault MVA</th><th>or kA</th><th>Min MVA</th><th>or kA</th><th>Duration s</th><th>X/R</th><th>Ik″ kA</th><th>Primary substation</th><th>Feeder</th><th></th></tr></thead>
           <tbody>{grids.map((s) => (
             <tr key={s.id}>
               <td>{textIn(s.name, `${s.id}-name`, (v) => g(s, { name: v ?? s.id }), 80)}</td>
@@ -42,6 +42,8 @@ export default function HvSupplyCard({ project, onChange }: { project: Project; 
               <td>{numIn(s.kv, `${s.id}-kv`, (v) => v && g(s, { kv: v }), 50)}</td>
               <td>{numIn(s.faultMva, `${s.id}-mva`, (v) => g(s, { faultMva: v }))}</td>
               <td>{numIn(s.faultMva ? undefined : s.faultKa, `${s.id}-ka`, (v) => g(s, { faultKa: v, ...(v ? { faultMva: undefined } : {}) }), 50)}</td>
+              <td title="Minimum fault level, for the minimum fault currents (blank = the maximum is used)">{numIn(s.faultMvaMin, `${s.id}-mvamin`, (v) => g(s, { faultMvaMin: v }))}</td>
+              <td title="Minimum fault level, for the minimum fault currents (blank = the maximum is used)">{numIn(s.faultMvaMin ? undefined : s.faultKaMin, `${s.id}-kamin`, (v) => g(s, { faultKaMin: v, ...(v ? { faultMvaMin: undefined } : {}) }), 50)}</td>
               <td><select value={s.faultDurationS ?? ''} onChange={(e) => g(s, { faultDurationS: num(e.target.value) })}><option value="">—</option><option value={1}>1</option><option value={3}>3</option></select></td>
               <td>{numIn(s.xr, `${s.id}-xr`, (v) => g(s, { xr: v }), 45)}</td>
               <td title={gridFaultMva(s) ? `${shown(gridFaultMva(s))} MVA at ${shown(s.kv)} kV` : 'Enter the fault level (MVA or kA) from the authority'}>{shown(gridFaultKa(s))}</td>

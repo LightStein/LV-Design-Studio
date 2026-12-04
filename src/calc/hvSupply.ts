@@ -1,6 +1,6 @@
 import type { Board, GridSource, Project, Rmu } from '../types';
 import { transformerPrimaryKv } from './transformerVoltage';
-import { C_MV, DEFAULT_GRID_XR, gridFaultMva, gridSourceOf, type Status } from './electrical';
+import { C_MV, C_MV_MIN, DEFAULT_GRID_XR, gridFaultMva, gridFaultMvaMin, gridSourceOf, type Status } from './electrical';
 
 /** MV supply and RMUs: the grid source's fault level and the RMU ratings checked against it. */
 
@@ -80,6 +80,17 @@ export function mvNetworkText(project: Project): string | undefined {
   if (!used.length) return undefined;
   const one = (g: GridSource) => `${g.name}${g.operator ? ` (${g.operator})` : ''} ${num(g.kv, 1)} kV, S″kQ ${num(gridFaultMva(g)!, 1)} MVA (${num(gridFaultKa(g)!, 1)} kA), X/R ${num(g.xr && g.xr > 0 ? g.xr : DEFAULT_GRID_XR, 1)}`;
   return `MV network from the grid fault level: ${used.map(one).join('; ')}; c max = ${C_MV} on the MV side, impedance referred to the LV side through each transformer`;
+}
+
+/** The minimum-case MV network for the report's method line: the sources with a minimum fault level, else the note
+ * that the maximum is used. */
+export function mvMinNetworkText(project: Project): string {
+  const used = (project.gridSources ?? []).filter((g) => gridFaultMva(g));
+  const low = used.filter((g) => gridFaultMvaMin(g));
+  if (!low.length) return 'The MV source and the transformers are taken as in the maximum case (no minimum MV fault level is entered).';
+  const one = (g: GridSource) => `${g.name} S″kQ min ${num(gridFaultMvaMin(g)!, 1)} MVA`;
+  const rest = used.length > low.length ? ', the other sources on their maximum level' : '';
+  return `The MV network on its minimum fault level (${low.map(one).join('; ')}), c min = ${C_MV_MIN.toFixed(1)} on the MV side${rest}; the transformers as in the maximum case.`;
 }
 
 /** Short label of a grid source for the SLD: operator, voltage and fault level. */
