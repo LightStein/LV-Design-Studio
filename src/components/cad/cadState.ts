@@ -99,10 +99,14 @@ export interface CadRibbonInfo {
   vp?: { locked: boolean; frame: boolean };
 }
 
-/** A drawing open in a tab (its zoom and pan stay with CadCanvas; its layers' On is kept in the project, cadLayerState). */
-interface OpenDrawing { view: CadView }
-/** The drawings open, a tab each, and the one showing. */
-interface Tabs { open: OpenDrawing[]; shown: CadView | null }
+/** A drawing open in a tab of one window, `slot` (its zoom and pan stay with CadCanvas; its layers' On is kept in the project, cadLayerState). */
+interface OpenDrawing { view: CadView; slot: CadSlot }
+/** The drawings open, a tab each, and the one each window shows. */
+interface Tabs { open: OpenDrawing[]; shown: Record<CadSlot, CadView | null> }
+/** The window of the whole page, or of the CAD page in the main window. */
+export const MAIN_SLOT = 'a';
+/** The window of drawings moved out of the page (one such window for now). */
+export const PLAN_SLOT = 'b';
 const sameFile = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 const sameBytes = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((x, i) => x === b[i]);
 /** Above this many lines open at once (about 1 GB of engine memory) the command line suggests closing some. */
@@ -118,12 +122,18 @@ export type CadDocs = ReturnType<typeof useCadDocs>;
 export type CadSlot = string;
 /** What a window hears of the drawings: another tab is shown (its selection ends), a drawing was opened (its view fits). */
 type DocsEvent = 'shown' | 'opened';
+/** The tab each window shows after `shown` of `slot` goes: the one to the right, else the last. */
+const nextIn = (list: OpenDrawing[], going: ReadonlySet<CadView>, from: CadView | null, slot: CadSlot): CadView | null => {
+  const mine = list.filter((d) => d.slot === slot), left = mine.filter((d) => !going.has(d.view));
+  const after = mine.slice(mine.findIndex((d) => d.view === from) + 1).find((d) => left.includes(d));
+  return left.some((d) => d.view === from) ? from : (after ?? left[left.length - 1])?.view ?? null;
+};
 
 /** The drawings open and what is shared by every Design CAD window: the tabs, which drawing changed and where each was
  * saved, the command log and the devices placed last. Kept by the app so the drawings stay open while other pages are
  * shown; each window's own state is `useCad(docs, slot)`. */
 export function useCadDocs(projectId: string | undefined) {
-  const [tabs, setTabsState] = useState<Tabs>({ open: [], shown: null });
+  const [tabs, setTabsState] = useState<Tabs>({ open: [], shown: {} });
   // The same, as of now: what opens and closes drawings may run between renders.
   const now = useRef(tabs);
   const setTabs = useCallback((next: Tabs) => { now.current = next; setTabsState(next); }, []);
@@ -150,34 +160,56 @@ export function useCadDocs(projectId: string | undefined) {
     const l = { slot, fn }; listeners.current.add(l);
     return () => { listeners.current.delete(l); };
   }, []);
-  const emit = useCallback((e: DocsEvent) => { for (const l of [...listeners.current]) l.fn(e); }, []);
+  const emit = useCallback((e: DocsEvent, slot: CadSlot) => { for (const l of [...listeners.current]) if (l.slot === slot) l.fn(e); }, []);
   // Each open drawing keeps its own engine; closing it gives back that memory. Only when the store goes (the app), never
   // when one window does: a window closing leaves the drawings open.
-  useEffect(() => () => { for (const d of now.current.open) d.view.close(); now.current = { open: [], shown: null }; }, []);
+  useEffect(() => () => { for (const d of now.current.open) d.view.close(); now.current = { open: [], shown: {} }; }, []);
   /** A drawing has been open, or the sample villa offered, since the app started: it does not come back by itself. */
   const sampleDone = useRef(false);
   const changeTabs = useCallback((next: Tabs) => {
-    const shownChanged = next.shown !== now.current.shown;
+    const before = now.current.shown;
     setTabs(next);
-    if (shownChanged) emit('shown');
-    if (next.shown) remember(projectId, next.shown.path);
+    for (const slot of new Set([...Object.keys(before), ...Object.keys(next.shown)])) {
+      if ((before[slot] ?? null) === (next.shown[slot] ?? null)) continue;
+      emit('shown', slot);
+      const v = next.shown[slot];
+      if (v) remember(projectId, v.path);
+    }
   }, [projectId, setTabs, emit]);
-  /** Shows the tab of an open drawing, as it was left. */
-  const show = useCallback((v: CadView) => {
-    if (now.current.open.some((d) => d.view === v)) changeTabs({ ...now.current, shown: v });
+  /** Moves a drawing's tab to another window, where it shows; the window it leaves shows its next tab. The drawing
+   * itself (its engine, zoom and pan) is the same one. */
+  const moveToSlot = useCallback((v: CadView, to: CadSlot) => {
+    const cur = now.current, d = cur.open.find((x) => x.view === v);
+    if (!d) return;
+    if (d.slot === to) { if (cur.shown[to] !== v) changeTabs({ ...cur, shown: { ...cur.shown, [to]: v } }); return; }
+    const from = d.slot;
+    const shown = { ...cur.shown, [to]: v, [from]: cur.shown[from] === v ? nextIn(cur.open, new Set([v]), v, from) : cur.shown[from] ?? null };
+    changeTabs({ open: cur.open.map((x) => (x === d ? { ...x, slot: to } : x)), shown });
   }, [changeTabs]);
+  /** Moves every drawing of window `from` to `to`, which shows the one `from` showed (a window closing gives its drawings back). */
+  const moveAll = useCallback((from: CadSlot, to: CadSlot) => {
+    const cur = now.current;
+    if (!cur.open.some((d) => d.slot === from)) return;
+    changeTabs({ open: cur.open.map((d) => (d.slot === from ? { ...d, slot: to } : d)), shown: { ...cur.shown, [from]: null, [to]: cur.shown[from] ?? cur.shown[to] ?? null } });
+  }, [changeTabs]);
+  /** Shows the tab of an open drawing, as it was left, in window `slot` (a drawing of another window comes here). */
+  const show = useCallback((v: CadView, slot: CadSlot = MAIN_SLOT) => {
+    if (now.current.open.some((d) => d.view === v)) moveToSlot(v, slot);
+  }, [moveToSlot]);
+  /** The drawings of a window, in tab order. */
+  const drawingsOf = useCallback((slot: CadSlot) => now.current.open.filter((d) => d.slot === slot).map((d) => d.view), []);
   /** The open drawing of a file, by name as the project keeps its plans. */
   const tabOf = useCallback((file: string) => now.current.open.find((d) => sameFile(d.view.file, file))?.view, []);
   /** Opens a drawing in a new tab; `replaces` (the plan it takes over from) gives up its tab. */
-  const open = useCallback((v: CadView, replaces?: CadView) => {
+  const open = useCallback((v: CadView, replaces?: CadView, slot: CadSlot = MAIN_SLOT) => {
     sampleDone.current = true;
     const list = now.current.open;
-    if (list.some((d) => d.view === v)) { show(v); return; }
+    if (list.some((d) => d.view === v)) { show(v, slot); return; }
     const same = list.find((d) => sameFile(d.view.file, v.file));
     // Opened again and unchanged: its tab as it was left, and the copy just read gives back its memory.
     if (same && same.view.path === v.path && sameBytes(same.view.bytes, v.bytes)) {
       v.close();
-      show(same.view);
+      show(same.view, slot);
       say(`${same.view.file} is already open`);
       return;
     }
@@ -185,9 +217,10 @@ export function useCadDocs(projectId: string | undefined) {
     const gone = list.filter((d) => d === same || d.view === replaces);
     for (const d of gone) d.view.close();
     const next = list.filter((d) => !gone.includes(d));
-    next.splice(gone.length ? list.indexOf(gone[0]) : next.length, 0, { view: v });
-    changeTabs({ open: next, shown: v });
-    emit('opened');
+    const into = gone.length ? gone[0].slot : slot;
+    next.splice(gone.length ? list.indexOf(gone[0]) : next.length, 0, { view: v, slot: into });
+    changeTabs({ open: next, shown: { ...now.current.shown, [into]: v } });
+    emit('opened', into);
     rememberPath(projectId, v.file, v.path);
     say(`Command: OPEN  ${v.file} — ${v.info.format}, ${v.info.layers.length} layers${v.info.truncated ? ` (very large: ${shownPart(v.info)} shown)` : ''}`);
     const lines = next.reduce((n, d) => n + d.view.info.segments, 0);
@@ -199,9 +232,9 @@ export function useCadDocs(projectId: string | undefined) {
     const { open: list, shown } = now.current;
     const going = list.filter((d) => !views || views.includes(d.view));
     if (!going.length) return undefined;
-    const left = list.filter((d) => !going.includes(d));
-    const after = list.slice(list.findIndex((d) => d.view === shown) + 1).find((d) => left.includes(d));
-    const nextShown = left.some((d) => d.view === shown) ? shown : (after ?? left[left.length - 1])?.view ?? null;
+    const left = list.filter((d) => !going.includes(d)), goingViews = new Set(going.map((d) => d.view));
+    const nextShown: Tabs['shown'] = {};
+    for (const slot of new Set(list.map((d) => d.slot))) nextShown[slot] = nextIn(list, goingViews, shown[slot] ?? null, slot);
     for (const d of going) { d.view.close(); markDirty(d.view.file, false); }
     changeTabs({ open: left, shown: nextShown });
     const done = `${going.length === 1 ? going[0].view.file : `${going.length} drawings`} closed. What you drew stays in the project.`;
@@ -212,7 +245,7 @@ export function useCadDocs(projectId: string | undefined) {
    * opened again (its version on disk, recovered work) keeps them. */
   const projectOpened = useCallback((id: string | undefined) => { if (id !== projectId) close(); }, [projectId, close]);
 
-  return { projectId, view: tabs.shown, drawings: tabs.open.map((d) => d.view), open, show, close, markDirty, isDirty, dirty, saved, tabOf, projectOpened, sampleDone, history, say, recentDevices, usedDevice, subscribe };
+  return { projectId, shown: tabs.shown, tabs: tabs.open, drawingsOf, moveToSlot, moveAll, open, show, close, markDirty, isDirty, dirty, saved, tabOf, projectOpened, sampleDone, history, say, recentDevices, usedDevice, subscribe };
 }
 
 /** State of one window of the CAD view: its tool, panels, selection and choices, on the drawings of `docs`. */
@@ -277,7 +310,14 @@ export function useCad(docs: CadDocs, slot: CadSlot = 'a') {
     else { setToggles((t) => ({ ...t, grid: false })); setGridDots(false); }
   };
 
-  return { ...docs, slot, setGridDots, setToggles, toggles, toggle, gridDots, textPreset, setTextPreset, cycleGrid, fitKey, fit: () => setFitKey((k) => k + 1), showLayers, setShowLayers, showBlocks, setShowBlocks, tool, setTool, device, setDevice, fillDevice, setFillDevice, coverageSystem, setCoverageSystem, feederId, setFeederId, boardId, setBoardId, selected, setSelected, showDevices, setShowDevices, tray, setTray, cableFeeder, setCableFeeder, wireTags, setWireTags, coverage, setCoverage, showRoles, setShowRoles, actions, pending, ribbonInfo, setRibbonInfo, showProps, setShowProps, log, setLog, textAt, setTextAt, layout, setLayout, vpSel, setVpSel, msVp, setMsVp };
+  // This window's drawings and the one it shows; opening and showing are in this window, and closing all means all of its own.
+  const { open: openIn, show: showIn, close: closeIn, drawingsOf, tabs, shown } = docs;
+  const drawings = tabs.filter((d) => d.slot === slot).map((d) => d.view);
+  const open = useCallback((v: CadView, replaces?: CadView) => openIn(v, replaces, slot), [openIn, slot]);
+  const show = useCallback((v: CadView) => showIn(v, slot), [showIn, slot]);
+  const close = useCallback((views?: CadView[]) => closeIn(views ?? drawingsOf(slot)), [closeIn, drawingsOf, slot]);
+
+  return { ...docs, slot, view: shown[slot] ?? null, drawings, open, show, close, setGridDots, setToggles, toggles, toggle, gridDots, textPreset, setTextPreset, cycleGrid, fitKey, fit: () => setFitKey((k) => k + 1), showLayers, setShowLayers, showBlocks, setShowBlocks, tool, setTool, device, setDevice, fillDevice, setFillDevice, coverageSystem, setCoverageSystem, feederId, setFeederId, boardId, setBoardId, selected, setSelected, showDevices, setShowDevices, tray, setTray, cableFeeder, setCableFeeder, wireTags, setWireTags, coverage, setCoverage, showRoles, setShowRoles, actions, pending, ribbonInfo, setRibbonInfo, showProps, setShowProps, log, setLog, textAt, setTextAt, layout, setLayout, vpSel, setVpSel, msVp, setMsVp };
 }
 
 export type CadState = ReturnType<typeof useCad>;

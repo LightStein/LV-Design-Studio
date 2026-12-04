@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.357', date: '2026-12-04',
+    items: [
+      { title: 'A drawing in its own window', text: 'Right-click a drawing\'s tab in Design CAD and choose Move to new window: that drawing opens in a window of its own, so two plans can sit side by side. Close the window, or choose Move to main window on its tab, to bring it back.' }
+    ]
+  },
+  {
     version: '2.356', date: '2026-12-04',
     items: [
       { title: 'Minimum MV fault level', text: 'Each grid source under MV supply and RMUs takes a minimum fault level (Min MVA or kA) beside the maximum. The minimum fault currents per board, the earth fault loops and the network fault study use it, so a weak MV supply no longer gives an overstated minimum. Left blank, the maximum is used as before.' }

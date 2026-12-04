@@ -149,14 +149,18 @@ describe('main process wiring', () => {
 });
 
 describe('detachedWindowOk', () => {
-  it('allows only the blank page of Design CAD or the SLD window', () => {
+  it('allows only the blank page of Design CAD, a drawing of it, or the SLD window', () => {
     expect(trust.detachedWindowOk({ url: 'about:blank', frameName: 'lvds-detached-cad' })).toBe(true);
+    expect(trust.detachedWindowOk({ url: 'about:blank', frameName: 'lvds-detached-cadplan' })).toBe(true);
     expect(trust.detachedWindowOk({ url: 'about:blank', frameName: 'lvds-detached-sld' })).toBe(true);
   });
   it('refuses other names, other pages and a missing name', () => {
     expect(trust.detachedWindowOk({ url: 'about:blank', frameName: 'lvds-detached-x' })).toBe(false);
     expect(trust.detachedWindowOk({ url: 'about:blank', frameName: 'other' })).toBe(false);
     expect(trust.detachedWindowOk({ url: 'about:blank', frameName: 'lvds-detached-cad2' })).toBe(false);
+    expect(trust.detachedWindowOk({ url: 'about:blank', frameName: 'lvds-detached-cadplan2' })).toBe(false);
+    expect(trust.detachedWindowOk({ url: 'about:blank', frameName: 'lvds-detached-cadplanx' })).toBe(false);
+    expect(trust.detachedWindowOk({ url: 'https://example.com/', frameName: 'lvds-detached-cadplan' })).toBe(false);
     expect(trust.detachedWindowOk({ url: 'about:blank' })).toBe(false);
     expect(trust.detachedWindowOk({ url: 'https://example.com/', frameName: 'lvds-detached-cad' })).toBe(false);
   });
