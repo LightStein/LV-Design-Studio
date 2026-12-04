@@ -348,32 +348,32 @@ The same network entered in the short circuit sketch (no screen yet): buses GEN,
 | F2 Ik'' max, scenario A | 10.208 | 10.087 | -1.2 | differs |
 | F2 kappa | 1.522 | 1.502 | -1.3 | differs |
 | F2 ip | 21.972 | 21.425 | -2.5 | differs |
-| F2 Ik min | 6.482 | 6.506 | 0.4 | OK |
+| F2 Ik min | 6.482 | 6.481 | 0.0 | OK |
 | F2 Ik'' max, scenario B | 13.177 | 13.042 | -1.0 | differs |
 | F3 Ik'' max, scenario A | 9.513 | 9.401 | -1.2 | differs |
 | F3 kappa | 1.428 | 1.413 | -1.0 | differs |
 | F3 ip | 19.206 | 18.784 | -2.2 | differs |
-| F3 Ik min | 6.157 | 6.200 | 0.7 | differs |
+| F3 Ik min | 6.157 | 6.151 | -0.1 | OK |
 | F3 Ik'' max, scenario B | 11.998 | 11.873 | -1.0 | differs |
 | F4A Ik'' max, scenario A | 5.242 | 5.195 | -0.9 | differs |
 | F4A kappa | 1.032 | 1.032 | 0.0 | OK |
 | F4A ip | 7.649 | 7.580 | -0.9 | differs |
-| F4A Ik min | 3.686 | 4.120 | 11.8 | differs |
+| F4A Ik min | 3.686 | 3.663 | -0.6 | differs |
 | F4A Ik'' max, scenario B | 5.633 | 5.588 | -0.8 | differs |
 | F4B Ik'' max, scenario A | 6.877 | 6.799 | -1.1 | differs |
 | F4B kappa | 1.073 | 1.073 | -0.1 | OK |
 | F4B ip | 10.441 | 10.313 | -1.2 | differs |
-| F4B Ik min | 4.707 | 5.036 | 7.0 | differs |
+| F4B Ik min | 4.707 | 4.679 | -0.6 | differs |
 | F4B Ik'' max, scenario B | 7.760 | 7.679 | -1.0 | differs |
 | F4C Ik'' max, scenario A | 7.997 | 7.898 | -1.2 | differs |
 | F4C kappa | 1.144 | 1.141 | -0.3 | OK |
 | F4C ip | 12.934 | 12.739 | -1.5 | differs |
-| F4C Ik min | 5.355 | 5.569 | 4.0 | differs |
+| F4C Ik min | 5.355 | 5.329 | -0.5 | OK |
 | F4C Ik'' max, scenario B | 9.414 | 9.305 | -1.2 | differs |
 | F4D Ik'' max, scenario A | 3.979 | 3.952 | -0.7 | differs |
 | F4D kappa | 1.022 | 1.022 | 0.0 | OK |
 | F4D ip | 5.751 | 5.712 | -0.7 | differs |
-| F4D Ik min | 2.844 | 3.285 | 15.5 | differs |
+| F4D Ik min | 2.844 | 2.828 | -0.6 | differs |
 | F4D Ik'' max, scenario B | 4.157 | 4.131 | -0.6 | differs |
 | F1 sum R max (mOhm at 400 V) | 2.381 | 2.744 | 15.3 | differs |
 | F1 sum X max (mOhm at 400 V) | 20.224 | 20.434 | 1.0 | differs |

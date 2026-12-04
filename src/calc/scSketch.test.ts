@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_FAMILY } from './cableFamily';
 import { faultCurrentKA, impedanceToBoard } from './electrical';
 import { puFaultAt } from './perUnit';
-import { busVoltagesKv, scElements, solveSketch, type ScSketch } from './scSketch';
+import { K_THETA_MIN, busVoltagesKv, scElements, solveSketch, type ScSketch } from './scSketch';
 import type { Board, Feeder, Project } from '../types';
 
 const sketch = (over: Partial<ScSketch> = {}): ScSketch => ({
@@ -112,6 +112,19 @@ describe('minimum fault with a generator', () => {
     expect(a.ikMaxKa).toBeCloseTo(4.9, 1);
     expect(b.ikMinKa).toBeCloseTo(0.95 * 3 * 0.6956, 2); // c min × 3 × rated current 0.696 kA = 1.98 kA at the terminals
     expect(b.ikMaxKa).toBeCloseTo(a.ikMaxKa, 6);
+  });
+});
+
+describe('minimum fault: cable resistance at 80 °C', () => {
+  it('cable R × 1.24 in the minimum case, R20 in the maximum (IEC 60909-0 eq. 34)', () => {
+    expect(K_THETA_MIN).toBeCloseTo(1.24, 10);
+    const s = sketch({ buses: [...sketch().buses, { id: 'SDB', name: 'SDB' }], cables: [cable('C1', 'MDB', 'SDB', { csaMm2: 10, lengthM: 30 })] });
+    const max = scElements(s, 'max').elements.find((e) => e.id === 'C1')!, min = scElements(s, 'min').elements.find((e) => e.id === 'C1')!;
+    expect(min.pu.r / max.pu.r).toBeCloseTo(1.24, 10);
+    expect(min.pu.x).toBeCloseTo(max.pu.x, 12);
+    const sdb = bus(solveSketch(s), 'SDB'), mdb = bus(solveSketch(s), 'MDB');
+    expect(sdb.ikMinKa).toBeLessThan(sdb.ikMaxKa * 0.95 / 1.05); // more than c alone at a cable-fed bus
+    expect(mdb.ikMinKa).toBeCloseTo(mdb.ikMaxKa * 0.95 / 1.05, 6); // no cable: c only
   });
 });
 

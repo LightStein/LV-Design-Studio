@@ -25,6 +25,10 @@ export const SC_MOTOR_PF = 0.85;
 /** Voltage factors for the minimum fault current (IEC 60909-0 Table 1): LV 0.95, MV 1.0. */
 export const C_MIN_LV = 0.95;
 export const C_MIN_MV = 1.0;
+/** Cable resistance in the minimum case, at the conductor temperature at the end of the fault (IEC 60909-0 eq. 34):
+ * R = [1 + 0.004 / K · (θe − 20 °C)] · R20, with θe 80 °C: 1.24. */
+export const MIN_FAULT_CABLE_C = 80;
+export const K_THETA_MIN = 1 + 0.004 * (MIN_FAULT_CABLE_C - 20);
 const SQRT3 = Math.sqrt(3);
 const isLv = (kv: number): boolean => kv <= 1;
 const pos = (v: number | undefined): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
@@ -152,6 +156,7 @@ function build(sketch: ScSketch, mode: ScMode): Network {
     if (!base) continue; // no voltage: reported with the bus
     let z: Impedance;
     try { z = cableImpedance(c.csaMm2, c.lengthM, c.runs ?? 1, c.family); } catch { warnings.push(`Cable ${c.id}: no cable data for ${c.csaMm2} mm².`); continue; }
+    if (mode === 'min') z = { r: z.r * K_THETA_MIN, x: z.x };
     const zPer = asPu(z, base.zOhm);
     element({ id: c.id, kind: 'cable', name: `Cable ${c.id}`, data: `${n(c.csaMm2)} mm², ${n(c.lengthM)} m${c.runs && c.runs > 1 ? `, ${c.runs} runs` : ''}`, baseKv: base.kv }, zPer);
     // Fault points inside the cable split it into chained segments.

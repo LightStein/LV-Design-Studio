@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.354', date: '2026-12-04',
+    items: [
+      { title: 'Minimum fault current: cables at 80 °C', text: 'The network fault study now takes cable resistance at 80 °C (1.24 × the 20 °C value) for the minimum fault current, as IEC 60909-0 gives, so the minimum at boards fed by long cables is no longer overstated. The maximum still uses 20 °C.' }
+    ]
+  },
+  {
     version: '2.352', date: '2026-12-03',
     items: [
       { title: 'Short circuit study: fault table and labels', text: 'Each board shows Ik″ and ip beside its name, and each fault mark shows its Ik″. A Fault points table under the SLD lists every mark live from the drawing; click a row to pick its mark. The report and the SLD sheet print the marks with their Ik″.' }
