@@ -35,6 +35,7 @@ import type { ElvDeviceType } from '../elv/devices';
 import { coverageSystems, fillChoices } from './elv/elvLabels';
 import CadDeviceGallery from './cad/CadDeviceGallery';
 import { isNode, useOwnerWindow } from './detached/ownerWindow';
+import { toggleLang, useLang, useT } from '../i18n';
 
 export type BomCommand = 'boq' | 'scope' | 'changes' | 'variations' | 'circuits' | 'excel' | 'pdf' | 'summary-pdf' | 'rates-sheet' | 'import' | 'save-list' | 'add-item' | 'add-section' | 'extras' | 'wastage' | 'markup' | 'document' | 'issue-rev';
 export type RibbonTab = 'schedule' | 'sld' | 'home' | 'concept' | 'schematic' | 'detailed' | 'cad' | 'sheets' | 'spec' | 'reports' | 'issue' | 'cost' | 'standards';
@@ -504,6 +505,8 @@ export function tabForView(v: MainView, current?: RibbonTab): RibbonTab {
 }
 
 export default function Ribbon({ tab, onTab, a, only }: { tab: RibbonTab; onTab: (t: RibbonTab) => void; a: RibbonActions; only?: 'cad' }) {
+  const [lang] = useLang();
+  const tr = useT();
   const ow = useOwnerWindow();
   const [moreOpen, setMoreOpen] = useState(false);
   const [menuLeft, setMenuLeft] = useState(0);
@@ -1612,8 +1615,8 @@ export default function Ribbon({ tab, onTab, a, only }: { tab: RibbonTab; onTab:
     <>
       <button role="menuitem" onClick={() => { setMoreOpen(false); a.onView('engines'); }}>Load flow (OpenDSS / pandapower)</button>
       <button role="menuitem" onClick={() => { setMoreOpen(false); a.onView('calculators'); }}>Quick calcs</button>
-      <button role="menuitem" onClick={() => { setMoreOpen(false); a.onView('report'); }}>Calculation report</button>
-      <button role="menuitem" onClick={() => { setMoreOpen(false); a.onSettings(); }}>Project settings</button>
+      <button role="menuitem" onClick={() => { setMoreOpen(false); a.onView('report'); }}>{tr('Calculation report')}</button>
+      <button role="menuitem" onClick={() => { setMoreOpen(false); a.onSettings(); }}>{tr('Project settings')}</button>
     </>
   );
 
@@ -1631,13 +1634,17 @@ export default function Ribbon({ tab, onTab, a, only }: { tab: RibbonTab; onTab:
                 onDoubleClick={toggleCollapsed} title={id === 'cad' && a.cad?.out ? 'Design CAD is in its own window. Click to bring it forward.' : collapsed ? 'Click to show its tools · double-click to keep the ribbon open' : 'Double-click to collapse the ribbon (Ctrl+F1)'}
                 onKeyDown={(e) => tabKeys(e, ti, tabs.length, (k) => onTab(tabOf(tabs[k].id)))}>
                 <I size={16} strokeWidth={1.8} />
-                {label}
+                {tr(label)}
                 {id === 'stages' && now}
                 {id === 'cad' && a.cad?.out && <SquareArrowOutUpRight size={12} strokeWidth={1.8} aria-hidden />}
               </button>
             </Fragment>
           );
         })}
+        <button type="button" className="ribbon-pin" onClick={toggleLang} aria-label={lang === 'ru' ? 'Switch interface to English' : 'Переключить интерфейс на русский'}
+          title={lang === 'ru' ? 'Переключить интерфейс на английский (EN)' : 'Switch interface to Russian (РУС)'} style={{ fontSize: 11, fontWeight: 700, padding: '0 7px' }}>
+          {lang === 'ru' ? 'EN' : 'РУС'}
+        </button>
         <button className="ribbon-pin" onClick={toggleCollapsed} aria-pressed={!collapsed} aria-label={collapsed ? 'Expand the ribbon' : 'Collapse the ribbon'}
           title={collapsed ? 'Keep the ribbon open (Ctrl+F1)' : 'Collapse the ribbon to its tabs (Ctrl+F1)'}>
           {collapsed ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
@@ -1674,7 +1681,7 @@ export default function Ribbon({ tab, onTab, a, only }: { tab: RibbonTab; onTab:
           {STAGE_TABS.map(({ id, label, stages }, si) => (
             <button key={id} id={`ribbon-tab-${id}`} role="tab" aria-selected={tab === id} aria-controls="ribbon-tools" tabIndex={tab === id ? 0 : -1} className={tab === id ? 'on' : ''}
               onClick={() => onTab(id)} onKeyDown={(e) => tabKeys(e, si, STAGE_TABS.length, (k) => onTab(STAGE_TABS[k].id))}>
-              {label}
+              {tr(label)}
               {stages.includes(a.stage) && now}
             </button>
           ))}
@@ -1710,9 +1717,9 @@ export default function Ribbon({ tab, onTab, a, only }: { tab: RibbonTab; onTab:
             : [{ label: t.label, title: t.title, onClick: t.onClick, sep: t.sepBefore }]));
           const popup = (key: string, items: NonNullable<Tool['menu']>) => splitOpen === key && (
             <div className="ribbon-split-menu" role="menu" style={{ left: splitAt.x, top: splitAt.y }} onMouseDown={(e) => e.stopPropagation()}>
-              {items.map((m) => <span key={m.id ?? m.label} style={{ display: 'contents' }}>{m.sep && <hr />}{m.head ? <div className="hd" role="presentation">{m.label}</div> : <button role={m.checked === undefined ? 'menuitem' : m.keep ? 'menuitemcheckbox' : 'menuitemradio'} aria-checked={m.checked} title={m.title} disabled={m.disabled}
+              {items.map((m) => <span key={m.id ?? m.label} style={{ display: 'contents' }}>{m.sep && <hr />}{m.head ? <div className="hd" role="presentation">{tr(m.label)}</div> : <button role={m.checked === undefined ? 'menuitem' : m.keep ? 'menuitemcheckbox' : 'menuitemradio'} aria-checked={m.checked} title={m.title} disabled={m.disabled}
                 className={[m.indent ? `in${m.indent}` : '', m.detail || m.note ? 'rw' : ''].filter(Boolean).join(' ') || undefined}
-                onClick={() => { if (!m.keep) setSplitOpen(null); m.onClick(); }}>{m.checked !== undefined && <span className="ck" aria-hidden>{m.checked && <Check size={12} strokeWidth={2.2} />}</span>}{m.label}{m.detail && <span className="m">{m.detail}</span>}{m.note && <span className="c">{m.note}</span>}</button>}</span>)}
+                onClick={() => { if (!m.keep) setSplitOpen(null); m.onClick(); }}>{m.checked !== undefined && <span className="ck" aria-hidden>{m.checked && <Check size={12} strokeWidth={2.2} />}</span>}{tr(m.label)}{m.detail && <span className="m">{m.detail}</span>}{m.note && <span className="c">{m.note}</span>}</button>}</span>)}
             </div>
           );
           const opener = (key: string) => (e: React.MouseEvent<HTMLElement>) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); setSplitAt({ x: r.left, y: r.bottom + 2 }); setSplitOpen(splitOpen === key ? null : key); };
@@ -1748,7 +1755,7 @@ export default function Ribbon({ tab, onTab, a, only }: { tab: RibbonTab; onTab:
               <button key={label} className={`${active ? (page ? 'page-on' : 'on') : ''}${stale ? ' stale' : ''}${shows ? ' has-val' : ''}${t.bare && cadNamed ? ' bare' : ''}`} {...hint} aria-pressed={page || menuOnly ? undefined : active} aria-current={page && active ? 'page' : undefined}
                 aria-haspopup={menuOnly ? 'menu' : undefined} aria-expanded={menuOnly ? splitOpen === label : undefined} disabled={disabled} onClick={(e) => { hideTip(); if (menuOnly && menu) openList(e); else onClick(); }}>
                 <I size={cadNamed ? (small ? 16 : 22) : small ? 15 : 20} strokeWidth={1.6} />
-                {(!cadNamed || !small || ((smallNamed || NAMED_PANELS.has(gi)) && !t.bare)) && <span>{label}</span>}
+                {(!cadNamed || !small || ((smallNamed || NAMED_PANELS.has(gi)) && !t.bare)) && <span>{tr(label)}</span>}
                 {sub && !small && !cadNamed && <span className="ribbon-sub">{sub}</span>}
                 {shows && <span className="ribbon-val">{sub}</span>}
               </button>
@@ -1805,10 +1812,10 @@ export default function Ribbon({ tab, onTab, a, only }: { tab: RibbonTab; onTab:
               <div className="ribbon-group-btns">{row}</div>
               {caption && (extra.length
                 ? (() => {
-                  const more = <><button className="ribbon-caption ribbon-caption-more" {...captionDrag} title={`More ${caption.toLowerCase()} tools: ${extra.map((t) => t.label).join(', ')}`} aria-haspopup="menu" aria-expanded={splitOpen === `more:${gi}`} onClick={opener(`more:${gi}`)}>{caption}<ChevronDown size={10} strokeWidth={1.8} aria-hidden /></button>{popup(`more:${gi}`, menuOf(extra))}</>;
+                  const more = <><button className="ribbon-caption ribbon-caption-more" {...captionDrag} title={`More ${caption.toLowerCase()} tools: ${extra.map((t) => t.label).join(', ')}`} aria-haspopup="menu" aria-expanded={splitOpen === `more:${gi}`} onClick={opener(`more:${gi}`)}>{tr(caption)}<ChevronDown size={10} strokeWidth={1.8} aria-hidden /></button>{popup(`more:${gi}`, menuOf(extra))}</>;
                   return launch ? <div className="ribbon-caption-both">{more}{launch}</div> : more;
                 })()
-                : <div className="ribbon-caption" {...captionDrag}>{caption}{launch}</div>)}
+                : <div className="ribbon-caption" {...captionDrag}>{tr(caption)}{launch}</div>)}
               {panelMoves}
             </div>
           );
@@ -1818,9 +1825,9 @@ export default function Ribbon({ tab, onTab, a, only }: { tab: RibbonTab; onTab:
         })}
         {tab === 'sld' && (
           <div className="ribbon-selected" title="Edit, Delete and Properties act on this">
-            <span className="m">Selected</span>
+            <span className="m">{tr('Selected')}</span>
             <b>{sel ? sel.id : '—'}</b>
-            {sel && <span className="m">{sel.kind === 'board' ? 'board' : 'feeder'}</span>}
+            {sel && <span className="m">{tr(sel.kind === 'board' ? 'board' : 'feeder')}</span>}
           </div>
         )}
         {tab === 'home' && a.recent.length > 0 && (
@@ -1836,9 +1843,9 @@ export default function Ribbon({ tab, onTab, a, only }: { tab: RibbonTab; onTab:
               }}
             >
               <Clock size={20} strokeWidth={1.6} />
-              <span className="ribbon-menu-label">Recent <ChevronDown size={12} strokeWidth={1.8} aria-hidden /></span>
+              <span className="ribbon-menu-label">{tr('Recent')} <ChevronDown size={12} strokeWidth={1.8} aria-hidden /></span>
             </button>
-            <div className="ribbon-caption">Open</div>
+            <div className="ribbon-caption">{tr('Open')}</div>
             {moreOpen && (
               <div className="ribbon-menu" role="menu" style={{ left: menuLeft }}>
                 {a.recent.map((r) => (
@@ -1864,9 +1871,9 @@ export default function Ribbon({ tab, onTab, a, only }: { tab: RibbonTab; onTab:
               }}
             >
               <Ellipsis size={20} strokeWidth={1.6} />
-              <span>More</span>
+              <span>{tr('More')}</span>
             </button>
-            <div className="ribbon-caption">{tab === 'sld' ? 'Other tools' : 'More tools'}</div>
+            <div className="ribbon-caption">{tr(tab === 'sld' ? 'Other tools' : 'More tools')}</div>
             {moreOpen && (moved.length ? (
               // A tool used puts the panel away; a list opened, or a value ticked in one, keeps it.
               <div className="ribbon-over" role="group" aria-label="More tools" onClick={(e) => {

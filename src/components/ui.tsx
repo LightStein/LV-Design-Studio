@@ -5,37 +5,41 @@ import { STATUS_TEXT } from '../calc/statusText';
 import type { Status } from '../calc/electrical';
 import { isHtmlEl, useOwnerWindow } from './detached/ownerWindow';
 import { parseLocaleNumber } from '../util/text';
+import { t, useT } from '../i18n';
 
 export const STATUS_LABEL: Record<Status, string> = STATUS_TEXT;
 
 export function StatusCell({ status, children }: { status: Status; children?: ReactNode }) {
-  return <td className={status}>{children ?? STATUS_LABEL[status]}</td>;
+  const tr = useT();
+  return <td className={status}>{children ?? tr(STATUS_LABEL[status])}</td>;
 }
 
 /** Count of pass / check / fail, shown at the top of each study. */
 export function StatusCounts({ statuses }: { statuses: Status[] }) {
+  const tr = useT();
   const n = (s: Status) => statuses.filter((x) => x === s).length;
   return (
     <span className="counts">
-      <span className="ok">{n('ok')} pass</span>
-      <span className="warn">{n('warn')} warning</span>
-      <span className="bad">{n('bad')} fail</span>
+      <span className="ok">{n('ok')} {tr('pass')}</span>
+      <span className="warn">{n('warn')} {tr('warning')}</span>
+      <span className="bad">{n('bad')} {tr('fail')}</span>
     </span>
   );
 }
 
 /** Where an export goes, in words: the desktop app asks for the folder; the browser downloads, and prints PDFs. */
-export const exportDestination = () => (typeof window !== 'undefined' && window.lvds?.files ? 'You choose the folder when saving' : 'This browser: files download; PDFs open the print dialog');
+export const exportDestination = () => t(typeof window !== 'undefined' && window.lvds?.files ? 'You choose the folder when saving' : 'This browser: files download; PDFs open the print dialog');
 
 /** One export pattern for every export screen: what is exported (scope), the revision printed on it, where it
  * goes, then the formats with the primary one last. Why export is blocked is written out, not only in tooltips. */
 export function ExportBar({ scope, revision, blocked, lead, children }: { scope: ReactNode; revision?: ReactNode; blocked?: string; lead?: ReactNode; children: ReactNode }) {
+  const tr = useT();
   return (
-    <section className="export-bar" aria-label="Export">
+    <section className="export-bar" aria-label={tr('Export')}>
       <dl className="export-facts">
-        <div><dt>Scope</dt><dd>{scope}</dd></div>
-        {revision && <div><dt>Revision</dt><dd>{revision}</dd></div>}
-        <div><dt>Save to</dt><dd>{exportDestination()}</dd></div>
+        <div><dt>{tr('Scope')}</dt><dd>{scope}</dd></div>
+        {revision && <div><dt>{tr('Revision')}</dt><dd>{revision}</dd></div>}
+        <div><dt>{tr('Save to')}</dt><dd>{exportDestination()}</dd></div>
       </dl>
       {blocked && <p className="export-blocked" role="status"><TriangleAlert size={13} aria-hidden /> {blocked}</p>}
       <div className="export-actions">{lead}<span className="sp" />{children}</div>
@@ -51,12 +55,13 @@ export function ResultCards({ children }: { children: ReactNode }) {
 /** One summary figure. A status colours the value and adds its word (PASS / WARNING / FAIL), never colour alone;
  * with onClick the card is a link (e.g. to the worst circuit). */
 export function ResultCard({ label, value, sub, status, onClick, title }: { label: string; value: ReactNode; sub?: ReactNode; status?: Status; onClick?: () => void; title?: string }) {
+  const tr = useT();
   return (
     <button type="button" className={`dash-tile result-card${onClick ? ' link' : ''}`} onClick={onClick} disabled={!onClick} title={title}>
-      <span className="dash-label">{label}</span>
+      <span className="dash-label">{tr(label)}</span>
       <span className="result-value">
         <span className={`dash-value ${status ?? ''}`}>{value}</span>
-        {status && <span className={`result-status ${status}`}>{STATUS_LABEL[status]}</span>}
+        {status && <span className={`result-status ${status}`}>{tr(STATUS_LABEL[status])}</span>}
       </span>
       {sub && <span className="dash-sub">{sub}</span>}
     </button>
@@ -65,11 +70,12 @@ export function ResultCard({ label, value, sub, status, onClick, title }: { labe
 
 /** Shown on study results while their inputs changed since the last run. */
 export function StaleBanner({ stale, onRun, what }: { stale: string[]; onRun: () => void; what?: string }) {
+  const tr = useT();
   if (!stale.length) return null;
   return (
     <div className="stale-banner" role="status">
       <span>⚠ Inputs changed since the last run — {what ?? 'these results'} are out of date ({stale.join(', ')}).</span>
-      <button className="chip primary" onClick={onRun}><Play size={12} aria-hidden /> Run calculations (F5)</button>
+      <button className="chip primary" onClick={onRun}><Play size={12} aria-hidden /> {tr('Run calculations (F5)')}</button>
     </div>
   );
 }
@@ -113,13 +119,15 @@ export function InfoButton({ children }: { children: ReactNode }) {
 /** Page scaffold for a study or document: title, intro, action buttons.
  * `info` puts the help text behind an "i" button beside the title; `head` adds content to the title row. */
 export function Page({ title, intro, info, head, actions, children, docId }: { title: string; intro?: ReactNode; info?: ReactNode; head?: ReactNode; actions?: ReactNode; children: ReactNode; docId?: string }) {
+  const tr = useT();
+  const titleText = tr(title);
   return (
     <>
       <section className="stage" data-doc-id={docId}>
         <div className="stage-head">
           {info || head
-            ? <div className="stage-title"><h3>{title}</h3>{info && <InfoButton>{info}</InfoButton>}{head}</div>
-            : <h3>{title}</h3>}
+            ? <div className="stage-title"><h3>{titleText}</h3>{info && <InfoButton>{info}</InfoButton>}{head}</div>
+            : <h3>{titleText}</h3>}
           {actions && <div>{actions}</div>}
         </div>
         {intro && <p className="m intro">{intro}</p>}

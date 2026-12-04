@@ -12,6 +12,7 @@ import { CandidatesTable, LineChart, PfcTriangles, PowerTriangle, RefTable, Step
 import { Page } from './ui';
 import { quickInputErrors, quickNumber as num, type QuickErrors } from './quickInputs';
 import { fmtUpTo as fmt } from '../util/format';
+import { useT } from '../i18n';
 
 /** Quick calculators: everyday engineering sums, separate from the project.
  * Inputs are remembered on this computer between visits. */
@@ -63,11 +64,12 @@ function useInputs(card: string, initial: Vals): [Vals, (k: string, v: string) =
 const InputErrors = createContext<QuickErrors>({});
 
 function Field({ label, v, k, set, unit, width = 90 }: { label: string; v: Vals; k: string; set: (k: string, v: string) => void; unit?: string; width?: number }) {
+  const tr = useT();
   const error = useContext(InputErrors)[k];
   const errorId = useId();
   return (
     <label className="qc-field">
-      <span>{label}</span>
+      <span>{tr(label)}</span>
       <span className="qc-in">
         <input inputMode="decimal" style={{ width }} value={v[k] ?? ''} onChange={(e) => set(k, e.target.value)} aria-invalid={error ? true : undefined} aria-describedby={error ? errorId : undefined} />
         {unit && <em>{unit}</em>}
@@ -78,15 +80,16 @@ function Field({ label, v, k, set, unit, width = 90 }: { label: string; v: Vals;
 }
 
 function Pick<T extends string>({ label, value, options, onChange, field }: { label: string; value: T; options: [T, string][]; onChange: (v: T) => void; field?: string }) {
+  const tr = useT();
   const errors = useContext(InputErrors);
   const error = field ? errors[field] : undefined;
   const errorId = useId();
   return (
     <label className="qc-field">
-      <span>{label}</span>
+      <span>{tr(label)}</span>
       <select value={value} onChange={(e) => onChange(e.target.value as T)} aria-invalid={error ? true : undefined} aria-describedby={error ? errorId : undefined}>
         {!options.some(([option]) => option === value) && <option value={value} disabled>Choose {label.toLowerCase()}…</option>}
-        {options.map(([o, l]) => <option key={o} value={o}>{l}</option>)}
+        {options.map(([o, l]) => <option key={o} value={o}>{tr(l)}</option>)}
       </select>
       {error && <span id={errorId} className="qc-field-error">{error}</span>}
     </label>
@@ -98,18 +101,19 @@ const ActiveCard = createContext('');
 
 /** `tab` is the tab the card sits on when it isn't its own id (the power cards share one). */
 function Card({ id, tab, title, children, result, formula, aside, onReset, errors }: { id: string; tab?: string; title: string; children: ReactNode; result: ReactNode; formula?: string; aside?: ReactNode; onReset: Reset; errors: QuickErrors }) {
+  const tr = useT();
   const onTab = tab ?? id;
   if (useContext(ActiveCard) !== onTab) return null;
   return (
     <section className={`qc-card${aside ? ' has-aside' : ''}`} role="tabpanel" id={`qc-panel-${onTab}`} aria-labelledby={`qc-tab-${onTab}`} data-card={id}>
       <div className="qc-main">
         <header>
-          <h4>{title}</h4>
-          {onReset.modified && <span className="qc-saved" title="Some inputs differ from the defaults (voltage, ambient and voltage-drop limit come from the project settings).">Saved inputs</span>}
-          <button type="button" className="qc-reset" aria-label={`Reset ${title} inputs to the defaults`} onClick={onReset}>↺ Reset inputs</button>
+          <h4>{tr(title)}</h4>
+          {onReset.modified && <span className="qc-saved" title="Some inputs differ from the defaults (voltage, ambient and voltage-drop limit come from the project settings).">{tr('Saved inputs')}</span>}
+          <button type="button" className="qc-reset" aria-label={`Reset ${title} inputs to the defaults`} onClick={onReset}>{tr('↺ Reset inputs')}</button>
         </header>
         <InputErrors.Provider value={errors}><div className="qc-inputs">{children}</div></InputErrors.Provider>
-        <div className="qc-result" aria-live="polite">{Object.keys(errors).length ? <Warn>Correct the highlighted inputs to calculate.</Warn> : result}</div>
+        <div className="qc-result" aria-live="polite">{Object.keys(errors).length ? <Warn>{tr('Correct the highlighted inputs to calculate.')}</Warn> : result}</div>
         {formula && <p className="qc-formula">{formula}</p>}
       </div>
       {aside && !Object.keys(errors).length && <div className="qc-aside">{aside}</div>}
@@ -130,9 +134,10 @@ function useTab(): [string, (t: string) => void] {
   return [tab, (t) => { setTab(t); try { localStorage.setItem(TAB_KEY, t); } catch { /* not kept */ } }];
 }
 
-const Out = ({ label, value, unit, main }: { label: string; value: string; unit?: string; main?: boolean }) => (
-  <div className={`qc-out${main ? ' main' : ''}`}><span>{label}</span><b>{value}{unit && value !== '—' ? <small> {unit}</small> : null}</b></div>
-);
+function Out({ label, value, unit, main }: { label: string; value: string; unit?: string; main?: boolean }) {
+  const tr = useT();
+  return <div className={`qc-out${main ? ' main' : ''}`}><span>{tr(label)}</span><b>{value}{unit && value !== '—' ? <small> {unit}</small> : null}</b></div>;
+}
 const Warn = ({ children }: { children: ReactNode }) => <p className="qc-warn">{children}</p>;
 function BreakerOutput({ currentA, label }: { currentA: number; label: string }) {
   const rating = nextBreaker(currentA);
@@ -151,6 +156,7 @@ const sq3 = (ph: string) => (ph === '3' ? '√3 × ' : '');
 const phaseV = (p: string, project: Project) => (p === '3' ? String(project.voltageV) : String(Math.round(project.voltageV / Math.sqrt(3))));
 
 export default function QuickCalcs({ project }: { project: Project }) {
+  const tr = useT();
   const V3 = String(project.voltageV);
   const amb = String(project.ambientC);
   const sizes = cableSizes();
@@ -431,7 +437,7 @@ export default function QuickCalcs({ project }: { project: Project }) {
       intro="Everyday electrical sums with the same formulas and cable data as the studies — nothing here changes your design. Voltage, ambient and voltage-drop limit start from the project settings; other inputs are remembered on this computer."
     >
       <div ref={tabsRef} className="tabs qc-tabs" role="tablist" aria-label="Calculators">
-        {TABS.map(([k, label]) => <button key={k} type="button" role="tab" id={`qc-tab-${k}`} aria-controls={`qc-panel-${k}`} aria-selected={tab === k} tabIndex={tab === k ? 0 : -1} className={tab === k ? 'on' : ''} onClick={() => setTab(k)} onKeyDown={onTabKey}>{label}</button>)}
+        {TABS.map(([k, label]) => <button key={k} type="button" role="tab" id={`qc-tab-${k}`} aria-controls={`qc-panel-${k}`} aria-selected={tab === k} tabIndex={tab === k ? 0 : -1} className={tab === k ? 'on' : ''} onClick={() => setTab(k)} onKeyDown={onTabKey}>{tr(label)}</button>)}
       </div>
       <ActiveCard.Provider value={tab}>
       <div className="qc-grid">

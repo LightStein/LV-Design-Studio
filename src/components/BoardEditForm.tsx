@@ -5,6 +5,7 @@ import SupplyFields from './SupplyFields';
 import { fedFromOfBoard, suppliedFromText } from '../model/supplyEdit';
 import BoardFields, { BOARD_FIELD_GROUPS, type BoardFieldGroup } from './BoardFields';
 import { Modal } from './ui';
+import { useT } from '../i18n';
 
 type Tab = BoardFieldGroup | 'transformer';
 
@@ -25,6 +26,7 @@ export default function BoardEditForm({
   onEditIncomer?: () => void;
   onClose: () => void;
 }) {
+  const tr = useT();
   const [draft, setDraft] = useState<Board>(board);
   const [tab, setTab] = useState<Tab>('board');
   const isMain = !board.upstreamId;
@@ -41,10 +43,10 @@ export default function BoardEditForm({
 
   return (
     <Modal onClose={onClose} onSubmit={submit}>
-      <h3>Edit board: {board.id}</h3>
+      <h3>{tr('Edit')} {tr('board')}: {board.id}</h3>
       <p className="m">{!isMain ? `Supplied from ${board.upstreamId}.` : fedFromOfBoard(draft) === 'transformer' ? 'Main board, supplied by the transformer.' : fedFromOfBoard(draft) === 'unset' ? 'First board, supply not set.' : `First board, fed from ${suppliedFromText(project, draft).replace(/^A board not/, 'a board not')}.`} {feeders} outgoing feeder(s).</p>
       <div className="tabs feeder-tabs" role="tablist">
-        {tabs.map(([k, label]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{label}</button>)}
+        {tabs.map(([k, label]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{tr(label)}</button>)}
       </div>
       <div className="board-tab-body">
         {tab === 'transformer'
@@ -61,13 +63,13 @@ export default function BoardEditForm({
               if (await ask(`Delete ${board.id}, its ${feeders} feeder(s)${extra}? This can't be undone.`)) onDelete();
             }}
           >
-            Delete board
+            {tr('Delete board')}
           </button>
         )}
-        {onEditIncomer && <button type="button" className="chip" onClick={onEditIncomer}>Edit incomer cable…</button>}
+        {onEditIncomer && <button type="button" className="chip" onClick={onEditIncomer}>{tr('Edit incomer cable…')}</button>}
         <span className="sp" />
-        <button type="button" className="chip" onClick={onClose}>Cancel</button>
-        <button type="submit" className="chip primary">Save changes</button>
+        <button type="button" className="chip" onClick={onClose}>{tr('Cancel')}</button>
+        <button type="submit" className="chip primary">{tr('Save changes')}</button>
       </div>
     </Modal>
   );

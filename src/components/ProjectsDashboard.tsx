@@ -5,6 +5,7 @@ import { whenText, type ProjectMeta, type TrashedProject } from '../model/projec
 import { facets, filterProjects, NO_FILTERS, sortProjects, type ArchiveFilter, type ListFilters, type SortBy, type SortKey } from '../model/projectList';
 import { Page } from './ui';
 import { fmtDateTime } from '../util/format';
+import { useT } from '../i18n';
 
 const slugOf = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const statusLabel = (s?: ProjectStatus) => PROJECT_STATUSES.find((x) => x.value === (s ?? 'design'))!.label;
@@ -43,6 +44,7 @@ export default function ProjectsDashboard({ list, recent, currentFile, currentNa
   onRestore: (trashFile: string) => void;
   onEmptyTrash: () => void;
 }) {
+  const tr = useT();
   const [f, setF] = useState<ListFilters>(NO_FILTERS);
   const [sort, setSort] = useState<SortBy>({ key: 'updatedAt', dir: 'desc' });
   const [showTrash, setShowTrash] = useState(false);
@@ -71,22 +73,22 @@ export default function ProjectsDashboard({ list, recent, currentFile, currentNa
       intro={<>
         {desktop
           ? <>Saved in <button className="linkish" style={{ marginLeft: 0 }} onClick={onChooseFolder} title="Choose another folder, e.g. a Google Drive or OneDrive folder">{folder || 'the projects folder'}</button>.</>
-          : 'Web version: projects are saved in this browser. Use the desktop app to save them as files in a folder.'}
+          : tr('Web version: projects are saved in this browser. Use the desktop app to save them as files in a folder.')}
       </>}
     >
       <div className="home-actions">
-        <button className="home-act primary" onClick={onNew}><Plus size={22} /><b>New project</b><span>Start from your profile's defaults</span></button>
-        <button className="home-act" onClick={onPick}><FolderOpen size={22} /><b>Open project…</b><span>{desktop ? 'Choose a project file' : 'A project file from this computer'}</span></button>
-        <button className="home-act" onClick={onSample}><Sparkles size={22} /><b>Explore sample</b><span>A villa with an MDB, SMDBs and studies</span></button>
+        <button className="home-act primary" onClick={onNew}><Plus size={22} /><b>{tr('New project')}</b><span>{tr("Start from your profile's defaults")}</span></button>
+        <button className="home-act" onClick={onPick}><FolderOpen size={22} /><b>{tr('Open project…')}</b><span>{tr(desktop ? 'Choose a project file' : 'A project file from this computer')}</span></button>
+        <button className="home-act" onClick={onSample}><Sparkles size={22} /><b>{tr('Explore sample')}</b><span>{tr('A villa with an MDB, SMDBs and studies')}</span></button>
         <button className="home-act" onClick={continueAct} disabled={!continueAct}>
-          <ArrowRight size={22} /><b>Continue{continueName ? ` ${continueName}` : ''}</b>
-          <span>{!continueAct ? 'No recent project yet' : currentFile || dirty ? `Open now${dirty ? ' · unsaved changes' : ''}${!currentFile ? ' · not saved yet' : ''}` : `Last opened ${whenText(last!.updatedAt)}`}</span>
+          <ArrowRight size={22} /><b>{tr('Continue')}{continueName ? ` ${continueName}` : ''}</b>
+          <span>{!continueAct ? tr('No recent project yet') : currentFile || dirty ? `Open now${dirty ? ' · unsaved changes' : ''}${!currentFile ? ' · not saved yet' : ''}` : `Last opened ${whenText(last!.updatedAt)}`}</span>
         </button>
       </div>
 
       {recentCards.length > 0 && (
         <>
-          <h4 className="projects-h">Recent</h4>
+          <h4 className="projects-h">{tr('Recent')}</h4>
           <div className="project-cards">
             {recentCards.map((m) => (
               <button key={m.file} className={`project-card${m.file === currentFile ? ' on' : ''}`} onClick={() => onOpen(m.file)} title={`Open ${m.name}`}>
@@ -100,22 +102,22 @@ export default function ProjectsDashboard({ list, recent, currentFile, currentNa
         </>
       )}
 
-      <h4 className="projects-h" id="all-projects">All projects</h4>
+      <h4 className="projects-h" id="all-projects">{tr('All projects')}</h4>
       <div className="projects-tools">
-        <label className="search"><Search size={14} /><input type="search" placeholder="Search name, client, consultant, plot, tag, engineer…" value={f.text} onChange={(e) => set({ text: e.target.value })} /></label>
+        <label className="search"><Search size={14} /><input type="search" placeholder={tr('Search name, client, consultant, plot, tag, engineer…')} value={f.text} onChange={(e) => set({ text: e.target.value })} /></label>
         <select value={f.status} onChange={(e) => set({ status: e.target.value as ListFilters['status'] })} title="Status">
           <option value="">All statuses ({active.length})</option>
           {counts.map((s) => <option key={s.value} value={s.value}>{s.label} ({s.n})</option>)}
         </select>
-        {fx.clients.length > 0 && <select value={f.client} onChange={(e) => set({ client: e.target.value })} title="Client / owner"><option value="">All clients</option>{fx.clients.map((c) => <option key={c}>{c}</option>)}</select>}
-        {fx.years.length > 1 && <select value={f.year} onChange={(e) => set({ year: e.target.value })} title="Year of the last save"><option value="">All years</option>{fx.years.map((y) => <option key={y}>{y}</option>)}</select>}
-        {fx.tags.length > 0 && <select value={f.tag} onChange={(e) => set({ tag: e.target.value })} title="Tag"><option value="">All tags</option>{fx.tags.map((t) => <option key={t}>{t}</option>)}</select>}
+        {fx.clients.length > 0 && <select value={f.client} onChange={(e) => set({ client: e.target.value })} title="Client / owner"><option value="">{tr('All clients')}</option>{fx.clients.map((c) => <option key={c}>{c}</option>)}</select>}
+        {fx.years.length > 1 && <select value={f.year} onChange={(e) => set({ year: e.target.value })} title="Year of the last save"><option value="">{tr('All years')}</option>{fx.years.map((y) => <option key={y}>{y}</option>)}</select>}
+        {fx.tags.length > 0 && <select value={f.tag} onChange={(e) => set({ tag: e.target.value })} title="Tag"><option value="">{tr('All tags')}</option>{fx.tags.map((t) => <option key={t}>{t}</option>)}</select>}
         <select value={f.archived} onChange={(e) => set({ archived: e.target.value as ArchiveFilter })} title="Archived projects are hidden from the active list; nothing is deleted">
-          <option value="active">Active</option>
+          <option value="active">{tr('Active')}</option>
           <option value="archived">Archived ({archivedCount})</option>
-          <option value="all">Active and archived</option>
+          <option value="all">{tr('Active and archived')}</option>
         </select>
-        {filtered && <button className="linkish" onClick={() => setF(NO_FILTERS)}>Clear filters</button>}
+        {filtered && <button className="linkish" onClick={() => setF(NO_FILTERS)}>{tr('Clear filters')}</button>}
       </div>
 
       {list.length === 0 ? (
