@@ -19,6 +19,10 @@ interface Trust {
 }
 const require = createRequire(import.meta.url);
 const trust = require('../../electron/trust.cjs') as Trust;
+const place = require('../../electron/windowPlace.cjs') as {
+  boundsVisible: (b: { x: number; y: number; width: number; height: number }, areas: { x: number; y: number; width: number; height: number }[]) => boolean;
+  centredIn: (b: { x: number; y: number; width: number; height: number }, a: { x: number; y: number; width: number; height: number }) => { x: number; y: number; width: number; height: number };
+};
 
 const ENTRY = '/Applications/LV Design Studio.app/Contents/Resources/app.asar/dist/index.html';
 const ENTRY_URL = pathToFileURL(ENTRY).href;
@@ -162,5 +166,30 @@ describe('detachedWindowOk', () => {
     expect(block).toContain('sandbox: true');
     expect(block).toContain('nodeIntegration: false');
     expect(block).not.toContain('preload');
+  });
+});
+
+describe('boundsVisible', () => {
+  const one = [{ x: 0, y: 0, width: 1920, height: 1040 }];
+  const two = [...one, { x: 1920, y: 0, width: 1920, height: 1040 }];
+  it('is true for a window on a display', () => {
+    expect(place.boundsVisible({ x: 100, y: 100, width: 1280, height: 820 }, one)).toBe(true);
+  });
+  it('is true while 100 x 100 px or more is still on a display, false below that', () => {
+    expect(place.boundsVisible({ x: 1820, y: 940, width: 1280, height: 820 }, one)).toBe(true);
+    expect(place.boundsVisible({ x: 1821, y: 100, width: 1280, height: 820 }, one)).toBe(false);
+    expect(place.boundsVisible({ x: 100, y: 941, width: 1280, height: 820 }, one)).toBe(false);
+  });
+  it('is false on a display that is gone', () => {
+    expect(place.boundsVisible({ x: 2500, y: 100, width: 1280, height: 820 }, one)).toBe(false);
+    expect(place.boundsVisible({ x: -1900, y: 100, width: 1280, height: 820 }, one)).toBe(false);
+  });
+  it('is true on the second of two displays, and false with no display', () => {
+    expect(place.boundsVisible({ x: 2500, y: 100, width: 1280, height: 820 }, two)).toBe(true);
+    expect(place.boundsVisible({ x: 100, y: 100, width: 1280, height: 820 }, [])).toBe(false);
+  });
+  it('centredIn centres, and shrinks a window larger than the area', () => {
+    expect(place.centredIn({ x: 9000, y: 9000, width: 1000, height: 600 }, { x: 100, y: 0, width: 1920, height: 1040 })).toEqual({ x: 560, y: 220, width: 1000, height: 600 });
+    expect(place.centredIn({ x: 0, y: 0, width: 3000, height: 2000 }, { x: 0, y: 0, width: 1920, height: 1040 })).toEqual({ x: 0, y: 0, width: 1920, height: 1040 });
   });
 });
