@@ -1,4 +1,5 @@
-import { C_MAX, cableImpedance, generatorMinSource, gridImpedanceMin, mainSourceImpedance, runsOf, supplyImpedance, supplySourceLevel, type Impedance } from './electrical';
+import { C_MAX, cableImpedance, generatorMinSource, gridImpedanceMin, mainSourceImpedance, referredZ, runsOf, supplyImpedance, supplySourceLevel, type Impedance } from './electrical';
+import { boardVoltageV } from './boardVoltage';
 import { feederFamily } from './cableFamily';
 import { C_MIN } from './earthing';
 import { boardOf, feedersOn, memoized } from './network';
@@ -36,7 +37,7 @@ function pathOf(project: Project, board: Board, seen: Set<string>): { z: Impedan
     const level = supplySourceLevel(project, board);
     if (level.basis === 'assumed') return { z: { r: 0, x: 0 }, missing: `no source data at ${board.id}` };
     // A typed minimum level: the impedance that gives exactly that current at the supply point at c min.
-    const kaMin = board.supply?.faultKaMin, typedMin = kaMin !== undefined && kaMin > 0 ? supplyImpedance(kaMin, project.voltageV, supplyXr(board)) : undefined;
+    const kaMin = board.supply?.faultKaMin, typedMin = kaMin !== undefined && kaMin > 0 ? supplyImpedance(kaMin, boardVoltageV(project, board.id), supplyXr(board)) : undefined;
     const zs = typedMin ? { r: (typedMin.r * C_MIN) / C_MAX, x: (typedMin.x * C_MIN) / C_MAX } : generatorMinSource(project, board)?.z ?? level.z;
     const cable = supplyIncomerFeeder(board);
     return { z: cable ? add(zs, minCableImpedance(project, cable, undefined)) : zs };
@@ -45,7 +46,7 @@ function pathOf(project: Project, board: Board, seen: Set<string>): { z: Impedan
   if (up.missing) return up;
   const incomer = feedersOn(project, board.upstreamId).find((f) => f.feedsBoardId === board.id);
   if (!incomer) return { z: up.z, missing: `no incomer feeder from ${board.upstreamId} to ${board.id}` };
-  return { z: add(up.z, minCableImpedance(project, incomer)) };
+  return { z: add(referredZ(project, up.z, board.upstreamId, board.id), minCableImpedance(project, incomer)) };
 }
 
 /** Minimum three-phase fault current (kA) for a phase impedance: c min · U ÷ (√3 · |Z|). */
@@ -57,5 +58,5 @@ export const minFaultKa = (z: Impedance, voltageV: number): number => {
 /** Minimum three-phase fault current (kA) at a board's busbar; undefined when there is no result (see minImpedanceToBoard). */
 export function minFaultAtBoardKa(project: Project, boardId: string): number | undefined {
   const p = minImpedanceToBoard(project, boardId);
-  return p.missing ? undefined : minFaultKa(p.z, project.voltageV);
+  return p.missing ? undefined : minFaultKa(p.z, boardVoltageV(project, boardId));
 }

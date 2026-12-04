@@ -1,4 +1,5 @@
 import { C_MAX, C_MV, DEFAULT_GRID_XR, cableImpedance, gridFaultMva, gridSourceOf, impedanceToBoard, runsOf } from './electrical';
+import { boardVoltageV } from './boardVoltage';
 import { rmuRecord, rmuSource } from './hvSupply';
 import { txTag } from '../model/transformers';
 import { feederFamily } from './cableFamily';
@@ -6,7 +7,7 @@ import { earthFaultAtA } from './earthing';
 import { minCableImpedance, minFaultKa, minImpedanceToBoard } from './minFault';
 import { boardOf, feedersOn } from './network';
 import { scFaultPointResult, scNeedsSolver } from './scFromSld';
-import { baseMvaOf, lvBase, peakFactor, puBase, toPu, type PuValue } from './perUnit';
+import { baseMvaOf, lvBaseAt, peakFactor, puBase, toPu, type PuValue } from './perUnit';
 import type { FaultPoint, Feeder, GridSource, Project } from '../types';
 
 // Fault points: places the engineer marks on the SLD (a busbar, or a point along a cable) to get the fault there
@@ -72,7 +73,6 @@ export function faultPointResult(project: Project, point: FaultPoint): FaultPoin
   if (point.rmuName || point.txBoardId) return mvFaultPointResult(project, point);
   // A short circuit study with an in-line transformer or a board at another voltage: the sketch solver reads the whole network.
   if (scNeedsSolver(project)) return scFaultPointResult(project, point);
-  const base = lvBase(project);
   const f = point.feederId ? project.feeders.find((x) => x.id === point.feederId) : undefined;
   const boardId = f ? f.boardId : point.boardId;
   const board = boardId ? boardOf(project, boardId) : undefined;
@@ -88,7 +88,7 @@ export function faultPointResult(project: Project, point: FaultPoint): FaultPoin
     const loop = (f.cores >= 3 ? 1 : 2) * fraction; // a 2-core circuit: the fault returns in the neutral
     z = { r: z.r + zc.r * loop, x: z.x + zc.x * loop };
   }
-  const pu = toPu(z, base);
+  const base = lvBaseAt(project, board.id), pu = toPu(z, base);
   const ikKa = pu.z > 0 ? (C_MAX * base.ika) / pu.z : NaN;
   const kappa = peakFactor(pu.r, pu.x);
   const earthA = earthFaultAtA(project, board.id, f, fraction);
@@ -96,7 +96,7 @@ export function faultPointResult(project: Project, point: FaultPoint): FaultPoin
   let ikMinKa: number | undefined;
   if (!minPath.missing) {
     const zc = f ? minCableImpedance(project, f) : { r: 0, x: 0 }, loop = f ? (f.cores >= 3 ? 1 : 2) * fraction : 0;
-    ikMinKa = minFaultKa({ r: minPath.z.r + zc.r * loop, x: minPath.z.x + zc.x * loop }, project.voltageV);
+    ikMinKa = minFaultKa({ r: minPath.z.r + zc.r * loop, x: minPath.z.x + zc.x * loop }, boardVoltageV(project, board.id));
   }
   // The device that clears it: the circuit's breaker (it sees the fault at its own terminals at most), or the weakest on the board.
   const icus = (f ? [f] : feedersOn(project, board.id)).map((x) => x.breakerIcuKa).filter((v) => v > 0);

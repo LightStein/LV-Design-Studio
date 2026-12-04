@@ -1,7 +1,8 @@
+import { boardVoltageV } from './boardVoltage';
 import { boardOf, feedersOn, withNetwork } from './network';
 import { cpcOf, defaultCpcMm2, getCable, resolveCable } from './cableTable';
 import { feederFamily, kCpcOf } from './cableFamily';
-import { DEFAULT_TRANSFORMER_XR, generatorMinSource, standbyMinSource, gridImpedanceMin, gridSourceOf, rOperatingOhmPerKm, runsOf, sourceRatingHint, supplyImpedance, supplySourceLevel, transformerImpedance, zMagnitude, type Impedance, type Status } from './electrical';
+import { DEFAULT_TRANSFORMER_XR, generatorMinSource, standbyMinSource, gridImpedanceMin, gridSourceOf, rOperatingOhmPerKm, referredZ, runsOf, sourceRatingHint, supplyImpedance, supplySourceLevel, transformerImpedance, zMagnitude, type Impedance, type Status } from './electrical';
 import { elcbGroups, hasNoRcd, isScheduleCircuit, rcbosOf } from './loadSchedule';
 import { lvSupplied, supplyFaultKa, supplyIncomerFeeder, supplyXr, type Board, type BreakerType, type Feeder, type Project } from '../types';
 import { fmtFixed } from '../util/format';
@@ -64,9 +65,9 @@ export interface DisconnectionBasis {
  * distribution circuits and other final circuits. Unknown purpose is treated as socket-outlets (stricter).
  * The project rule strictFinalDisconnection (0.4 s for every final circuit to 63 A) is a disclosed override.
  * TT systems and other U0 bands are not modelled. */
-export function disconnectionBasis(f: Feeder, project?: Pick<Project, 'voltageV' | 'strictFinalDisconnection'>): DisconnectionBasis {
+export function disconnectionBasis(f: Feeder, project?: Pick<Project, 'voltageV' | 'strictFinalDisconnection'> & Partial<Pick<Project, 'boards'>>): DisconnectionBasis {
   const purpose = circuitPurposeOf(f);
-  const u0 = project ? project.voltageV / SQRT3 : 230;
+  const u0 = project ? boardVoltageV(project, f.boardId) / SQRT3 : 230;
   const supported = u0 > 120 && u0 <= 250;
   const where = `TN, U0 ${u0.toFixed(0)} V`;
   if (f.feedsBoardId) return { requiredS: 5, purpose, supported, basis: `Distribution circuit: 5 s (${where})` };
@@ -77,7 +78,7 @@ export function disconnectionBasis(f: Feeder, project?: Pick<Project, 'voltageV'
   return { requiredS, purpose, supported, basis: `Final circuit ${label}, ${f.breakerRatingA} A ${f.breakerRatingA <= limit ? '≤' : '>'} ${limit} A: ${requiredS} s (${where})${supported ? '' : ' — outside the supported 230 V band, not verified'}` };
 }
 
-export function requiredDisconnectionS(f: Feeder, project?: Pick<Project, 'voltageV' | 'strictFinalDisconnection'>): number {
+export function requiredDisconnectionS(f: Feeder, project?: Pick<Project, 'voltageV' | 'strictFinalDisconnection'> & Partial<Pick<Project, 'boards'>>): number {
   return disconnectionBasis(f, project).requiredS;
 }
 
@@ -107,7 +108,7 @@ function supplyEarthLoop(project: Project, board: Board): { z: Impedance; missin
   const gen = generatorMinSource(project, board);
   const from = inverter || !gen ? `the inverter fault current at ${board.id}` : `the generator's ${gen.text} at ${board.id}${gen.assumed ? ' (assumed: type X′d, the sustained fault current or the minimum fault level)' : ''}`;
   const base = ze !== undefined ? { z: { r: ze, x: 0 } } : ka || kaMin
-    ? { z: supplyImpedance(kaMin ?? ka!, project.voltageV, supplyXr(board)), estimated: `Ze estimated from the supply ${kaMin ? 'minimum ' : ''}fault level at ${board.id}` }
+    ? { z: supplyImpedance(kaMin ?? ka!, boardVoltageV(project, board.id), supplyXr(board)), estimated: `Ze estimated from the supply ${kaMin ? 'minimum ' : ''}fault level at ${board.id}` }
     : level.basis === 'calculated'
       ? { z: gen?.z ?? level.z, estimated: `Ze estimated from ${from}`, ...(gen?.assumed ? { subTransient: true } : {}) }
       : undefined;
@@ -136,14 +137,14 @@ export function earthLoopPath(project: Project, boardId: string, seen = new Set<
     if (!board.sourceKva || !board.sourceImpedancePct) {
       const ka = supplyFaultKa(board);
       if (lvSupplied(board)) return supplyEarthLoop(project, board);
-      if (ka) return { z: supplyImpedance(ka, project.voltageV), estimated: `Ze estimated from the supply fault level at ${board.id}` };
+      if (ka) return { z: supplyImpedance(ka, boardVoltageV(project, board.id)), estimated: `Ze estimated from the supply fault level at ${board.id}` };
       return { z: { r: 0, x: 0 }, missing: `no source data at ${board.id} (transformer kVA and impedance %, or the supply fault level)` };
     }
-    const zt = transformerImpedance(board.sourceKva, board.sourceImpedancePct, project.voltageV, board.sourceXr ?? DEFAULT_TRANSFORMER_XR);
+    const zt = transformerImpedance(board.sourceKva, board.sourceImpedancePct, boardVoltageV(project, board.id), board.sourceXr ?? DEFAULT_TRANSFORMER_XR);
     // MV network: in the positive and negative sequence only (the Dyn transformer blocks its zero
     // sequence), so it adds 2/3 of its impedance to the loop (2 Z1 + Z0) ÷ 3. A minimum case: on the MV minimum
     // fault level when given.
-    const zq = gridImpedanceMin(gridSourceOf(project, board), project.voltageV);
+    const zq = gridImpedanceMin(gridSourceOf(project, board), boardVoltageV(project, board.id));
     return { z: zq ? { r: zt.r + (2 / 3) * zq.r, x: zt.x + (2 / 3) * zq.x } : zt };
   }
   const up = earthLoopPath(project, board.upstreamId, seen);
@@ -151,7 +152,8 @@ export function earthLoopPath(project: Project, boardId: string, seen = new Set<
   const est = up.estimated ? { estimated: up.estimated, ...(up.subTransient ? { subTransient: true } : {}) } : {};
   if (!incomer) return { z: up.z, missing: up.missing ?? `no incomer feeder from ${board.upstreamId} to ${board.id}`, ...est };
   const c = cableLoop(project, incomer);
-  return { z: { r: up.z.r + c.r, x: up.z.x + c.x }, ...(up.missing ? { missing: up.missing } : {}), ...est };
+  const upZ = referredZ(project, up.z, board.upstreamId!, board.id);
+  return { z: { r: upZ.r + c.r, x: upZ.x + c.x }, ...(up.missing ? { missing: up.missing } : {}), ...est };
 }
 
 /** The loop impedance at a board with its standby set running alone (no supply): the set's X′d at the board that
@@ -164,8 +166,9 @@ export function standbyLoopPath(project: Project, boardId: string, seen = new Se
   const own = standbyMinSource(project, board);
   if (own) return own;
   if (!board.upstreamId) return undefined;
-  const up = standbyLoopPath(project, board.upstreamId, seen);
-  if (!up) return undefined;
+  const upLoop = standbyLoopPath(project, board.upstreamId, seen);
+  if (!upLoop) return undefined;
+  const up = { ...upLoop, z: referredZ(project, upLoop.z, board.upstreamId, board.id) };
   const incomer = feedersOn(project, board.upstreamId).find((f) => f.feedsBoardId === board.id);
   if (!incomer) return { ...up, missing: up.missing ?? `no incomer feeder from ${board.upstreamId} to ${board.id}` };
   const c = cableLoop(project, incomer);
@@ -185,7 +188,7 @@ export function earthFaultAtA(project: Project, boardId: string, f?: Feeder, fra
   if (path.missing) return undefined;
   const c = f ? cableLoop(project, f) : { r: 0, x: 0 };
   const zs = Math.hypot(path.z.r + c.r * fraction, path.z.x + c.x * fraction);
-  return zs > 0 ? (C_MIN * project.voltageV) / SQRT3 / zs : undefined;
+  return zs > 0 ? (C_MIN * boardVoltageV(project, boardId)) / SQRT3 / zs : undefined;
 }
 
 export interface EarthingResult {
@@ -233,7 +236,7 @@ export interface EarthingResult {
 }
 
 export function evaluateEarthing(project: Project, f: Feeder, standby?: ReturnType<typeof standbyLoopPath>): EarthingResult {
-  const u0 = project.voltageV / SQRT3;
+  const u0 = boardVoltageV(project, f.boardId) / SQRT3;
   // On the standby set alone the loop is the set's (X′d typed or assumed), not the supply's.
   const { z: ze, missing: sourceMissing, estimated: sourceEstimated, subTransient } = standby
     ? { z: standby.z, missing: standby.missing, estimated: undefined, subTransient: standby.assumed }

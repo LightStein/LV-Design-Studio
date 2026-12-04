@@ -1,4 +1,5 @@
 import type { Board, GridSource, Project, Rmu } from '../types';
+import { boardVoltageV } from './boardVoltage';
 import { transformerPrimaryKv } from './transformerVoltage';
 import { C_MV, C_MV_MIN, DEFAULT_GRID_XR, gridFaultMva, gridFaultMvaMin, gridSourceOf, type Status } from './electrical';
 
@@ -121,7 +122,7 @@ export function gridKv(project: Project, board: Board): string {
 /** A transformer's voltage ratio as the SLD and its schedule write it, e.g. "22 / 0.415 kV" (the BOQ's "22/0.415 kV"
  * with `sep` "/"): its grid source's voltage over the project's. */
 export const txRatio = (project: Project, board: Board, sep = ' / '): string =>
-  `${txKv(project, board)}${sep}${(project.voltageV / 1000).toFixed(3)} kV`;
+  `${txKv(project, board)}${sep}${(boardVoltageV(project, board.id) / 1000).toFixed(3)} kV`;
 
 /** The RMU's ratings as one line (the SLD tooltip and the Transformers card). */
 export function rmuRatings(project: Project, name: string): string {

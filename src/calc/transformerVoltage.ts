@@ -1,4 +1,5 @@
 import type { Board, Project } from '../types';
+import { boardVoltageV } from './boardVoltage';
 import { gridSourceOf } from './electrical';
 
 /** Transformer voltages, tap and the usual pick-list values (the board form and Project settings suggest them). */
@@ -24,5 +25,5 @@ export function tapBoostPct(board: Board): number {
 
 /** 'step-down' when the primary voltage is above the secondary (the project's LV voltage), 'step-up' when below. */
 export function transformerKind(project: Project, board: Board): 'step-down' | 'step-up' {
-  return transformerPrimaryKv(project, board) * 1000 >= project.voltageV ? 'step-down' : 'step-up';
+  return transformerPrimaryKv(project, board) * 1000 >= boardVoltageV(project, board.id) ? 'step-down' : 'step-up';
 }

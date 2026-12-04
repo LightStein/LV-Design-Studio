@@ -1,4 +1,5 @@
 import type { Feeder, Project } from '../types';
+import { boardVoltageV } from './boardVoltage';
 import { boardPhasePQ } from './loadSchedule';
 import { subtree } from './pfc';
 import type { Status } from './electrical';
@@ -34,7 +35,7 @@ const ANGLE = { R: 0, Y: (-2 * Math.PI) / 3, B: (2 * Math.PI) / 3 } as const;
 
 export function phaseBalance(project: Project, boardId: string): PhaseBalance {
   const pq = boardPhasePQ(project, boardId);
-  const u0 = project.voltageV / Math.sqrt(3);
+  const u0 = boardVoltageV(project, boardId) / Math.sqrt(3);
   const phases = ['R', 'Y', 'B'] as const;
   const currentA = { R: 0, Y: 0, B: 0 }, kw = { R: 0, Y: 0, B: 0 };
   let nx = 0, ny = 0;

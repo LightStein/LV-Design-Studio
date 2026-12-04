@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.360', date: '2026-12-04',
+    items: [
+      { title: 'Boards at their own voltage', text: 'A board with its own voltage now uses it for its currents, voltage drop, earth loop and fault levels; projects with one voltage give the same results as before.' }
+    ]
+  },
+  {
     version: '2.358', date: '2026-12-03',
     items: [
       { title: 'In-line transformer in a short circuit study', text: 'Drop an In-line transformer on the cable to a board: the board below takes its secondary voltage, and the fault table, marks and board labels read the whole network at each voltage level.' },
