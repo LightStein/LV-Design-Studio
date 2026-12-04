@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
 import type Ribbon from './components/Ribbon';
+import { dragTo } from './components/detached/dragTestHelpers';
 
 /** The real App with an SLD tab in a window of its own (an iframe stands in for the window): the tab moves out, the
  * selection stays one, the notice shows when the tab is chosen here, and Put back returns it. Only the ribbon is replaced. */
@@ -65,6 +66,22 @@ afterEach(() => {
 });
 
 describe('An SLD tab in its own window', () => {
+  it('a tab dragged out of the window opens its window at the release point; dragged back over the main row it returns; a drop elsewhere does nothing', async () => {
+    await openSld();
+    await act(async () => dragTo(tab('Riser'), [300, 20], [250, 20], [-500, 200]));
+    await until('the other window', () => !!other.document.querySelector('.dtw-root .sld-tabs'));
+    expect(window.open).toHaveBeenCalledWith('', 'lvds-detached-sld', 'width=1280,height=820,left=-540,top=180');
+    expect(tabs(other.document).map((b) => b.textContent)).toEqual(['Riser']);
+    expect(tab('Riser').querySelector('svg[aria-label="Open in its own window"]')).not.toBeNull();
+    (host.querySelector('.sld-tabs') as HTMLElement).getBoundingClientRect = () => ({ left: 0, top: 0, right: 800, bottom: 30 }) as DOMRect;
+    await act(async () => dragTo(tab('Riser', other.document), [300, 20], [300, 300]));
+    expect(other.document.querySelector('.dtw-root')).not.toBeNull();
+    await act(async () => dragTo(tab('Riser', other.document), [300, 20], [200, 100], [200, 15]));
+    await until('the tab back', () => tab('Riser').getAttribute('aria-selected') === 'true');
+    expect(other.document.querySelector('.dtw-root')).toBeNull();
+    expect(tab('Riser').querySelector('svg')).toBeNull();
+  });
+
   it('moves out with the button: the window holds that tab with the command bar and the equipment strip, this window keeps the rest', async () => {
     await openSld();
     expect(tab('System diagram').getAttribute('aria-selected')).toBe('true');

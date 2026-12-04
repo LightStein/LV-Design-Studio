@@ -38,10 +38,12 @@ export function savePlace(kind: DetachedKind, place: WindowPlace, storage: Pick<
   try { storage.setItem(KEY, JSON.stringify({ ...readAll(storage), [kind]: p })); } catch { /* storage full or blocked: the place is just not remembered */ }
 }
 
-/** The window.open features string: the saved place if any, else 1280 x 820 just below and right of the opener. */
-export function featuresFor(kind: DetachedKind, opener: Pick<Window, 'screenX' | 'screenY'> = window, storage?: Pick<Storage, 'getItem'>): string {
+/** The window.open features string: the saved place if any, else 1280 x 820 just below and right of the opener. `at`
+ * (a tab dragged out) puts the top-left there instead; the remembered size is kept. */
+export function featuresFor(kind: DetachedKind, opener: Pick<Window, 'screenX' | 'screenY'> = window, storage?: Pick<Storage, 'getItem'>, at?: { x: number; y: number }): string {
   const p = loadPlace(kind, storage);
-  return p ? `width=${p.w},height=${p.h},left=${p.x},top=${p.y}` : `width=1280,height=820,left=${opener.screenX + 40},top=${opener.screenY + 40}`;
+  const x = at ? Math.round(at.x) : p ? p.x : opener.screenX + 40, y = at ? Math.round(at.y) : p ? p.y : opener.screenY + 40;
+  return `width=${p ? p.w : 1280},height=${p ? p.h : 820},left=${x},top=${y}`;
 }
 
 const isDesktop = () => typeof window !== 'undefined' && !!(window as unknown as { lvds?: unknown }).lvds;

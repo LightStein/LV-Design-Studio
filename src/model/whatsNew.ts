@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.359', date: '2026-12-04',
+    items: [
+      { title: 'Drag a tab out to its own window', text: 'Drag a drawing tab in Design CAD, or an SLD tab, out of the window to give it a window of its own. Drag it back onto the tab row of the main window to put it back.' }
+    ]
+  },
+  {
     version: '2.358', date: '2026-12-03',
     items: [
       { title: 'In-line transformer in a short circuit study', text: 'Drop an In-line transformer on the cable to a board: the board below takes its secondary voltage, and the fault table, marks and board labels read the whole network at each voltage level.' },
