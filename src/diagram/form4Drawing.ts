@@ -5,8 +5,8 @@ import { stackSections, type Form4Counts, type Form4Result } from '../calc/form4
 import { toDxf, type DxfPrimitive } from '../docs/dxf';
 import { escapeHtmlAttr } from '../util/escape';
 
-/** Layer → CAD colour index (ACI). */
-export const FORM4_LAYERS: Record<string, number> = { 'F4-OUTLINE': 7, 'F4-DEVICE': 3, 'F4-CHAMBER': 8, 'F4-DIM': 4, 'F4-TEXT': 7 };
+/** Layer → CAD colour index (ACI), high contrast on light and dark CAD backgrounds. */
+export const FORM4_LAYERS: Record<string, number> = { 'F4-OUTLINE': 7, 'F4-DEVICE': 7, 'F4-CHAMBER': 252, 'F4-DIM': 5, 'F4-TEXT': 7 };
 
 const T = 60; // general text height, mm
 const GAP = 600; // front view (plinth bottom, y = 0) to the plan's back edge

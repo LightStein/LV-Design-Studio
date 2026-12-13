@@ -30,13 +30,13 @@ export const dxfBlockName = (name: string) => (transliterateCyrillic(name).toUpp
 /** Registered application name of the extended data that carries equipment tags. */
 export const DXF_APP = 'LVDS';
 
-/** Layer → CAD colour index (ACI). */
+/** Layer → CAD colour index (ACI), chosen for high contrast on both light and dark CAD backgrounds. */
 export const DXF_LAYERS: Record<string, number> = {
   BUSBAR: 1, // red
-  CABLE: 7, // white / black
-  SYMBOL: 3, // green
+  CABLE: 7, // black on light / white on dark
+  SYMBOL: 7, // black on light / white on dark (replaces bright green)
   TEXT: 7,
-  RESULT: 4, // cyan
+  RESULT: 5, // deep blue (replaces bright cyan)
   PANEL: 8, // grey: the dashed frame round a panel
   FRAME: 7,
   TITLE: 7

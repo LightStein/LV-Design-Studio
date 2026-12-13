@@ -14,8 +14,9 @@ import { MARKUP_LAYERS, markupDxf } from '../model/sheetMarkup';
 
 /** Paper-sized, editable R12 drawings. Overflow is placed on additional
  * sheets, never discarded or drawn across the diagram. */
+/** Layer → CAD colour index (ACI), high contrast on both light and dark AutoCAD backgrounds. */
 export const SHEET_LAYERS: Record<string, number> = {
-  'E-FRAME': 7, 'E-TITLE': 7, 'E-LEGEND': 8, 'E-NOTES': 7, 'E-SYMBOL': 3, 'E-CABLE': 7, 'E-BUSBAR': 1, 'E-TEXT': 7, 'E-RESULT': 4, 'E-PANEL': 8, ...MARKUP_LAYERS
+  'E-FRAME': 7, 'E-TITLE': 7, 'E-LEGEND': 7, 'E-NOTES': 7, 'E-SYMBOL': 7, 'E-CABLE': 7, 'E-BUSBAR': 1, 'E-TEXT': 7, 'E-RESULT': 5, 'E-PANEL': 8, ...MARKUP_LAYERS
 };
 /** The PDF's title block font sizes (src/docs/sldSheet.ts, titleBlockFragment) in CSS px, and the mm of one px. */
 const PX_MM = 25.4 / 96, TB_LABEL_PX = 6.5, TB_VALUE_PX = 9.5, TITLE_VALUE_PX = 13, REV_HEAD_PX = 7;
