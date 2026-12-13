@@ -1747,12 +1747,12 @@ export default function App() {
   // The SLD page's command bar and the tab it shows, drawn in this window or in the window of a tab that moved out.
   const sldBar = (mode: DiagramMode, board: Board) => (
     <div className="sld-bar" data-doc-id="sld-command-bar">
-      <MenuButton label="+ Add" title="Add a feeder, a board, or paste a copied board">
+      <MenuButton label={`+ ${tr('Add')}`} title="Add a feeder, a board, or paste a copied board">
         {(close) => (
           <>
-            <button onClick={() => { close(); openAddFeeder({}); }}>Feeder on {board.id}</button>
-            <button onClick={() => { close(); setShowBoardForm(true); }}>Board</button>
-            {copiedBoard && project.boards.some((b) => b.id === copiedBoard) && <button onClick={() => { close(); setPasteTarget(board.id); }}>Paste {copiedBoard} on {board.id} (⌘V)</button>}
+            <button onClick={() => { close(); openAddFeeder({}); }}>{tr('Feeder on')} {board.id}</button>
+            <button onClick={() => { close(); setShowBoardForm(true); }}>{tr('Board')}</button>
+            {copiedBoard && project.boards.some((b) => b.id === copiedBoard) && <button onClick={() => { close(); setPasteTarget(board.id); }}>{tr('Paste')} {copiedBoard} → {board.id} (⌘V)</button>}
           </>
         )}
       </MenuButton>
@@ -1760,8 +1760,8 @@ export default function App() {
         <MenuButton label={selectedFeeder.id} title={`${selectedFeeder.id}: edit, save as preset`}>
           {(close) => (
             <>
-              <button onClick={() => { close(); setShowFeederForm('edit'); }}>Edit {selectedFeeder.id}…</button>
-              <button onClick={() => { close(); saveAsPreset(selectedFeeder); }} title="Save this way (breaker, RCD, meter, isolator and its load or sub-board) as a preset to drag onto any busbar">Save as preset</button>
+              <button onClick={() => { close(); setShowFeederForm('edit'); }}>{tr('Edit')} {selectedFeeder.id}…</button>
+              <button onClick={() => { close(); saveAsPreset(selectedFeeder); }} title="Save this way (breaker, RCD, meter, isolator and its load or sub-board) as a preset to drag onto any busbar">{tr('Save as preset')}</button>
             </>
           )}
         </MenuButton>
@@ -2011,7 +2011,7 @@ export default function App() {
               <section className="stage">
                 <div className="stage-head">
                   <SldTabs mode={diagramMode} onMode={setDiagramMode} boardId={board.id} mod={MOD} out={sldWin?.mode ?? null} onDetach={detachSld} onDock={putSldBack}>
-                    <MenuButton open={sheetsMenu} onOpen={setSheetsMenu} label={<><Files size={14} strokeWidth={1.8} aria-hidden />Sheets</>}
+                    <MenuButton open={sheetsMenu} onOpen={setSheetsMenu} label={<><Files size={14} strokeWidth={1.8} aria-hidden />{tr('Sheets')}</>}
                       title={`Sheets of this diagram and the sheet set, in Design CAD → Sheets (${MOD}5). Paper, scale and pens: Page setups there`}>
                       {(close) => (
                         <SldSheetsMenu project={project} mode={diagramMode} boardId={board.id} close={close}
@@ -2035,7 +2035,7 @@ export default function App() {
               </section>
               <section className={`res-drawer${resTabEff ? ' open' : ''}`} data-doc-id="sld-results">
                 <div className="rd-tabs" role="tablist" aria-label="Results">
-                  {([['summary', 'System summary'], ['buses', 'Bus voltages & loading'], ['feeders', `Feeders on ${board.id}`], ...(scStudy ? [['faults', 'Fault points'] as const] : [])] as const).map(([k, label]) => (
+                  {([['summary', tr('System summary')], ['buses', tr('Bus voltages & loading')], ['feeders', `${tr('Feeders on')} ${board.id}`], ...(scStudy ? [['faults', tr('Fault points')] as const] : [])] as const).map(([k, label]) => (
                     <button key={k} role="tab" aria-selected={resTabEff === k} className={resTabEff === k ? 'on' : ''}
                       onClick={() => setResTab((t) => { const v = t === k ? null : k; try { localStorage.setItem('lvds.resTab', v ?? ''); } catch { /* ignore */ } return v; })}>{label}</button>
                   ))}
@@ -2043,14 +2043,14 @@ export default function App() {
                   {(() => {
                     const bad = allResults.filter((r) => r.status === 'bad'), warn = allResults.filter((r) => r.status === 'warn');
                     const next = showNextCircuit;
-                    const at = (list: typeof bad) => { const i = list.findIndex((r) => panel === 'feeder' && r.feeder.id === selected); return i < 0 ? '' : ` · ${i + 1} of ${list.length}`; };
+                    const at = (list: typeof bad) => { const i = list.findIndex((r) => panel === 'feeder' && r.feeder.id === selected); return i < 0 ? '' : ` · ${i + 1} / ${list.length}`; };
                     return <>
-                      {bad.length > 0 && <button className="rd-chip bad" onClick={() => next(bad)} title="Show the next failing circuit on the drawing">{bad.length} fail{at(bad)} ›</button>}
-                      {warn.length > 0 && <button className="rd-chip warn" onClick={() => next(warn)} title="Show the next circuit to check on the drawing">{warn.length} to check{at(warn)} ›</button>}
-                      {!bad.length && !warn.length && <span className="rd-chip">all within limits</span>}
+                      {bad.length > 0 && <button className="rd-chip bad" onClick={() => next(bad)} title="Show the next failing circuit on the drawing">{bad.length} {tr('fail')}{at(bad)} ›</button>}
+                      {warn.length > 0 && <button className="rd-chip warn" onClick={() => next(warn)} title="Show the next circuit to check on the drawing">{warn.length} {tr('to check')}{at(warn)} ›</button>}
+                      {!bad.length && !warn.length && <span className="rd-chip">{tr('all within limits')}</span>}
                     </>;
                   })()}
-                  {resTabEff && <button className="icon-btn" title="Close" aria-label="Close the results" onClick={() => { setResTab(null); try { localStorage.setItem('lvds.resTab', ''); } catch { /* ignore */ } }}><X size={14} aria-hidden /></button>}
+                  {resTabEff && <button className="icon-btn" title={tr('Close')} aria-label="Close the results" onClick={() => { setResTab(null); try { localStorage.setItem('lvds.resTab', ''); } catch { /* ignore */ } }}><X size={14} aria-hidden /></button>}
                 </div>
                 {resTabEff && (
                   <div className="rd-body">
@@ -2074,7 +2074,7 @@ export default function App() {
             </ErrorBoundary>
             </main>
 
-            <InspectorPanel label={panel === 'board' ? 'Board properties' : 'Circuit results'} showRequest={inspectorShown}>
+            <InspectorPanel label={panel === 'board' ? tr('Board properties') : tr('Circuit results')} showRequest={inspectorShown}>
               {panel === 'board' ? (
                 <BoardPanel project={calcProject.boards.some((b) => b.id === board.id) ? calcProject : project} board={board} results={allResults} onChange={updateBoard} onSelectFeeder={selectFeeder} tab={boardTab} onTab={setBoardTab} onEnclosure={() => setView('enclosure')} main={mainOfSelected()} />
               ) : (
@@ -2251,7 +2251,7 @@ export default function App() {
             )}
             {view === 'boq' && (
               <>
-                <section className="stage"><h3>Bill of quantities — whole project</h3></section>
+                <section className="stage"><h3>{tr('Bill of quantities — whole project')}</h3></section>
                 <BomView command={bomCmd} project={project} results={allResults} me={prefs.profile.name ? initialsOf(prefs.profile.name) : ''} onChange={(p) => setProject(p, { step: true })} onStatus={setStatus} />
               </>
             )}
@@ -2262,21 +2262,21 @@ export default function App() {
       </div>
 
       {!home && <div className="foot">
-        <span>Base: {project.voltageV} V, 3-phase, {project.frequencyHz} Hz</span>
-        <span>Ambient: {project.ambientC} °C</span>
-        <span>Vd limit: {project.vdLimitPct}%</span>
+        <span>{tr('Base')}: {project.voltageV} V, {tr('3-phase')}, {project.frequencyHz} Hz</span>
+        <span>{tr('Ambient')}: {project.ambientC} °C</span>
+        <span>{tr('Vd limit')}: {project.vdLimitPct}%</span>
         <span className="sp" />
         <span className={`calc-state ${staleKeys.length ? 'warn' : 'ok'}`} title={staleKeys.length ? `Out of date: ${stale.join(', ')}` : undefined}>
           {staleKeys.length ? <TriangleAlert size={13} aria-hidden /> : <CircleCheck size={13} aria-hidden />}
-          {staleKeys.length ? `${staleKeys.length} stud${staleKeys.length === 1 ? 'y' : 'ies'} out of date` : `Calculations up to date${run && !MANUAL_CAPTURE ? ` (${fmtTime(run.at)})` : ''}`}
+          {staleKeys.length ? `${staleKeys.length} ${tr('studies out of date')}` : `${tr('Calculations up to date')}${run && !MANUAL_CAPTURE ? ` (${fmtTime(run.at)})` : ''}`}
         </span>
-        <button className={`chip run-chip${staleKeys.length ? ' stale' : ''}`} onClick={runNow} title="Run the network studies (F5)">
-          <Play size={12} aria-hidden /> Run (F5)
+        <button className={`chip run-chip${staleKeys.length ? ' stale' : ''}`} onClick={runNow} title={tr('Run the network studies (F5)')}>
+          <Play size={12} aria-hidden /> {tr('Run (F5)')}
         </button>
-        <button className="chip" onClick={() => setProject({ ...project, calc: { ...project.calc, autoRun: !autoRun } })} title="Run the studies on every change (small projects)">
-          Auto-run: {autoRun ? 'on' : 'off'}
+        <button className="chip" onClick={() => setProject({ ...project, calc: { ...project.calc, autoRun: !autoRun } })} title={tr('Run the studies on every change (small projects)')}>
+          {tr('Auto-run')}: {autoRun ? tr('on') : tr('off')}
         </button>
-        <span>{hasBridge ? `Projects folder: ${projectsFolder}` : 'Web version — projects are saved in this browser'}</span>
+        <span>{hasBridge ? `${tr('Projects folder')}: ${projectsFolder}` : tr('Web version — projects are saved in this browser')}</span>
       </div>}
 
       {showFeederForm && board && (

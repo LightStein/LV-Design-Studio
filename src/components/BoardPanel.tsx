@@ -9,6 +9,7 @@ import { supplyPoint } from '../diagram/supplyPoint';
 import { fedFromOfBoard, suppliedFromText } from '../model/supplyEdit';
 import { roleOf } from '../model/emergency';
 import { txt } from '../util/format';
+import { useT } from '../i18n';
 
 export type BoardTab = 'general' | 'supply' | 'electrical' | 'protection' | 'location';
 type Tab = BoardTab;
@@ -47,6 +48,7 @@ export default function BoardPanel({
   tab?: Tab;
   onTab?: (t: Tab) => void;
 }) {
+  const tr = useT();
   const [localTab, setLocalTab] = useState<Tab>('general');
   const [headHeld, setHeadHeld] = useState<string>(); // the head's transformer fields stay while its rating is blank
   const tab = tabProp ?? localTab;
@@ -73,12 +75,12 @@ export default function BoardPanel({
       <div className="pn">
         <h3>
           {board.id}
-          {!sc && s.loadingStatus && <span className={`pill ${s.loadingStatus}`}>{s.loadingStatus === 'ok' ? 'In service' : statusLabel[s.loadingStatus]}</span>}
+          {!sc && s.loadingStatus && <span className={`pill ${s.loadingStatus}`}>{s.loadingStatus === 'ok' ? tr('In service') : tr(statusLabel[s.loadingStatus])}</span>}
         </h3>
         <div className="tabs ptabs" role="tablist">
           {tabs.map(([t, label]) => (
             <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>
-              {label}
+              {tr(label)}
             </button>
           ))}
         </div>
@@ -86,41 +88,41 @@ export default function BoardPanel({
         {tab === 'general' && <BoardFields board={board} onChange={onChange} section="general" groups={sc ? ['board'] : ['board', 'sld']} shortCircuit={sc} />}
         {tab === 'location' && <BoardFields board={board} onChange={onChange} section="general" building={project.building} earthing={project.earthingPlan} groups={['location']} />}
         {tab === 'general' && !sc && ['DB', 'EDB'].includes(roleOf(project, board)) && (
-          <p className="m enc-link">Enclosure: {board.enclosure ? <b>{board.enclosure.range} {board.enclosure.config.ref}{board.enclosure.dims ? ` · H${board.enclosure.dims.h} × W${board.enclosure.dims.w} × D${board.enclosure.dims.d} mm` : ''}</b> : board.form4 ? <b>Form-4 · {form4SizeText(board.form4.dims)}</b> : 'not sized'}
+          <p className="m enc-link">{tr('Enclosure')}: {board.enclosure ? <b>{board.enclosure.range} {board.enclosure.config.ref}{board.enclosure.dims ? ` · H${board.enclosure.dims.h} × W${board.enclosure.dims.w} × D${board.enclosure.dims.d} mm` : ''}</b> : board.form4 ? <b>Form-4 · {form4SizeText(board.form4.dims)}</b> : tr('not sized')}
             {board.enclosure && <span> ({board.enclosure.supplier} rev. {board.enclosure.revision}{board.enclosure.confirmNeeded ? ', supplier to confirm' : ''})</span>}
-            {onEnclosure && <> <button className="chip" onClick={onEnclosure}>Enclosure sizing…</button></>}</p>
+            {onEnclosure && <> <button className="chip" onClick={onEnclosure}>{tr('Enclosure sizing…')}</button></>}</p>
         )}
 
         {tab === 'supply' && (
           <>
             <p className="supply-chain">
-              <span>{head && headMode !== 'transformer' ? supplyPoint(project, head, false)?.title ?? 'Supply not set' : head?.sourceKva ? `Transformer · ${head.sourceKva} kVA` : 'Transformer'}</span>
+              <span>{head && headMode !== 'transformer' ? supplyPoint(project, head, false)?.title ?? tr('Supply not set') : head?.sourceKva ? `${tr('Transformer')} · ${head.sourceKva} kVA` : tr('Transformer')}</span>
               {chain.map((b) => <span key={b.id}><i aria-hidden="true">→</i><b className={b.id === board.id ? 'on' : ''}>{b.id}</b></span>)}
             </p>
             {head ? (
               isMain ? <SupplyFields project={project} board={board} onChange={onChange} shortCircuit={sc} />
               : headMode === 'transformer' ? (
                 <>
-                  <h4>Transformer (supplies {head.id})</h4>
-                  {!head.sourceKva && <p className="m warn">No transformer rating yet — enter it below.</p>}
+                  <h4>{tr('Transformer')} ({head.id})</h4>
+                  {!head.sourceKva && <p className="m warn">{tr('No transformer rating yet — enter it below.')}</p>}
                   <BoardFields board={head} onChange={(nb) => { if (!nb.sourceKva) setHeadHeld(nb.id); onChange(nb); }} section="source" sourceKv={gridSourceOf(project, head)?.kv} />
-                  <p className="m">Changes here apply to every board {head.id} supplies.</p>
+                  <p className="m">{tr('Changes here apply to every board')} {head.id}.</p>
                 </>
               ) : (
                 <>
-                  <h4>Supply (of {head.id})</h4>
+                  <h4>{tr('Supply')} ({head.id})</h4>
                   <p className="m">{headMode === 'unset' ? `The supply of ${head.id} is not set. Select ${head.id} to set it.` : `${head.id} is fed from ${suppliedFromText(project, head).replace(/^A board not/, 'a board not')}. Select ${head.id} to change its supply.`}</p>
                 </>
               )
             ) : <p className="m">No main board found above {board.id}.</p>}
-            <h4>At this board</h4>
+            <h4>{tr('At this board')}</h4>
             <dl className="kv">
-              <dt>Incoming feeder</dt>
-              <dd>{s.incomer ? <><button className="linkish" onClick={() => onSelectFeeder(s.incomer!.id)}>{s.incomer.id}</button> · {s.incomer.cableCsaMm2} mm² × {s.incomer.lengthM} m</> : isMain ? firstIncomer : '—'}</dd>
-              <dt>Fault level Ik″</dt>
-              <dd>{txt.fault(s.faultKA)} kA{s.faultAssumed ? ' (assumed source)' : ''}</dd>
-              <dt>Voltage drop</dt>
-              <dd>{txt.pct(100 - s.voltagePct)} % (cumulative)</dd>
+              <dt>{tr('Incoming feeder')}</dt>
+              <dd>{s.incomer ? <><button className="linkish" onClick={() => onSelectFeeder(s.incomer!.id)}>{s.incomer.id}</button> · {s.incomer.cableCsaMm2} mm² × {s.incomer.lengthM} m</> : isMain ? tr(firstIncomer) : '—'}</dd>
+              <dt>{tr('Fault level Ik″')}</dt>
+              <dd>{txt.fault(s.faultKA)} kA{s.faultAssumed ? ` (${tr('assumed source')})` : ''}</dd>
+              <dt>{tr('Voltage drop')}</dt>
+              <dd>{txt.pct(100 - s.voltagePct)} % ({tr('cumulative')})</dd>
             </dl>
           </>
         )}
@@ -128,15 +130,15 @@ export default function BoardPanel({
         {tab === 'electrical' && (
           <>
             <dl className="kv">
-              <dt>System voltage</dt>
-              <dd>{project.voltageV} V, 3-phase</dd>
-              <dt>Busbar voltage</dt>
+              <dt>{tr('System voltage')}</dt>
+              <dd>{project.voltageV} V, {tr('3-phase')}</dd>
+              <dt>{tr('Busbar voltage')}</dt>
               <dd>{txt.volts(s.voltageV)} V ({txt.pct(s.voltagePct)}%)</dd>
-              <dt>Fault level Ik″</dt>
+              <dt>{tr('Fault level Ik″')}</dt>
               <dd>{txt.fault(s.faultKA)} kA</dd>
-              <dt>Power factor</dt>
+              <dt>{tr('Power factor')}</dt>
               <dd>{s.powerFactor.toFixed(2)}</dd>
-              <dt>Supplied from</dt>
+              <dt>{tr('Supplied from')}</dt>
               <dd>{suppliedFromText(project, board)}</dd>
             </dl>
           </>
@@ -147,13 +149,13 @@ export default function BoardPanel({
           <dl className="kv">
             {s.incomer ? (
               <>
-                <dt>Incoming device</dt>
+                <dt>{tr('Incoming device')}</dt>
                 <dd>
                   <button className="linkish" onClick={() => onSelectFeeder(s.incomer!.id)}>{s.incomer.id}</button>
                 </dd>
-                <dt>Breaker</dt>
+                <dt>{tr('Breaker')}</dt>
                 <dd>{s.incomer.breakerRatingA} A, Icu {s.incomer.breakerIcuKa} kA</dd>
-                <dt>Incoming cable</dt>
+                <dt>{tr('Incoming cable')}</dt>
                 <dd>{s.incomer.cableCsaMm2} mm² × {s.incomer.lengthM} m</dd>
                 {incomerResult && (
                   <>
@@ -161,7 +163,7 @@ export default function BoardPanel({
                     <dd className={incomerResult.protectionStatus}>
                       {txt.current(incomerResult.ib)} ≤ {s.incomer.breakerRatingA} ≤ {izText(incomerResult.ampacity)} A
                     </dd>
-                    <dt>Icu vs fault</dt>
+                    <dt>{tr('Icu vs fault')}</dt>
                     <dd className={incomerResult.icuStatus}>
                       {s.incomer.breakerIcuKa} kA vs {txt.fault(incomerResult.breakerFaultKA)} kA
                     </dd>
@@ -170,34 +172,34 @@ export default function BoardPanel({
               </>
             ) : (
               <>
-                <dt>Incoming supply</dt>
-                <dd>{isMain ? 'Transformer secondary' : 'No incomer feeder found'}</dd>
+                <dt>{tr('Incoming supply')}</dt>
+                <dd>{isMain ? tr('Transformer secondary') : tr('No incomer feeder found')}</dd>
                 {board.ratedCurrentA && (
                   <>
-                    <dt>Main device</dt>
+                    <dt>{tr('Main device')}</dt>
                     <dd>{board.ratedCurrentA} A</dd>
                   </>
                 )}
               </>
             )}
-            <dt>Busbar fault level</dt>
+            <dt>{tr('Busbar fault level')}</dt>
             <dd>{txt.fault(s.faultKA)} kA</dd>
           </dl>
         )}
       </div>
 
       {!sc && <div className="pn">
-        <h3>Loading</h3>
+        <h3>{tr('Loading')}</h3>
         <dl className="kv">
-          <dt>Connected load</dt>
+          <dt>{tr('Connected load')}</dt>
           <dd>{txt.power(s.connectedKw)} kW</dd>
-          <dt>Demand load</dt>
+          <dt>{tr('Demand load')}</dt>
           <dd>{txt.power(s.demandKw)} kW · {txt.power(s.demandKva)} kVA</dd>
-          <dt>Demand current</dt>
+          <dt>{tr('Demand current')}</dt>
           <dd>{txt.current(s.currentA)} A</dd>
           {s.generationKw > 0 && (
             <>
-              <dt>Generation</dt>
+              <dt>{tr('Generation')}</dt>
               <dd>{txt.power(s.generationKw)} kW</dd>
             </>
           )}
@@ -208,21 +210,21 @@ export default function BoardPanel({
               <span className={s.loadingStatus} style={{ width: `${Math.min(s.loadingPct, 100)}%` }} />
               <b>{txt.loading(s.loadingPct)}%</b>
             </div>
-            <p className={`m ${s.loadingStatus}`}>{statusLabel[s.loadingStatus!]} of {boardRatedA(board)} A rating</p>
+            <p className={`m ${s.loadingStatus}`}>{tr(statusLabel[s.loadingStatus!])} ({boardRatedA(board)} A)</p>
           </>
         ) : (
-          <p className="m">Set a rated current on the General tab to see board loading.</p>
+          <p className="m">{tr('Set a rated current on the General tab to see board loading.')}</p>
         )}
       </div>}
 
       <div className="pn">
-        <h3>Related equipment</h3>
+        <h3>{tr('Related equipment')}</h3>
         <dl className="kv">
-          <dt>Incoming feeder</dt>
-          <dd>{s.incomer ? s.incomer.id : isMain ? (fedFromOfBoard(board) === 'transformer' ? (board.sourceKva ? `${board.sourceKva} kVA transformer` : '—') : suppliedFromText(project, board)) : '—'}</dd>
-          <dt>Outgoing feeders</dt>
+          <dt>{tr('Incoming feeder')}</dt>
+          <dd>{s.incomer ? s.incomer.id : isMain ? (fedFromOfBoard(board) === 'transformer' ? (board.sourceKva ? `${board.sourceKva} kVA` : '—') : suppliedFromText(project, board)) : '—'}</dd>
+          <dt>{tr('Outgoing feeders')}</dt>
           <dd>{s.outgoing}</dd>
-          <dt>Sub-boards</dt>
+          <dt>{tr('Sub-boards')}</dt>
           <dd>{project.boards.filter((b) => b.upstreamId === board.id).map((b) => b.id).join(', ') || '—'}</dd>
         </dl>
       </div>

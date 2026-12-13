@@ -15,6 +15,7 @@ import { deviceKind, devicePoles } from '../diagram/deviceText';
 import SingleLineDiagram from './SingleLineDiagram';
 import MenuButton from './MenuButton';
 import { txt } from '../util/format';
+import { useT } from '../i18n';
 
 const PH = ['R', 'Y', 'B'] as const;
 
@@ -42,6 +43,7 @@ export default function BoardSheetView({ project, board, results, selected, onSe
   menuFor?: React.ComponentProps<typeof SingleLineDiagram>['menuFor'];
   onMenu?: React.ComponentProps<typeof SingleLineDiagram>['onMenu'];
 }) {
+  const tr = useT();
   const [busy, setBusy] = useState('');
   // The SLD stops at final circuits; show them one by one only to work on phases.
   const [allCircuits, setAllCircuits] = useState(false);
@@ -132,29 +134,29 @@ export default function BoardSheetView({ project, board, results, selected, onSe
   return (
     <div className="board-sheet">
       <div className="bs-bar">
-        <button className="chip" disabled={!prev} onClick={() => prev && onBoard(prev.id)} title={prev ? `Previous board in supply order: ${prev.id}` : 'First board'}>{prev && <ChevronLeft size={14} aria-hidden />} {prev?.id ?? ''}</button>
+        <button className="chip" disabled={!prev} onClick={() => prev && onBoard(prev.id)} title={prev ? `${tr('Previous board in supply order')}: ${prev.id}` : tr('First board')}>{prev && <ChevronLeft size={14} aria-hidden />} {prev?.id ?? ''}</button>
         <b>{board.id}</b>
-        <span className="m">{board.name && board.name !== board.id ? board.name : ''}{board.upstreamId ? ` · fed from ${board.upstreamId}` : ' · main board'}{at >= 0 ? ` · ${at + 1} of ${order.length}` : ''}</span>
-        <button className="chip" disabled={!next} onClick={() => next && onBoard(next.id)} title={next ? `Next board in supply order: ${next.id}` : 'Last board'}>{next?.id ?? ''} {next && <ChevronRight size={14} aria-hidden />}</button>
+        <span className="m">{board.name && board.name !== board.id ? board.name : ''}{board.upstreamId ? ` · ${tr('fed from')} ${board.upstreamId}` : ` · ${tr('main board')}`}{at >= 0 ? ` · ${at + 1} / ${order.length}` : ''}</span>
+        <button className="chip" disabled={!next} onClick={() => next && onBoard(next.id)} title={next ? `${tr('Next board in supply order')}: ${next.id}` : tr('Last board')}>{next?.id ?? ''} {next && <ChevronRight size={14} aria-hidden />}</button>
         <span className="sp" />
         <button className={`chip${allCircuits ? ' on' : ''}`} aria-pressed={allCircuits} onClick={() => setAllCircuits((v) => !v)}
-          title="The SLD stops at final circuits: it draws feeders to boards and major equipment, and the lighting and power circuits as one box referring to the DB load schedule. Show them one by one to move phases on the drawing.">
-          {allCircuits ? 'Hide final circuits' : 'Show final circuits'}
+          title={tr('The SLD stops at final circuits: it draws feeders to boards and major equipment, and the lighting and power circuits as one box referring to the DB load schedule. Show them one by one to move phases on the drawing.')}>
+          {allCircuits ? tr('Hide final circuits') : tr('Show final circuits')}
         </button>
-        <button className="chip" onClick={balance} title="Spread the single-phase circuits over R / Y / B (load-schedule circuits move only inside their own ELCB and are renumbered)">Balance phases</button>
-        <MenuButton label={busy ? 'Exporting…' : 'Export sheets'} title="Board sheets: A3, black and white, one per board, with title block" align="right">
+        <button className="chip" onClick={balance} title={tr('Spread the single-phase circuits over R / Y / B (load-schedule circuits move only inside their own ELCB and are renumbered)')}>{tr('Balance phases')}</button>
+        <MenuButton label={busy ? tr('Exporting…') : tr('Export sheets')} title={tr('Board sheets: A3, black and white, one per board, with title block')} align="right">
           {(close) => (
             <>
               <button onClick={() => { close(); void exportSheets('pdf', false); }}>PDF — {board.id}</button>
-              <button onClick={() => { close(); void exportSheets('pdf', true); }}>PDF — every board ({order.length} sheets)</button>
+              <button onClick={() => { close(); void exportSheets('pdf', true); }}>PDF — {tr('every board')} ({order.length} {tr('sheets')})</button>
               <button onClick={() => { close(); void exportSheets('dxf', false); }}>DXF — {board.id}</button>
-              <button onClick={() => { close(); void exportSheets('dxf', true); }}>DXF — every board (ZIP)</button>
+              <button onClick={() => { close(); void exportSheets('dxf', true); }}>DXF — {tr('every board')} (ZIP)</button>
             </>
           )}
         </MenuButton>
       </div>
 
-      <div className="bs-phases" role="group" aria-label="Phase loading">
+      <div className="bs-phases" role="group" aria-label={tr('Phase loading')}>
         {PH.map((p) => (
           <div key={p} className="bs-ph">
             <b className={`ph-${p.toLowerCase()}`}>{p}</b>
@@ -164,23 +166,23 @@ export default function BoardSheetView({ project, board, results, selected, onSe
         ))}
         <div className="bs-ph-sum">
           <span>N {txt.current(pb.neutralA)} A</span>
-          <span>Unbalance <b className={over ? 'warn' : 'ok'}>{pb.unbalancePct.toFixed(1)} %</b> <span className="m">(check ≤ {PHASE_UNBALANCE_CHECK_PCT} %)</span></span>
-          {pb.unassigned.length > 0 && <span className="warn" title={pb.unassigned.map((f) => f.id).join(', ')}>{pb.unassigned.length} single-phase circuit{pb.unassigned.length === 1 ? '' : 's'} with no phase</span>}
+          <span>{tr('Unbalance')} <b className={over ? 'warn' : 'ok'}>{pb.unbalancePct.toFixed(1)} %</b> <span className="m">({tr('check')} ≤ {PHASE_UNBALANCE_CHECK_PCT} %)</span></span>
+          {pb.unassigned.length > 0 && <span className="warn" title={pb.unassigned.map((f) => f.id).join(', ')}>{pb.unassigned.length} {tr('single-phase circuits with no phase')}</span>}
         </div>
       </div>
 
       <div className="bs-earth">
-        <span className="m">Earth</span>
+        <span className="m">{tr('Earth')}</span>
         <span className={earth.status === 'fail' ? 'bad' : earth.status === 'pass' ? 'ok' : earth.status === 'none' ? 'warn' : ''}>{earth.text.split(' · sheet ')[0]}</span>
         {earth.conductor && <span className={earth.conductor.status}>{earth.conductor.text}</span>}
-        {onOpenEarthing && <button className="linkish" onClick={onOpenEarthing}>Earthing schematic ›</button>}
+        {onOpenEarthing && <button className="linkish" onClick={onOpenEarthing}>{tr('Earthing schematic ›')}</button>}
       </div>
 
       <SingleLineDiagram board={board} voltageV={project.voltageV} project={project} results={own} selected={selected} onSelect={onSelect} onPhase={cyclePhase} allCircuits={allCircuits} {...diagram} onDropItem={onDropItem} menuFor={menuFor} onMenu={onMenu} />
 
       <div className="bs-table">
         <table className="compact">
-          <thead><tr><th>Ref</th><th>Description</th><th>Breaker</th><th>Cable</th><th className="num">m</th><th className="num ph-r">R kW</th><th className="num ph-y">Y kW</th><th className="num ph-b">B kW</th><th className="num">Ib A</th><th className="num">Vd %</th><th /></tr></thead>
+          <thead><tr><th>{tr('Ref')}</th><th>{tr('Description')}</th><th>{tr('Breaker')}</th><th>{tr('Cable')}</th><th className="num">m</th><th className="num ph-r">R kW</th><th className="num ph-y">Y kW</th><th className="num ph-b">B kW</th><th className="num">Ib A</th><th className="num">Vd %</th><th /></tr></thead>
           <tbody>
             {own.map((r) => {
               const f = r.feeder, k = feederPhaseKw(project, f), tag = phaseTag(f);
@@ -194,12 +196,12 @@ export default function BoardSheetView({ project, board, results, selected, onSe
                   {PH.map((p) => <td key={p} className="num">{k[p] > 0.005 ? txt.power(k[p]) : '—'}</td>)}
                   <td className="num">{txt.current(r.ib)}</td>
                   <td className="num">{txt.pct(r.vdTotalPct)}</td>
-                  <td className={r.status}>{r.status === 'bad' ? 'fail' : r.status === 'warn' ? 'check' : 'ok'}</td>
+                  <td className={r.status}>{r.status === 'bad' ? tr('fail') : r.status === 'warn' ? tr('check') : tr('ok')}</td>
                 </tr>
               );
             })}
           </tbody>
-          <tfoot><tr><td /><td><b>Total</b></td><td /><td /><td />{PH.map((p) => <td key={p} className="num"><b>{txt.power(own.reduce((s, r) => s + feederPhaseKw(project, r.feeder)[p], 0))}</b></td>)}<td /><td /><td /></tr></tfoot>
+          <tfoot><tr><td /><td><b>{tr('Total')}</b></td><td /><td /><td />{PH.map((p) => <td key={p} className="num"><b>{txt.power(own.reduce((s, r) => s + feederPhaseKw(project, r.feeder)[p], 0))}</b></td>)}<td /><td /><td /></tr></tfoot>
         </table>
       </div>
     </div>

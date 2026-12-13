@@ -12,6 +12,7 @@ import PfcCalculator from './PfcCalculator';
 import { powerTriangleSvg, triangleFrom } from '../../calc/pfcCalc';
 import { sanitizeSvg } from '../../util/sanitize';
 import { txt } from '../../util/format';
+import { useT } from '../../i18n';
 
 
 const HINT: Record<PfcStrategy, string> = {
@@ -24,6 +25,7 @@ const HINT: Record<PfcStrategy, string> = {
  * individual, which boards), how they're built (steps, detuning), then add
  * them to the SLD and export the calculation sheet. */
 export default function PfcStudy({ project, onChange, onStatus }: { project: Project; onChange: (p: Project) => void; onStatus?: (m: string) => void }) {
+  const tr = useT();
   const plan = useMemo(() => pfcPlanOf(project), [project]);
   const target = settingsOf(project).pfTarget;
   const setPlan = (patch: Partial<PfcPlan>) => onChange({ ...project, pfc: { ...project.pfc, ...patch } });
@@ -33,7 +35,7 @@ export default function PfcStudy({ project, onChange, onStatus }: { project: Pro
   const depth = (id: string) => { let d = 0, b = project.boards.find((x) => x.id === id); while (b?.upstreamId && d < 20) { d++; b = project.boards.find((x) => x.id === b!.upstreamId); } return d; };
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState<'design' | 'calc'>(() => (project.boards.length ? 'design' : 'calc'));
-  const modeSwitch = <div className="seg">{([['design', 'From the design'], ['calc', 'Custom calculation']] as const).map(([k, l]) => <button key={k} className={mode === k ? 'on' : ''} onClick={() => setMode(k)}>{l}</button>)}</div>;
+  const modeSwitch = <div className="seg">{([['design', tr('From the design')], ['calc', tr('Custom calculation')]] as const).map(([k, l]) => <button key={k} className={mode === k ? 'on' : ''} onClick={() => setMode(k)}>{l}</button>)}</div>;
 
   const choice = plan.strategy === 'central' ? mains : boards;
   const ticked = (id: string) => (plan.strategy === 'central' && !plan.boards.length) || plan.boards.includes(id);
@@ -70,7 +72,7 @@ export default function PfcStudy({ project, onChange, onStatus }: { project: Pro
 
   if (mode === 'calc') {
     return (
-      <Page title="Power factor correction" intro="A custom calculation, no design needed — e.g. an existing installation: enter what was measured (kW, kVA or V and A with the PF), the utility bill's kWh and kvarh, or a list of loads. The bank, its steps and detuning, the diagrams and the report update as you type." actions={modeSwitch}>
+      <Page title={tr('Power factor correction')} intro="A custom calculation, no design needed — e.g. an existing installation: enter what was measured (kW, kVA or V and A with the PF), the utility bill's kWh and kvarh, or a list of loads. The bank, its steps and detuning, the diagrams and the report update as you type." actions={modeSwitch}>
         <PfcCalculator project={project} onChange={onChange} onStatus={(m) => onStatus?.(m)} />
       </Page>
     );
@@ -78,12 +80,12 @@ export default function PfcStudy({ project, onChange, onStatus }: { project: Pro
 
   return (
     <Page
-      title="Power factor correction"
+      title={tr('Power factor correction')}
       intro="Choose where the capacitor banks go, and only those are sized. Banks are sized from the bottom up — a bank only covers what the banks below it don’t — and capacitors already on the SLD count."
       actions={<>
         {modeSwitch}
-        <NumberSetting label="Target PF" value={target} step={0.01} min={0.8} max={1} onChange={(v) => onChange({ ...project, studySettings: { ...project.studySettings, pfTarget: v } })} />
-        <button className="chip" disabled={busy} onClick={() => exportSheet('pdf')}>PDF sheet</button>
+        <NumberSetting label={tr('Target PF')} value={target} step={0.01} min={0.8} max={1} onChange={(v) => onChange({ ...project, studySettings: { ...project.studySettings, pfTarget: v } })} />
+        <button className="chip" disabled={busy} onClick={() => exportSheet('pdf')}>{tr('PDF sheet')}</button>
         <button className="chip" disabled={busy} onClick={() => exportSheet('xlsx')}>Excel</button>
       </>}
     >

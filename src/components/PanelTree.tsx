@@ -9,6 +9,7 @@ import { treeGroups, type TreeGroup, type TreeItem } from '../diagram/mvShow';
 import { onMvSide } from '../diagram/mvArrangement';
 import { groupBy } from '../util/sets';
 import { fmtFixed } from '../util/format';
+import { useT } from '../i18n';
 
 /** What a click on a board does on the page you're on. */
 export const TREE_HINT: Partial<Record<string, string>> = {
@@ -86,6 +87,7 @@ export default function PanelTree({ project, results, activeId, focusId, view, o
   /** Show a substation or an RMU on the SLD: a click on its row on the SLD page, a double-click elsewhere. */
   onShowPart?: (part: string) => void;
 }) {
+  const tr = useT();
   const [hidden, setHidden] = useStored('tree.hidden', false);
   const [collapsed, setCollapsed] = useStored<string[]>('tree.collapsed', []);
   const [width, setWidth] = useStored('tree.width', 230);
@@ -195,7 +197,7 @@ export default function PanelTree({ project, results, activeId, focusId, view, o
   if (hidden) {
     return (
       <aside className="tree closed" data-doc-id="panel-tree">
-        <button className="icon-btn" onClick={() => setHidden(false)} title="Show the panel tree"><PanelLeftOpen size={16} /></button>
+        <button className="icon-btn" onClick={() => setHidden(false)} title={tr('Show the panel tree')}><PanelLeftOpen size={16} /></button>
       </aside>
     );
   }
@@ -313,85 +315,85 @@ export default function PanelTree({ project, results, activeId, focusId, view, o
   return (
     <aside className="tree" ref={ref} style={{ width }} aria-label="Panel tree" data-doc-id="panel-tree">
       <div className="tree-head">
-        <b>Panels</b><span className="m">{project.boards.length}</span>
+        <b>{tr('Panels')}</b><span className="m">{project.boards.length}</span>
         <span className="sp" />
-        <button className="icon-btn" title={activeId ? `Add a board fed from ${activeId}` : 'Add a board'} onClick={() => menu.onAddBoard(activeId ?? roots[0]?.id ?? '')}><Plus size={14} /></button>
+        <button className="icon-btn" title={activeId ? `${tr('Add a board')} (${activeId})` : tr('Add a board')} onClick={() => menu.onAddBoard(activeId ?? roots[0]?.id ?? '')}><Plus size={14} /></button>
         {menu.onMove && <>
           <button className="icon-btn" disabled={!ind} title={ind ? `Indent (Tab): supply ${sel} from ${ind}` : 'Indent (Tab): needs a board above at the same level'} onClick={() => sel && ind && menu.onMove!(sel, ind)}><IndentIncrease size={14} /></button>
           <button className="icon-btn" disabled={!out} title={out ? `Outdent (Shift+Tab): supply ${sel} from ${out}` : 'Outdent (Shift+Tab): already one level below the main board'} onClick={() => sel && out && menu.onMove!(sel, out)}><IndentDecrease size={14} /></button>
-          <button className="icon-btn" disabled={at <= 0} title="Move up (Alt+↑)" onClick={() => sel && menu.onReorder?.(sel, -1)}><ArrowUp size={14} /></button>
-          <button className="icon-btn" disabled={at < 0 || at >= sib.length - 1} title="Move down (Alt+↓)" onClick={() => sel && menu.onReorder?.(sel, 1)}><ArrowDown size={14} /></button>
+          <button className="icon-btn" disabled={at <= 0} title={tr('Move up (Alt+↑)')} onClick={() => sel && menu.onReorder?.(sel, -1)}><ArrowUp size={14} /></button>
+          <button className="icon-btn" disabled={at < 0 || at >= sib.length - 1} title={tr('Move down (Alt+↓)')} onClick={() => sel && menu.onReorder?.(sel, 1)}><ArrowDown size={14} /></button>
         </>}
-        <button className="icon-btn" title="Collapse all" onClick={() => setCollapsed([...allIds.filter((id) => children.get(id)?.length), ...gIndex.keys])}><ChevronsDownUp size={14} /></button>
-        <button className="icon-btn" title="Expand all" onClick={() => setCollapsed([])}><ChevronsUpDown size={14} /></button>
-        <button className="icon-btn" title="Hide the panel tree" onClick={() => setHidden(true)}><PanelLeftClose size={14} /></button>
+        <button className="icon-btn" title={tr('Collapse all')} onClick={() => setCollapsed([...allIds.filter((id) => children.get(id)?.length), ...gIndex.keys])}><ChevronsDownUp size={14} /></button>
+        <button className="icon-btn" title={tr('Expand all')} onClick={() => setCollapsed([])}><ChevronsUpDown size={14} /></button>
+        <button className="icon-btn" title={tr('Hide the panel tree')} onClick={() => setHidden(true)}><PanelLeftClose size={14} /></button>
       </div>
       {groupable && (
         <div className="tree-groupby">
-          <span className="m">Group</span>
+          <span className="m">{tr('Group')}</span>
           <div className="seg" role="group" aria-label="Group the panel tree">
-            <button className={grouped ? '' : 'on'} aria-pressed={!grouped} title="The boards as they are fed: main board → SMDB → DB" onClick={() => setGrouping('boards')}>Boards</button>
-            <button className={grouped ? 'on' : ''} aria-pressed={grouped} disabled={!groups} title={groups ? 'By substation, then RMU, then main board' : 'Name the substations or RMUs of the main boards first (Panels → Transformers)'} onClick={() => setGrouping('substations')}>Substations</button>
+            <button className={grouped ? '' : 'on'} aria-pressed={!grouped} title="The boards as they are fed: main board → SMDB → DB" onClick={() => setGrouping('boards')}>{tr('Boards')}</button>
+            <button className={grouped ? 'on' : ''} aria-pressed={grouped} disabled={!groups} title={groups ? 'By substation, then RMU, then main board' : 'Name the substations or RMUs of the main boards first (Panels → Transformers)'} onClick={() => setGrouping('substations')}>{tr('Substations')}</button>
           </div>
         </div>
       )}
-      <input className="tree-search" type="search" placeholder="Find a board…" value={q} onChange={(e) => setQ(e.target.value)} />
-      {highlighted.size > 0 && <div className="tree-batch">{highlighted.size} new panels<span className="sp" />{onClearHighlights && <button className="chip" onClick={onClearHighlights}>Clear</button>}</div>}
+      <input className="tree-search" type="search" placeholder={tr('Find a board…')} value={q} onChange={(e) => setQ(e.target.value)} />
+      {highlighted.size > 0 && <div className="tree-batch">{highlighted.size} {tr('new panels')}<span className="sp" />{onClearHighlights && <button className="chip" onClick={onClearHighlights}>{tr('Clear')}</button>}</div>}
       <div className={`tree-body${grouped ? ' by-ss' : ''}`} role="tree" tabIndex={0} onKeyDown={onKey} aria-label="Panels — Tab / Shift+Tab to indent or outdent, Alt+↑↓ to reorder">
         {grouped ? groups!.map((g) => item(g, 0)) : roots.map((b) => node(b, 0))}
-        {shown && shown.size === 0 && <p className="m tree-tip">No board matches.</p>}
+        {shown && shown.size === 0 && <p className="m tree-tip">{tr('No board matches.')}</p>}
       </div>
       {keyOpen && (
-        <dl className="tree-key" aria-label="What the colours mean">
-          <div><dt><span className="tree-dot ok" /><span className="tree-dot warn" /><span className="tree-dot bad" /></dt><dd>Its circuits' checks: all pass · some to check · some fail (grey: no results)</dd></div>
-          <div><dt><span className="tree-load" style={{ '--pct': '60%' } as CSSProperties}>60%</span></dt><dd>Loading: demand current ÷ board rating — amber over 80 %, red over 100 %</dd></div>
-          <div><dt><span className="tree-tx"><Waves size={11} />kVA</span></dt><dd>Fed from a transformer</dd></div>
-          <div><dt><span className="tree-tx"><Power size={11} /></span></dt><dd>Has a standby generator (ATS)</dd></div>
-          <div><dt><span className="tree-check">len?</span></dt><dd>Moved to another source — check the incomer cable length</dd></div>
+        <dl className="tree-key" aria-label={tr('What the colours mean')}>
+          <div><dt><span className="tree-dot ok" /><span className="tree-dot warn" /><span className="tree-dot bad" /></dt><dd>{tr('Its circuits\' checks: all pass · some to check · some fail (grey: no results)')}</dd></div>
+          <div><dt><span className="tree-load" style={{ '--pct': '60%' } as CSSProperties}>60%</span></dt><dd>{tr('Loading: demand current ÷ board rating — amber over 80 %, red over 100 %')}</dd></div>
+          <div><dt><span className="tree-tx"><Waves size={11} />kVA</span></dt><dd>{tr('Fed from a transformer')}</dd></div>
+          <div><dt><span className="tree-tx"><Power size={11} /></span></dt><dd>{tr('Has a standby generator (ATS)')}</dd></div>
+          <div><dt><span className="tree-check">len?</span></dt><dd>{tr('Moved to another source — check the incomer cable length')}</dd></div>
         </dl>
       )}
       <div className="tree-foot">
-        <p className="m tree-tip">{grouped && sldPage && onShowPart ? 'Click a board to select it, a substation or RMU to show it on the SLD' : TREE_HINT[view] ?? 'Double-click a board to open it on the SLD'}</p>
-        <button className={`linkish tree-key-btn${keyOpen ? ' on' : ''}`} aria-expanded={keyOpen} title="What the dots, bars and badges mean"
+        <p className="m tree-tip">{tr(grouped && sldPage && onShowPart ? 'Click a board to select it, a substation or RMU to show it on the SLD' : TREE_HINT[view] ?? 'Double-click a board to open it on the SLD')}</p>
+        <button className={`linkish tree-key-btn${keyOpen ? ' on' : ''}`} aria-expanded={keyOpen} title={tr('What the dots, bars and badges mean')}
           onClick={() => setKeyOpen((o) => { try { localStorage.setItem('lvds.treeKey', o ? '0' : '1'); } catch { /* ignore */ } return !o; })}>
-          <Info size={12} /> Key
+          <Info size={12} /> {tr('Key')}
         </button>
       </div>
-      <div className="tree-resize" onPointerDown={startResize} onDoubleClick={() => setWidth(230)} title="Drag to resize" />
+      <div className="tree-resize" onPointerDown={startResize} onDoubleClick={() => setWidth(230)} title={tr('Drag to resize')} />
       {ctx && ctxBoard && (
         <div className="tree-menu" role="menu" style={{ left: ctx.x, top: ctx.y }} onMouseDown={(e) => e.stopPropagation()}>
           <div className="tree-menu-h">{ctxBoard.id} <span className="m">{ctxBoard.name}</span></div>
-          <button role="menuitem" onClick={act(onOpen)}>Open on the SLD</button>
-          <button role="menuitem" onClick={act(menu.onProperties)}>Properties…</button>
-          <button role="menuitem" onClick={act(menu.onSchedule)}>Load schedule</button>
+          <button role="menuitem" onClick={act(onOpen)}>{tr('Open on the SLD')}</button>
+          <button role="menuitem" onClick={act(menu.onProperties)}>{tr('Properties…')}</button>
+          <button role="menuitem" onClick={act(menu.onSchedule)}>{tr('Load schedule')}</button>
           <hr />
-          <button role="menuitem" onClick={act(menu.onAddFeeder)}>Add feeder / load…</button>
-          <button role="menuitem" onClick={act(menu.onAddBoard)}>Add sub-board…</button>
+          <button role="menuitem" onClick={act(menu.onAddFeeder)}>{tr('Add feeder / load…')}</button>
+          <button role="menuitem" onClick={act(menu.onAddBoard)}>{tr('Add sub-board…')}</button>
           <hr />
-          {menu.onMove && ctxBoard.upstreamId && <button role="menuitem" onClick={act((id) => { setMoveFor(id); setMoveQ(''); })}>Move under…</button>}
-          {menu.onLengthChecked && incomerOf(project, ctxBoard.id)?.lengthToCheck && <button role="menuitem" onClick={act(menu.onLengthChecked)}>Incomer length checked</button>}
-          <button role="menuitem" onClick={act(menu.onCopy)}>Copy with everything below</button>
+          {menu.onMove && ctxBoard.upstreamId && <button role="menuitem" onClick={act((id) => { setMoveFor(id); setMoveQ(''); })}>{tr('Move under…')}</button>}
+          {menu.onLengthChecked && incomerOf(project, ctxBoard.id)?.lengthToCheck && <button role="menuitem" onClick={act(menu.onLengthChecked)}>{tr('Incomer length checked')}</button>}
+          <button role="menuitem" onClick={act(menu.onCopy)}>{tr('Copy with everything below')}</button>
           {menu.onCableType && (
-            <label className="tree-menu-field">Outgoing cable type
+            <label className="tree-menu-field">{tr('Outgoing cable type')}
               <select value="" onChange={(e) => { const t = e.target.value; if (t) act((id) => menu.onCableType!(id, t))(); }}>
-                <option value="">Choose…</option>
-                <option value="auto">Automatic (fire-rated for life safety)</option>
+                <option value="">{tr('Choose…')}</option>
+                <option value="auto">{tr('Automatic (fire-rated for life safety)')}</option>
                 {(menu.cableTypes ?? []).map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
               </select>
             </label>
           )}
-          {menu.onPaste && copiedId && copiedId !== ctxBoard.id && <button role="menuitem" onClick={act(menu.onPaste)}>Paste {copiedId} here</button>}
-          <button role="menuitem" className="bad" onClick={act(menu.onDelete)}>Delete…</button>
+          {menu.onPaste && copiedId && copiedId !== ctxBoard.id && <button role="menuitem" onClick={act(menu.onPaste)}>{tr('Paste')} {copiedId}</button>}
+          <button role="menuitem" className="bad" onClick={act(menu.onDelete)}>{tr('Delete…')}</button>
         </div>
       )}
       {moveFor && (
         <div className="tree-move" role="dialog" aria-label={`Move ${moveFor} under`} onMouseDown={(e) => e.stopPropagation()}>
-          <div className="tree-menu-h">Supply {moveFor} from… <span className="sp" /><button className="icon-btn" title="Close" aria-label="Close" onClick={() => setMoveFor(null)}><X size={14} aria-hidden /></button></div>
-          <input autoFocus type="search" placeholder="Find a board…" value={moveQ} onChange={(e) => setMoveQ(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setMoveFor(null)} />
+          <div className="tree-menu-h">{tr('Supply')} {moveFor} {tr('from…')} <span className="sp" /><button className="icon-btn" title={tr('Close')} aria-label={tr('Close')} onClick={() => setMoveFor(null)}><X size={14} aria-hidden /></button></div>
+          <input autoFocus type="search" placeholder={tr('Find a board…')} value={moveQ} onChange={(e) => setMoveQ(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setMoveFor(null)} />
           <div className="tree-move-list">
             {project.boards.filter((t) => `${t.id} ${t.name}`.toLowerCase().includes(moveQ.trim().toLowerCase())).map((t) => {
               const why = moveBlocked(project, moveFor, t.id);
-              return <button key={t.id} disabled={!!why} title={why ?? `Supply ${moveFor} from ${t.id}`} onClick={() => { const id = moveFor; setMoveFor(null); menu.onMove!(id, t.id); }}><b>{t.id}</b> <span className="m">{why ? (why.includes('already') ? 'current source' : why.includes('loop') ? 'below it' : '') : t.name !== t.id ? t.name : ''}</span></button>;
+              return <button key={t.id} disabled={!!why} title={why ?? `Supply ${moveFor} from ${t.id}`} onClick={() => { const id = moveFor; setMoveFor(null); menu.onMove!(id, t.id); }}><b>{t.id}</b> <span className="m">{why ? (why.includes('already') ? tr('current source') : why.includes('loop') ? tr('below it') : '') : t.name !== t.id ? t.name : ''}</span></button>;
             })}
           </div>
         </div>

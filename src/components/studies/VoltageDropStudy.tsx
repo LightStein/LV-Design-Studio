@@ -13,6 +13,7 @@ import EditCell from '../EditCell';
 import { CheckedNum, Page, ResultCard, ResultCards, StatusCell, StatusCounts } from '../ui';
 import type { Status } from '../../calc/electrical';
 import { txt } from '../../util/format';
+import { useT } from '../../i18n';
 
 const TEMPS: { value: string; label: string }[] = [
   { value: '', label: 'Standard (R20 × 1.2)' },
@@ -38,6 +39,7 @@ export default function VoltageDropStudy({ project, calcProject = project, stale
   onChange: (p: Project) => void;
   onStatus: (m: string) => void;
 }) {
+  const tr = useT();
   const [scope, setScope] = useState(''); // '' = entire system, else a board id
   const [busy, setBusy] = useState(false);
   const [focusId, setFocusId] = useState<string | null>(null); // row shown in the profile
@@ -132,30 +134,30 @@ export default function VoltageDropStudy({ project, calcProject = project, stale
 
   return (
     <Page
-      title="Voltage drop calculation"
+      title={tr('Voltage drop calculation')}
       intro="Source-to-load voltage drop of every panel and equipment cable, and of the busbar risers. A DB's load comes from its load schedule; tick “Worst final circuit of each DB” to include the last circuit too. Double-click a white cell to change it — changes also update the SLD and schedules."
       actions={
         <>
           <select className="chip" value={scope} onChange={(e) => setScope(e.target.value)} aria-label="Report scope">
-            <option value="">Report: entire system</option>
-            {panels.map(({ board }) => <option key={board.id} value={board.id}>Report: panel {board.id}</option>)}
+            <option value="">{tr('Report: entire system')}</option>
+            {panels.map(({ board }) => <option key={board.id} value={board.id}>{tr('Report: panel')} {board.id}</option>)}
           </select>
-          <button className="chip" onClick={addCable} title={`Add a cable to equipment (AHU, isolator, motor…) on ${scope || panels[0]?.board.id}`}>+ Add equipment cable</button>
-          <input className="chip" value={project.vdReportDocNo ?? ''} placeholder="Doc no." aria-label="Document number" title="Document number on page 1 of the PDF"
+          <button className="chip" onClick={addCable} title={`Add a cable to equipment (AHU, isolator, motor…) on ${scope || panels[0]?.board.id}`}>{tr('+ Add equipment cable')}</button>
+          <input className="chip" value={project.vdReportDocNo ?? ''} placeholder={tr('Doc no.')} aria-label="Document number" title="Document number on page 1 of the PDF"
             onChange={(e) => onChange({ ...project, vdReportDocNo: e.target.value || undefined })} />
-          <button className="chip" onClick={exportCsv} disabled={!allRows.length || stale} title={stale ? 'Run the calculations first (F5)' : undefined}>Export CSV (Excel)</button>
-          <button className="chip primary" onClick={exportPdf} disabled={busy || !allRows.length || stale} title={stale ? 'Run the calculations first (F5)' : undefined}>{busy ? 'Exporting…' : 'Export PDF'}</button>
+          <button className="chip" onClick={exportCsv} disabled={!allRows.length || stale} title={stale ? tr('Run the calculations first (F5)') : undefined}>{tr('Export CSV (Excel)')}</button>
+          <button className="chip primary" onClick={exportPdf} disabled={busy || !allRows.length || stale} title={stale ? tr('Run the calculations first (F5)') : undefined}>{busy ? tr('Exporting…') : tr('Export PDF')}</button>
         </>
       }
     >
       <section className="card vd-settings">
-        <label className="row">Limit <CheckedNum className="bi-text" width={52} value={project.vdLimitPct} rule={{ min: 0, minExclusive: true, unit: '%' }}
+        <label className="row">{tr('Limit')} <CheckedNum className="bi-text" width={52} value={project.vdLimitPct} rule={{ min: 0, minExclusive: true, unit: '%' }}
           onSet={(n) => onChange({ ...project, vdLimitPct: n })} /> %</label>
-        <label className="row">Conductor temperature
+        <label className="row">{tr('Conductor temperature')}
           <select className="chip" value={tempC === undefined ? '' : TEMPS.some((t) => t.value === String(tempC)) ? String(tempC) : 'custom'}
             onChange={(e) => onChange({ ...project, vdTempC: e.target.value === '' ? undefined : e.target.value === 'custom' ? (tempC ?? 80) : Number(e.target.value) })}>
-            {TEMPS.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
-            <option value="custom">Other…</option>
+            {TEMPS.map((t) => <option key={t.value} value={t.value}>{tr(t.label)}</option>)}
+            <option value="custom">{tr('Other…')}</option>
           </select>
           {tempC !== undefined && !TEMPS.some((t) => t.value === String(tempC)) && (
             <><CheckedNum className="bi-text" width={52} value={tempC} label="Conductor temperature" rule={{ min: -20, max: 250, minExclusive: true, maxExclusive: true, unit: '°C' }}
@@ -163,20 +165,20 @@ export default function VoltageDropStudy({ project, calcProject = project, stale
           )}
           <span className="m">R × {resistanceFactor(tempC).toFixed(3)}</span>
         </label>
-        <label className="row"><input type="checkbox" checked={!!project.vdFinalCircuits} onChange={(e) => onChange({ ...project, vdFinalCircuits: e.target.checked || undefined })} /> Worst final circuit of each DB</label>
-        <label className="row"><input type="checkbox" checked={onlyIssues} onChange={(e) => setOnlyIssues(e.target.checked)} /> Only check / fail</label>
+        <label className="row"><input type="checkbox" checked={!!project.vdFinalCircuits} onChange={(e) => onChange({ ...project, vdFinalCircuits: e.target.checked || undefined })} /> {tr('Worst final circuit of each DB')}</label>
+        <label className="row"><input type="checkbox" checked={onlyIssues} onChange={(e) => setOnlyIssues(e.target.checked)} /> {tr('Only check / fail')}</label>
         <span className="sp" />
-        <button className="chip" onClick={() => setPickOpen(!pickOpen)}>{pickOpen ? <><PanelLeftClose size={14} aria-hidden /> Hide cable list</> : <><PanelLeftOpen size={14} aria-hidden /> Choose cables</>}</button>
+        <button className="chip" onClick={() => setPickOpen(!pickOpen)}>{pickOpen ? <><PanelLeftClose size={14} aria-hidden /> {tr('Hide cable list')}</> : <><PanelLeftOpen size={14} aria-hidden /> {tr('Choose cables')}</>}</button>
       </section>
 
       <ResultCards>
-        <ResultCard label="Worst voltage drop" value={worst ? `${txt.pct(worst.totalPct)} %` : '—'} status={worst?.status} sub={worst ? `${worst.feeder.id} → ${worst.toName}` : 'No cables'} onClick={worst ? () => setFocusId(worst.feeder.id) : undefined} />
-        <ResultCard label="Limit" value={`${project.vdLimitPct} %`} sub={`source to load · ${tempC === undefined ? 'R20 × 1.2' : `${tempC} °C`}`} />
-        <ResultCard label="Results" value={`${allRows.length} cables`} sub={<StatusCounts statuses={allRows.map((r) => r.status)} />} />
-        <ResultCard label="Longest cable" value={longest ? `${longest.feeder.lengthM} m` : '—'} sub={longest ? `${longest.feeder.id} → ${longest.toName} · ${txt.pct(longest.totalPct)} %` : ''} onClick={longest ? () => setFocusId(longest.feeder.id) : undefined} />
-        <ResultCard label="Motor starting" value={worstStart ? `${worstStart.startPct!.toFixed(1)} %` : '—'} status={worstStart ? (worstStart.startPct! > motorStartVdLimit() ? 'bad' : 'ok') : undefined}
-          sub={worstStart ? `${worstStart.toName} · limit ${motorStartVdLimit()} %` : 'No motors selected'} onClick={worstStart ? () => setFocusId(worstStart.feeder.id) : undefined} />
-        <ResultCard label="Busbar risers" value={risers.some((r) => r.noType) ? 'Not calculated' : worstRiser ? `${txt.pct(worstRiser.exactTopPct)} %` : '—'} status={risers.some((r) => r.noType) ? 'bad' : worstRiser?.status} sub={worstRiser ? `${worstRiser.riser.name} · top tap-off` : 'None in the project'} />
+        <ResultCard label={tr('Worst voltage drop')} value={worst ? `${txt.pct(worst.totalPct)} %` : '—'} status={worst?.status} sub={worst ? `${worst.feeder.id} → ${worst.toName}` : tr('No cables')} onClick={worst ? () => setFocusId(worst.feeder.id) : undefined} />
+        <ResultCard label={tr('Limit')} value={`${project.vdLimitPct} %`} sub={`${tr('source to load')} · ${tempC === undefined ? 'R20 × 1.2' : `${tempC} °C`}`} />
+        <ResultCard label={tr('Results')} value={`${allRows.length} ${tr('cables')}`} sub={<StatusCounts statuses={allRows.map((r) => r.status)} />} />
+        <ResultCard label={tr('Longest cable')} value={longest ? `${longest.feeder.lengthM} m` : '—'} sub={longest ? `${longest.feeder.id} → ${longest.toName} · ${txt.pct(longest.totalPct)} %` : ''} onClick={longest ? () => setFocusId(longest.feeder.id) : undefined} />
+        <ResultCard label={tr('Motor starting')} value={worstStart ? `${worstStart.startPct!.toFixed(1)} %` : '—'} status={worstStart ? (worstStart.startPct! > motorStartVdLimit() ? 'bad' : 'ok') : undefined}
+          sub={worstStart ? `${worstStart.toName} · ${tr('limit')} ${motorStartVdLimit()} %` : tr('No motors selected')} onClick={worstStart ? () => setFocusId(worstStart.feeder.id) : undefined} />
+        <ResultCard label={tr('Busbar risers')} value={risers.some((r) => r.noType) ? tr('Not calculated') : worstRiser ? `${txt.pct(worstRiser.exactTopPct)} %` : '—'} status={risers.some((r) => r.noType) ? 'bad' : worstRiser?.status} sub={worstRiser ? `${worstRiser.riser.name} · ${tr('top tap-off')}` : tr('None in the project')} />
       </ResultCards>
 
       {focus && path.length > 0 && <VdProfile path={path} limit={project.vdLimitPct} title={`${focus.feeder.id} → ${focus.toName}`} isWorst={focus === worst} />}
@@ -185,11 +187,11 @@ export default function VoltageDropStudy({ project, calcProject = project, stale
         {pickOpen && (
         <aside className="vd-pick" aria-label="Cables to calculate">
           <div className="vd-pick-head">
-            <b>Cables</b>
+            <b>{tr('Cables')}</b>
             <span>
-              <button className="link" onClick={() => setSelection(new Set(candidates.map((f) => f.id)))}>All</button>
+              <button className="link" onClick={() => setSelection(new Set(candidates.map((f) => f.id)))}>{tr('All')}</button>
               {' · '}
-              <button className="link" onClick={() => setSelection(new Set())}>None</button>
+              <button className="link" onClick={() => setSelection(new Set())}>{tr('None')}</button>
             </span>
           </div>
           {panels.map(({ board, cables: fs }) => {

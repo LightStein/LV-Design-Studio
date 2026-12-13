@@ -6,6 +6,7 @@ import { parseLocaleNumber } from '../../util/text';
 import { Page } from '../ui';
 import StandardLoadsDialog from './StandardLoadsDialog';
 import { fmtTime } from '../../util/format';
+import { useT } from '../../i18n';
 
 type Row = Record<string, string | number>;
 interface Col { key: string; header: string; width?: number; required?: boolean; number?: boolean; list?: string[]; help?: string }
@@ -46,6 +47,7 @@ export default function DatabaseView({ db, available, onRefresh, onApplyParamete
   onStatus?: (m: string) => void;
   initialTab?: string; // the book shown first, when it names one
 }) {
+  const tr = useT();
   const [tab, setTab] = useState(books.some((b) => b.id === initialTab) ? initialTab! : books[0].id);
   const [draft, setDraft] = useState<Row[] | null>(null); // editing copy
   const [busy, setBusy] = useState(false);
@@ -118,19 +120,19 @@ export default function DatabaseView({ db, available, onRefresh, onApplyParamete
 
   return (
     <Page
-      title="Database"
+      title={tr('Database')}
       intro={<>Your reusable data lives in Excel workbooks in {dbFolder ? <b title={dbFolder}>{dbFolder}</b> : <>the <b>{DATABASE_FOLDER}</b> folder inside your projects folder</>} — put it in a Google Drive folder and every PC gets the changes; the app reloads as soon as a workbook is saved. Edit a workbook in Excel and save, or edit it here — the app makes a backup before it saves. Title blocks, components, presets and notes sync in <b>Library.json</b> in the same folder.</>}
       actions={available && (
         <>
-          <span className="m">Last synced {synced}</span>
-          <button className="chip" onClick={onRefresh}><RefreshCw size={14} /> Refresh</button>
-          <button className="chip" onClick={() => open()}><FolderOpen size={14} /> Open folder</button>
-          <button className="chip" title="Use a folder of your own for the workbooks (e.g. on Google Drive); projects stay where they are" onClick={async () => { await window.lvds?.settings.chooseDatabaseFolder?.(); location.reload(); }}>Database folder…</button>
-          {dbFolder && <button className="chip" title={`Back to ${DATABASE_FOLDER} inside the projects folder`} onClick={async () => { await window.lvds?.settings.chooseDatabaseFolder?.(true); location.reload(); }}>Use projects folder</button>}
+          <span className="m">{tr('Last synced')} {synced}</span>
+          <button className="chip" onClick={onRefresh}><RefreshCw size={14} /> {tr('Refresh')}</button>
+          <button className="chip" onClick={() => open()}><FolderOpen size={14} /> {tr('Open folder')}</button>
+          <button className="chip" title="Use a folder of your own for the workbooks (e.g. on Google Drive); projects stay where they are" onClick={async () => { await window.lvds?.settings.chooseDatabaseFolder?.(); location.reload(); }}>{tr('Database folder…')}</button>
+          {dbFolder && <button className="chip" title={`Back to ${DATABASE_FOLDER} inside the projects folder`} onClick={async () => { await window.lvds?.settings.chooseDatabaseFolder?.(true); location.reload(); }}>{tr('Use projects folder')}</button>}
         </>
       )}
     >
-      {!available && <p className="warn">The database needs the desktop app (it reads Excel files from your projects folder).</p>}
+      {!available && <p className="warn">{tr('The database needs the desktop app (it reads Excel files from your projects folder).')}</p>}
       {db.issues.length > 0 && (
         <div className="db-issues">
           <b className="warn">{db.issues.length} problem(s) found — these rows are ignored until fixed:</b>
@@ -157,7 +159,7 @@ export default function DatabaseView({ db, available, onRefresh, onApplyParamete
       <div className="db-bar">
         <span>{USED_FOR[book.id] ?? book.about[0]}</span>
         <span className="sp" />
-        {available && <button className="chip" onClick={() => open(book.file)}><ExternalLink size={14} /> Open in Excel</button>}
+        {available && <button className="chip" onClick={() => open(book.file)}><ExternalLink size={14} /> {tr('Open in Excel')}</button>}
         {canWrite && !draft && <button className="chip primary" onClick={() => setDraft(rows.map((r) => ({ ...r })))}>Edit here</button>}
         {draft && <>
           <button className="chip" onClick={() => setDraft([...draft, {}])}>+ Row</button>

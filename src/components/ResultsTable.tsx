@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { REPORT_STATUS_TEXT, STATUS_TEXT } from '../calc/statusText';
 import { izText, type FeederResult } from '../calc/electrical';
 import { txt } from '../util/format';
+import { useT } from '../i18n';
 
 type TabKey = 'vd' | 'load' | 'sc' | 'prot';
 
@@ -23,6 +24,7 @@ export default function ResultsTable({
   selected: string | null;
   onSelect: (id: string) => void;
 }) {
+  const tr = useT();
   const [tab, setTab] = useState<TabKey>('vd');
   const [problemsOnly, setProblemsOnly] = useState(false);
   const statusOf = (r: FeederResult): 'ok' | 'warn' | 'bad' => tab === 'vd' ? r.vdStatus : tab === 'sc' ? r.icuStatus : tab === 'prot' ? r.protectionStatus : r.loadingPct > 100 ? 'bad' : r.loadingPct > 85 ? 'warn' : 'ok';
@@ -46,14 +48,14 @@ export default function ResultsTable({
   };
 
   function protectionNote(r: FeederResult): string {
-    if (r.rating.missing) return 'DATA REQUIRED — no rating for the installation method';
-    if (r.ib > r.feeder.breakerRatingA) return 'Breaker undersized (Ib > In)';
-    if (r.feeder.breakerRatingA > r.ampacity) return 'Cable not protected (In > Iz)';
-    return 'Holds';
+    if (r.rating.missing) return tr('DATA REQUIRED — no rating for the installation method');
+    if (r.ib > r.feeder.breakerRatingA) return tr('Breaker undersized (Ib > In)');
+    if (r.feeder.breakerRatingA > r.ampacity) return tr('Cable not protected (In > Iz)');
+    return tr('Holds');
   }
 
   function statusCell(s: 'ok' | 'warn' | 'bad', label = STATUS_TEXT[s]) {
-    return <td className={`st ${s}`}>{label}</td>;
+    return <td className={`st ${s}`}>{tr(label)}</td>;
   }
 
   function row(r: FeederResult) {
@@ -115,23 +117,23 @@ export default function ResultsTable({
       <div className="tabs" role="tablist">
         {TABS.map((t) => (
           <button key={t.key} className={tab === t.key ? 'on' : ''} onClick={() => setTab(t.key)}>
-            {t.label}
+            {tr(t.label)}
           </button>
         ))}
         <span className="sp" />
-        <label className="row m rt-filter"><input type="checkbox" checked={problemsOnly} onChange={(e) => setProblemsOnly(e.target.checked)} /> Problems only ({problems})</label>
+        <label className="row m rt-filter"><input type="checkbox" checked={problemsOnly} onChange={(e) => setProblemsOnly(e.target.checked)} /> {tr('Problems only')} ({problems})</label>
       </div>
       <div className="tw">
         <table>
           <thead>
             <tr>
               {headers[tab].map((h, i) => (
-                <th key={h} className={NUM[tab].includes(i) ? 'num' : undefined}>{h}</th>
+                <th key={h} className={NUM[tab].includes(i) ? 'num' : undefined}>{tr(h)}</th>
               ))}
             </tr>
           </thead>
           <tbody>
-            {!shown.length && <tr><td colSpan={headers[tab].length} className="m">No problems on this board.</td></tr>}
+            {!shown.length && <tr><td colSpan={headers[tab].length} className="m">{tr('No problems on this board.')}</td></tr>}
             {shown.map((r) => (
               <tr key={r.feeder.id} className={selected === r.feeder.id ? 'sel' : ''} onClick={() => onSelect(r.feeder.id)}>
                 {row(r)}

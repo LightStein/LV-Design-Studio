@@ -3,6 +3,7 @@ import type { Project } from '../types';
 import { boardSummary, boardsInSupplyOrder, systemSummary } from '../calc/summary';
 import type { Annotations } from '../diagram/annotations';
 import { fmtFixed as fmt, txt } from '../util/format';
+import { useT } from '../i18n';
 
 
 /** System summary (totals + transformer loading gauge) and a bus voltage
@@ -24,6 +25,7 @@ export default function SystemSummaryCards({
   /** Just one of the two cards (the results tabs under the SLD). */
   only?: 'summary' | 'buses';
 }) {
+  const tr = useT();
   const sys = useMemo(() => systemSummary(project), [project]);
   const boards = useMemo(() => boardsInSupplyOrder(project).map((b) => boardSummary(project, b)), [project]);
 
@@ -37,7 +39,7 @@ export default function SystemSummaryCards({
   return (
     <div className={`cards${only ? ' one' : ''}`}>
       {only !== 'buses' && <section className="card">
-        <h4>System summary</h4>
+        <h4>{tr('System summary')}</h4>
         <div className="summary">
           <svg width="124" height="112" viewBox="0 0 124 112" aria-label={`Transformer loading ${pct.toFixed(0)} percent`}>
             <g transform="rotate(135 62 58)" fill="none" strokeWidth="9" strokeLinecap="round">
@@ -47,25 +49,25 @@ export default function SystemSummaryCards({
             <text x="62" y="56" textAnchor="middle" style={{ fontSize: 20, fontWeight: 600 }}>
               {sys.transformerLoadingPct === undefined ? '—' : `${pct.toFixed(0)}%`}
             </text>
-            <text x="62" y="72" textAnchor="middle" className="m">transformer</text>
+            <text x="62" y="72" textAnchor="middle" className="m">{tr('transformer')}</text>
             <text x="62" y="106" textAnchor="middle" className="m">
-              {fmt(sys.demandKva)} of {fmt(sys.transformerKva)} kVA
+              {fmt(sys.demandKva)} / {fmt(sys.transformerKva)} kVA
             </text>
           </svg>
           <dl className="kv">
-            <dt>Connected load</dt>
+            <dt>{tr('Connected load')}</dt>
             <dd>{txt.power(sys.connectedKw)} kW</dd>
-            <dt>Maximum demand</dt>
+            <dt>{tr('Maximum demand')}</dt>
             <dd>{txt.power(sys.demandKw)} kW</dd>
-            <dt>Demand kVA</dt>
+            <dt>{tr('Demand kVA')}</dt>
             <dd>{txt.power(sys.demandKva)} kVA</dd>
-            <dt>Power factor</dt>
+            <dt>{tr('Power factor')}</dt>
             <dd>{sys.powerFactor.toFixed(2)}</dd>
-            <dt>Demand current</dt>
+            <dt>{tr('Demand current')}</dt>
             <dd>{txt.current(sys.currentA)} A</dd>
             {sys.generationKw > 0 && (
               <>
-                <dt>Generation (PV)</dt>
+                <dt>{tr('Generation (PV)')}</dt>
                 <dd>{txt.power(sys.generationKw)} kW</dd>
               </>
             )}
@@ -74,16 +76,16 @@ export default function SystemSummaryCards({
       </section>}
 
       {only !== 'summary' && <section className="card">
-        <h4>Bus voltages and board loading</h4>
+        <h4>{tr('Bus voltages and board loading')}</h4>
         <table className="compact">
           <thead>
             <tr>
-              <th>Board</th>
-              <th>Voltage (V)</th>
-              <th>% nominal</th>
+              <th>{tr('Board')}</th>
+              <th>{tr('Voltage (V)')}</th>
+              <th>{tr('% nominal')}</th>
               <th>Ik″ (kA)</th>
-              <th>Demand (A)</th>
-              <th>Loading</th>
+              <th>{tr('Demand (A)')}</th>
+              <th>{tr('Loading')}</th>
             </tr>
           </thead>
           <tbody>
@@ -98,7 +100,7 @@ export default function SystemSummaryCards({
                 <td>{txt.fault(a?.faultKA ?? s.faultKA)}</td>
                 <td>{txt.current(s.currentA)}</td>
                 <td className={s.loadingStatus ?? ''}>
-                  {s.loadingPct === undefined ? 'no rating' : `${txt.loading(s.loadingPct)}%`}
+                  {s.loadingPct === undefined ? tr('no rating') : `${txt.loading(s.loadingPct)}%`}
                 </td>
               </tr>
               );

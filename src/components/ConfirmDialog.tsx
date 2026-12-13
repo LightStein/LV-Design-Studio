@@ -1,5 +1,6 @@
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
 import { Modal } from './ui';
+import { useT } from '../i18n';
 
 /** A question for the user in place of the browser's confirm() / alert(). */
 export interface Ask {
@@ -85,6 +86,7 @@ export const askText = (title: string, field: Omit<AskField, 'key'> & { confirmL
   askForm({ title, message: field.message, confirmLabel: field.confirmLabel, fields: [{ ...field, key: 'v' }] }).then((r) => (r ? r.v : null));
 
 export function FormDialog({ title, message, fields, confirmLabel = 'Save', cancelLabel = 'Cancel', onAnswer }: AskFormSpec & { onAnswer: (values: Record<string, string> | null) => void }) {
+  const tr = useT();
   const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(fields.map((f) => [f.key, f.initial ?? f.options?.[0] ?? ''])));
   const [tried, setTried] = useState(false);
   const base = useId();
@@ -120,21 +122,22 @@ export function FormDialog({ title, message, fields, confirmLabel = 'Save', canc
         );
       })}
       <div className="modal-actions">
-        <button type="button" className="chip" onClick={() => onAnswer(null)}>{cancelLabel}</button>
-        <button type="submit" className="chip primary">{confirmLabel}</button>
+        <button type="button" className="chip" onClick={() => onAnswer(null)}>{tr(cancelLabel)}</button>
+        <button type="submit" className="chip primary">{tr(confirmLabel)}</button>
       </div>
     </Modal>
   );
 }
 
 export function ConfirmDialog({ title, message, confirmLabel = 'OK', cancelLabel = 'Cancel', danger, notice, onAnswer }: Ask & { onAnswer: (ok: boolean) => void }) {
+  const tr = useT();
   return (
     <Modal onClose={() => onAnswer(false)} role="alertdialog" labelledBy="confirm-title" className="modal confirm-dialog">
-      <h3 id="confirm-title">{title}</h3>
+      <h3 id="confirm-title">{tr(title)}</h3>
       {message && <div className="confirm-msg">{message}</div>}
       <div className="modal-actions">
-        {!notice && <button type="button" className="chip" onClick={() => onAnswer(false)}>{cancelLabel}</button>}
-        <button type="button" className={`chip ${danger ? 'bad-btn' : 'primary'}`} autoFocus={!danger} onClick={() => onAnswer(true)}>{confirmLabel}</button>
+        {!notice && <button type="button" className="chip" onClick={() => onAnswer(false)}>{tr(cancelLabel)}</button>}
+        <button type="button" className={`chip ${danger ? 'bad-btn' : 'primary'}`} autoFocus={!danger} onClick={() => onAnswer(true)}>{tr(confirmLabel)}</button>
       </div>
     </Modal>
   );

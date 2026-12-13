@@ -4,8 +4,10 @@ import { evaluateEarthingAll, evaluateStandbyEarthingAll, breakerTypeOf, C_MIN, 
 import { FocusChip, Page, ResultCard, ResultCards, StatusCell, StatusCounts } from '../ui';
 import { subtree } from '../../calc/pfc';
 import { txt } from '../../util/format';
+import { useT } from '../../i18n';
 
 export default function EarthingStudy({ project, onSelectFeeder, focus, onClearFocus }: { project: Project; onSelectFeeder: (id: string) => void; focus?: string | null; onClearFocus?: () => void }) {
+  const tr = useT();
   const all = useMemo(() => evaluateEarthingAll(project), [project]);
   const results = useMemo(() => { if (!focus) return all; const ids = subtree(project, focus); return all.filter((r) => ids.has(r.feeder.boardId)); }, [all, project, focus]);
   const standby = useMemo(() => { const all = evaluateStandbyEarthingAll(project); if (!focus) return all; const ids = subtree(project, focus); return all.filter((r) => ids.has(r.feeder.boardId)); }, [project, focus]);
@@ -40,7 +42,7 @@ export default function EarthingStudy({ project, onSelectFeeder, focus, onClearF
 
   return (
     <Page
-      title="Earthing — fault loop impedance and disconnection time"
+      title={tr('Earthing — fault loop impedance and disconnection time')}
       actions={<FocusChip id={focus} onClear={onClearFocus} />}
       intro={
         <>
@@ -52,17 +54,17 @@ export default function EarthingStudy({ project, onSelectFeeder, focus, onClearF
       }
     >
       <ResultCards>
-        <ResultCard label="Worst loop impedance" value={worst && share(worst) >= 0 ? `${worst.zsOhm.toFixed(4)} Ω` : '—'} status={worst?.disconnection}
-          sub={worst && share(worst) >= 0 ? `${worst.feeder.id} · max Zs ${worst.maxZsOhm.toFixed(4)} Ω` : 'No circuits'} onClick={worst ? () => onSelectFeeder(worst.feeder.id) : undefined} />
-        <ResultCard label="Results" value={`${results.length} circuit${results.length === 1 ? '' : 's'}`} sub={<StatusCounts statuses={results.map((r) => r.status)} />} />
-        <ResultCard label="Source data" value={missing ? `${missing} not verified` : 'Complete'} status={missing ? 'bad' : undefined} sub={missing ? 'Ze is not assumed — see below the table' : 'Ze known for every circuit'} />
-        <ResultCard label="Protective conductors" value={cpcSmall ? `${cpcSmall} too small` : 'Adequate'} status={cpcSmall ? 'bad' : undefined} sub="adiabatic check, S ≥ I·√t / k" />
+        <ResultCard label={tr('Worst loop impedance')} value={worst && share(worst) >= 0 ? `${worst.zsOhm.toFixed(4)} Ω` : '—'} status={worst?.disconnection}
+          sub={worst && share(worst) >= 0 ? `${worst.feeder.id} · max Zs ${worst.maxZsOhm.toFixed(4)} Ω` : tr('No circuits')} onClick={worst ? () => onSelectFeeder(worst.feeder.id) : undefined} />
+        <ResultCard label={tr('Results')} value={`${results.length} ${tr('circuits')}`} sub={<StatusCounts statuses={results.map((r) => r.status)} />} />
+        <ResultCard label={tr('Source data')} value={missing ? `${missing} ${tr('not verified')}` : tr('Complete')} status={missing ? 'bad' : undefined} sub={missing ? tr('Ze is not assumed — see below the table') : tr('Ze known for every circuit')} />
+        <ResultCard label={tr('Protective conductors')} value={cpcSmall ? `${cpcSmall} ${tr('too small')}` : tr('Adequate')} status={cpcSmall ? 'bad' : undefined} sub="adiabatic check, S ≥ I·√t / k" />
       </ResultCards>
       <table>
         <thead>
           <tr>
-            <th>Circuit</th><th>Board</th><th>Breaker</th><th>Cable / CPC (mm²)</th><th>Ze (Ω)</th><th>Zs (Ω)</th>
-            <th>Max Zs (Ω)</th><th>If (A)</th><th>Ia (A)</th><th>Required</th><th>Disconnection</th><th title="Minimum size of each protective conductor for the fault energy, from the current through it">CPC min, each (mm²)</th><th>Status</th>
+            <th>{tr('Circuit')}</th><th>{tr('Board')}</th><th>{tr('Breaker')}</th><th>{tr('Cable / CPC (mm²)')}</th><th>Ze (Ω)</th><th>Zs (Ω)</th>
+            <th>Max Zs (Ω)</th><th>If (A)</th><th>Ia (A)</th><th>{tr('Required')}</th><th>{tr('Disconnection')}</th><th title="Minimum size of each protective conductor for the fault energy, from the current through it">{tr('CPC min, each (mm²)')}</th><th>{tr('Status')}</th>
           </tr>
         </thead>
         <tbody>
@@ -71,13 +73,13 @@ export default function EarthingStudy({ project, onSelectFeeder, focus, onClearF
       </table>
       {standby.length > 0 && (
         <>
-          <h3>Standby generator alone — minimum fault current</h3>
+          <h3>{tr('Standby generator alone — minimum fault current')}</h3>
           <p className="m">With the supply off and the set running on its own: its transient reactance X′d (25 % when not typed), c min {C_MIN}. Circuits on the board with the set and on the boards below it.</p>
           <table>
             <thead>
           <tr>
-            <th>Circuit</th><th>Board</th><th>Breaker</th><th>Cable / CPC (mm²)</th><th>Ze (Ω)</th><th>Zs (Ω)</th>
-            <th>Max Zs (Ω)</th><th>If (A)</th><th>Ia (A)</th><th>Required</th><th>Disconnection</th><th title="Minimum size of each protective conductor for the fault energy, from the current through it">CPC min, each (mm²)</th><th>Status</th>
+            <th>{tr('Circuit')}</th><th>{tr('Board')}</th><th>{tr('Breaker')}</th><th>{tr('Cable / CPC (mm²)')}</th><th>Ze (Ω)</th><th>Zs (Ω)</th>
+            <th>Max Zs (Ω)</th><th>If (A)</th><th>Ia (A)</th><th>{tr('Required')}</th><th>{tr('Disconnection')}</th><th title="Minimum size of each protective conductor for the fault energy, from the current through it">{tr('CPC min, each (mm²)')}</th><th>{tr('Status')}</th>
           </tr>
         </thead>
             <tbody>
