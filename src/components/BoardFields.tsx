@@ -5,6 +5,7 @@ import { DEFAULT_TRANSFORMER_XR, GENERATOR_XD_SUBTRANSIENT_PCT, GENERATOR_XD_TRA
 import { LV_VOLTAGES_V, MV_VOLTAGES_KV, TAP_STEPS_PCT, VECTOR_GROUPS, tapBoostPct } from '../calc/transformerVoltage';
 import { txt } from '../util/format';
 import { earthPitsByDefault } from '../diagram/supplyPoint';
+import { useT } from '../i18n';
 
 /** Groups of the 'general' fields, so the edit dialog can show them as tabs. */
 export type BoardFieldGroup = 'board' | 'incomer' | 'sld' | 'location';
@@ -14,9 +15,10 @@ export const BOARD_FIELD_GROUPS: [BoardFieldGroup, string][] = [['board', 'Gener
  * type) and the double-click edit dialog (applied on Save).
  * 'general': equipment data (all groups, or only `groups`); 'source': transformer data (main boards). */
 export default function BoardFields({ board, onChange, section, building, groups, earthing, sourceKv, shortCircuit }: { board: Board; onChange: (b: Board) => void; section: 'general' | 'source'; building?: BuildingInfo; groups?: BoardFieldGroup[]; earthing?: EarthingPlan; sourceKv?: number; /** Short circuit study: only the fault data is shown (no ratings, devices, relays, enclosure). */ shortCircuit?: boolean }) {
+  const tr = useT();
   const show = (g: BoardFieldGroup) => !groups || groups.includes(g);
   // A heading over each group when a tab shows more than one (the tab name already says it otherwise).
-  const head = (g: BoardFieldGroup) => (!groups || groups.length > 1) && <h4 className="kv-head">{BOARD_FIELD_GROUPS.find(([k]) => k === g)?.[1]}</h4>;
+  const head = (g: BoardFieldGroup) => (!groups || groups.length > 1) && <h4 className="kv-head">{tr(BOARD_FIELD_GROUPS.find(([k]) => k === g)?.[1] ?? '')}</h4>;
   const floors = floorList(building);
   const defaultKv = sourceKv && sourceKv > 0 ? sourceKv : 11; // the primary voltage when none is typed
   const primaryKvs = [...MV_VOLTAGES_KV, ...LV_VOLTAGES_V.map((v) => v / 1000)];
@@ -52,20 +54,20 @@ export default function BoardFields({ board, onChange, section, building, groups
   if (section === 'source') {
     return (
       <div className="form-kv">
-        <label>Transformer (kVA){num('sourceKva', 50)}</label>
-        <label>Impedance Z (%){num('sourceImpedancePct', 0.1)}</label>
-        <label>X/R ratio{num('sourceXr', 0.5, String(DEFAULT_TRANSFORMER_XR))}</label>
-        <label>Vector group
+        <label>{tr('Transformer (kVA)')}{num('sourceKva', 50)}</label>
+        <label>{tr('Impedance Z (%)')}{num('sourceImpedancePct', 0.1)}</label>
+        <label>{tr('X/R ratio')}{num('sourceXr', 0.5, String(DEFAULT_TRANSFORMER_XR))}</label>
+        <label>{tr('Vector group')}
           <input value={board.vectorGroup ?? ''} placeholder="Dyn11" list={`vector-groups-${board.id}`} onChange={(e) => set('vectorGroup', e.target.value.trim() || undefined)} />
           <datalist id={`vector-groups-${board.id}`}>{VECTOR_GROUPS.map((g) => <option key={g} value={g} />)}</datalist>
         </label>
-        <label>Primary voltage
+        <label>{tr('Primary voltage')}
           <select value={board.sourcePrimaryKv ?? ''} onChange={(e) => set('sourcePrimaryKv', e.target.value === '' ? undefined : +e.target.value)}>
             <option value="">{`${defaultKv} kV (source)`}</option>
             {[...MV_VOLTAGES_KV, ...LV_VOLTAGES_V.map((v) => v / 1000), ...(board.sourcePrimaryKv && !primaryKvs.includes(board.sourcePrimaryKv) ? [board.sourcePrimaryKv] : [])].map((kv) => <option key={kv} value={kv}>{kv >= 3 ? `${kv} kV` : `${Math.round(kv * 1000)} V`}</option>)}
           </select>
         </label>
-        <label>Tap
+        <label>{tr('Tap')}
           <select value={board.sourceTapPct ?? 0} onChange={(e) => set('sourceTapPct', +e.target.value === 0 ? undefined : +e.target.value)}>
             {TAP_STEPS_PCT.map((t) => <option key={t} value={t}>{t === 0 ? '0 % (principal)' : `${t > 0 ? '+' : '−'}${Math.abs(t)} % (secondary ${tapBoostPct({ sourceTapPct: t } as Board) > 0 ? '+' : '−'}${Math.abs(tapBoostPct({ sourceTapPct: t } as Board)).toFixed(2)} %)`}</option>)}
           </select>
@@ -78,18 +80,18 @@ export default function BoardFields({ board, onChange, section, building, groups
       {show('board') && (
         <>
           {head('board')}
-          <label>Name{text('name')}</label>
+          <label>{tr('Name')}{text('name')}</label>
           <label>
-            Type
-            <select value={board.kind ?? (isMain ? 'MDB' : 'DB')} title={BOARD_KINDS.find((k) => k.value === (board.kind ?? (isMain ? 'MDB' : 'DB')))?.label} onChange={(e) => set('kind', e.target.value as Board['kind'])}>
+            {tr('Type')}
+            <select value={board.kind ?? (isMain ? 'MDB' : 'DB')} title={tr(BOARD_KINDS.find((k) => k.value === (board.kind ?? (isMain ? 'MDB' : 'DB')))?.label ?? '')} onChange={(e) => set('kind', e.target.value as Board['kind'])}>
               {BOARD_KINDS.map((k) => (
-                <option key={k.value} value={k.value}>{k.label}</option>
+                <option key={k.value} value={k.value}>{tr(k.label)}</option>
               ))}
             </select>
           </label>
-          {!shortCircuit && <label>Rated current (A){num('ratedCurrentA', 1, 'e.g. 400')}</label>}
+          {!shortCircuit && <label>{tr('Rated current (A)')}{num('ratedCurrentA', 1, 'e.g. 400')}</label>}
           {!shortCircuit && <fieldset className="relays">
-            <legend>Existing installation</legend>
+            <legend>{tr('Existing installation')}</legend>
             <label className="row" title="Already installed (an extension / retrofit): drawn dashed and tagged EXISTING, left out of the BOQ, checked against its recorded demand plus the new load">
               <input type="checkbox" checked={!!board.existing} onChange={(e) => set('existing', e.target.checked ? {} : undefined)} />
               Existing board{!board.upstreamId && board.sourceKva ? ' and transformer' : ''}

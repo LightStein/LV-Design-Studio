@@ -107,7 +107,7 @@ export default function ProjectsDashboard({ list, recent, currentFile, currentNa
         <label className="search"><Search size={14} /><input type="search" placeholder={tr('Search name, client, consultant, plot, tag, engineer…')} value={f.text} onChange={(e) => set({ text: e.target.value })} /></label>
         <select value={f.status} onChange={(e) => set({ status: e.target.value as ListFilters['status'] })} title="Status">
           <option value="">All statuses ({active.length})</option>
-          {counts.map((s) => <option key={s.value} value={s.value}>{s.label} ({s.n})</option>)}
+          {counts.map((s) => <option key={s.value} value={s.value}>{tr(s.label)} ({s.n})</option>)}
         </select>
         {fx.clients.length > 0 && <select value={f.client} onChange={(e) => set({ client: e.target.value })} title="Client / owner"><option value="">{tr('All clients')}</option>{fx.clients.map((c) => <option key={c}>{c}</option>)}</select>}
         {fx.years.length > 1 && <select value={f.year} onChange={(e) => set({ year: e.target.value })} title="Year of the last save"><option value="">{tr('All years')}</option>{fx.years.map((y) => <option key={y}>{y}</option>)}</select>}

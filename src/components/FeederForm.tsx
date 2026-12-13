@@ -218,7 +218,7 @@ export default function FeederForm({
         </label>
         {!sc && <label>{tr('Installation')}
           <select value={methodOf(f)} onChange={(e) => set('installMethod', e.target.value === 'E' ? undefined : e.target.value as InstallMethod)}>
-            {INSTALL_METHODS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+            {INSTALL_METHODS.map((m) => <option key={m.id} value={m.id}>{tr(m.label)}</option>)}
           </select>
           {(() => {
             const r = feederRating(project, f);
@@ -230,8 +230,8 @@ export default function FeederForm({
         </label>}
         <label>{tr('Cable type')}
           <select value={f.cableType ?? ''} onChange={(e) => set('cableType', e.target.value || undefined)}>
-            <option value="">Auto — {autoCableTypeOf(project, f).label}</option>
-            {CABLE_TYPE_DEFS.filter((d) => d.value !== 'XLPE/SWA/PVC').map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
+            <option value="">Auto — {tr(autoCableTypeOf(project, f).label)}</option>
+            {CABLE_TYPE_DEFS.filter((d) => d.value !== 'XLPE/SWA/PVC').map((d) => <option key={d.value} value={d.value}>{tr(d.label)}</option>)}
           </select>
           {!sc && needsFireRated(project, f) && !cableTypeOf(project, f).fireRated && <small className="warn">Life safety circuit — fire-rated cable expected</small>}
         </label>
@@ -291,7 +291,7 @@ export default function FeederForm({
         <label>{tr('Breaker type')}
           <select value={breakerTypeOf(f)} onChange={(e) => set('breakerType', e.target.value as BreakerType)}>
             {BREAKER_TYPES.map((t) => (
-              <option key={t.value} value={t.value}>{t.label}</option>
+              <option key={t.value} value={t.value}>{tr(t.label)}</option>
             ))}
           </select>
         </label>

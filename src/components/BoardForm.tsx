@@ -53,7 +53,7 @@ export default function BoardForm({
         <label>{tr('Board type')}
           <select value={kind} onChange={(e) => setKind(e.target.value as BoardKind)}>
             {BOARD_KINDS.filter((k) => k.value !== 'MDB' && k.value !== 'LV-MDB' && k.value !== 'LV-ACB' && k.value !== 'MC').map((k) => (
-              <option key={k.value} value={k.value}>{k.label}</option>
+              <option key={k.value} value={k.value}>{tr(k.label)}</option>
             ))}
           </select>
         </label>
