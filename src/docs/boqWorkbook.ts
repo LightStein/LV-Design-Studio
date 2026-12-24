@@ -13,6 +13,7 @@ import { boqReview, SCOPE_CHECKS } from '../model/boqScope';
 import { isRasterDataUrl } from '../util/escape';
 import { luminaireSchedule } from '../model/luminaireSchedule';
 import { fmtDate as shortDate } from '../util/format';
+import { t } from '../i18n';
 
 /** The BOQ as an Excel workbook in tender format: a summary sheet, the
  * bill (item no., description, unit, qty, rate, amount, section subtotals)
@@ -75,7 +76,7 @@ function header(ws: ExcelJS.Worksheet, project: Project, title: string, cols: nu
   ws.getCell(1, 1).value = project.name;
   ws.getCell(1, 1).font = { bold: true, size: 14 };
   ws.mergeCells(2, 1, 2, cols);
-  ws.getCell(2, 1).value = `${title} — ${stamp}${project.info?.owner ? ` — Owner: ${project.info.owner}` : ''}${project.info?.consultant ? ` — Consultant: ${project.info.consultant}` : ''}`;
+  ws.getCell(2, 1).value = `${title} — ${stamp}${project.info?.owner ? ` — ${t('Owner')}: ${project.info.owner}` : ''}${project.info?.consultant ? ` — ${t('Consultant')}: ${project.info.consultant}` : ''}`;
   ws.getCell(2, 1).font = { color: { argb: 'FF404040' } };
 }
 
@@ -89,19 +90,19 @@ export function buildBoqWorkbook(project: Project, bom: PricedBom, list?: PriceL
   const template = templateLabel(project);
   const review = exportReview(project, bom);
   const state = boqRevisionState(project, bom);
-  const revLabel = state.rev === undefined ? 'Draft' : `Rev ${state.rev}${state.draft ? ' (draft)' : ''}`;
-  const stamp = `BOQ ${revLabel}${state.date ? ` · ${shortDate(state.date)}` : ''}`;
+  const revLabel = state.rev === undefined ? t('Draft') : `${t('Rev')} ${state.rev}${state.draft ? ` (${t('draft')})` : ''}`;
+  const stamp = `${t('BOQ')} ${revLabel}${state.date ? ` · ${shortDate(state.date)}` : ''}`;
 
   // Summary
-  const sum = wb.addWorksheet('Summary', { pageSetup: { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
-  header(sum, project, 'Bill of quantities — summary', 3, stamp);
+  const sum = wb.addWorksheet(t('Summary'), { pageSetup: { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
+  header(sum, project, t('Bill of quantities — summary'), 3, stamp);
   sum.columns = [{ width: 8 }, { width: 50 }, { width: 20 }];
   head(sum.getRow(4));
-  sum.getRow(4).values = ['Section', 'Description', `Amount (${cur})`];
+  sum.getRow(4).values = [t('Section'), t('Description'), `${t('Amount')} (${cur})`];
   head(sum.getRow(4));
   let r = 5;
   for (const s of bom.sections) {
-    sum.getRow(r).values = [s.section, s.title, s.amount];
+    sum.getRow(r).values = [s.section, t(s.title), s.amount];
     sum.getRow(r).eachCell((c) => (c.border = box));
     r++;
   }
@@ -111,36 +112,36 @@ export function buildBoqWorkbook(project: Project, bom: PricedBom, list?: PriceL
     sum.getRow(r).eachCell((c) => (c.border = box));
     r++;
   };
-  line('Subtotal', bom.subtotal, true);
-  if (list?.markupPct) line(`Overheads and profit (${list.markupPct} %)`, bom.markup);
-  if (bom.discount) line('Discount', -bom.discount);
+  line(t('Subtotal'), bom.subtotal, true);
+  if (list?.markupPct) line(`${t('Overheads and profit')} (${list.markupPct} %)`, bom.markup);
+  if (bom.discount) line(t('Discount'), -bom.discount);
   const vatPct = validVat(project.boq?.vatPct);
   if (vatPct) {
-    line('Total (excluding VAT)', bom.total, true);
-    line(`VAT (${vatPct} %)`, bom.vat);
-    line('Grand total (including VAT)', bom.grandTotal, true);
-  } else line('Total', bom.total, true);
+    line(t('Total (excluding VAT)'), bom.total, true);
+    line(`${t('VAT')} (${vatPct} %)`, bom.vat);
+    line(t('Grand total (including VAT)'), bom.grandTotal, true);
+  } else line(t('Total'), bom.total, true);
   sum.getColumn(3).numFmt = MONEY;
   r++;
-  sum.getCell(r++, 2).value = 'Pricing basis';
+  sum.getCell(r++, 2).value = t('Pricing basis');
   sum.getCell(r - 1, 2).font = { bold: true };
   for (const l of pricingBasis(bom, list).lines) sum.getCell(r++, 2).value = l;
   if (template) {
-    sum.getCell(r++, 2).value = `Scope template: ${template}`;
-    sum.getCell(r++, 2).value = `${review.length} scope check(s) need review; see Scope review sheet.`;
+    sum.getCell(r++, 2).value = `${t('Scope template')}: ${t(template)}`;
+    sum.getCell(r++, 2).value = `${review.length} ${t('scope check(s) need review; see Scope review sheet.')}`;
   } else if (review.length) {
-    sum.getCell(r++, 2).value = `${review.length} BOQ data check(s) need review.`;
+    sum.getCell(r++, 2).value = `${review.length} ${t('BOQ data check(s) need review.')}`;
     for (const check of review) {
       sum.mergeCells(r, 2, r, 3);
       sum.getCell(r++, 2).value = check.message;
     }
   }
-  if (project.boq?.scopeNotes) sum.getCell(r++, 2).value = `Scope exclusions / assumptions: ${project.boq.scopeNotes}`;
-  sum.getCell(r++, 2).value = 'Quantities from the design as it is; to be checked before tender.';
+  if (project.boq?.scopeNotes) sum.getCell(r++, 2).value = `${t('Scope exclusions / assumptions')}: ${project.boq.scopeNotes}`;
+  sum.getCell(r++, 2).value = t('Quantities from the design as it is; to be checked before tender.');
   sum.getColumn(2).alignment = { wrapText: true, vertical: 'top' };
 
   // Bill
-  const ws = wb.addWorksheet('BOQ', { views: [{ state: 'frozen', ySplit: 4 }], pageSetup: { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '4:4' } });
+  const ws = wb.addWorksheet(t('BOQ'), { views: [{ state: 'frozen', ySplit: 4 }], pageSetup: { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '4:4' } });
   const marker = state.rev !== undefined && state.changes.length ? state.rev : undefined;
   const marks = new Map(marker ? state.changes.map((c) => [c.key, c]) : []);
   const grey = { type: 'pattern' as const, pattern: 'solid' as const, fgColor: { argb: 'FFE8E8E8' } };
@@ -150,9 +151,9 @@ export function buildBoqWorkbook(project: Project, bom: PricedBom, list?: PriceL
   const withMakes = bom.items.some((it) => it.makes || it.specRef);
   const makeCol = marker ? 10 : 9;
   const lastCol = withMakes ? makeCol + 1 : marker ? 9 : 8;
-  header(ws, project, 'Bill of quantities', lastCol, stamp);
+  header(ws, project, t('Bill of quantities'), lastCol, stamp);
   ws.columns = [{ width: 8 }, { width: 62 }, { width: 7 }, { width: 10 }, { width: 13 }, { width: 13 }, { width: 16 }, { width: 24 }, ...(marker ? [{ width: 30 }] : []), ...(withMakes ? [{ width: 18 }, { width: 40 }] : [])];
-  ws.getRow(4).values = ['Item', 'Description', 'Unit', 'Qty', `Supply rate (${cur})`, `Install rate (${cur})`, `Amount (${cur})`, 'Location', ...(marker ? [`Revision (${revLabel})`] : []), ...(withMakes ? ['Spec ref.', 'Approved makes'] : [])];
+  ws.getRow(4).values = [t('Item'), t('Description'), t('Unit'), t('Qty'), `${t('Supply rate')} (${cur})`, `${t('Install rate')} (${cur})`, `${t('Amount')} (${cur})`, t('Location'), ...(marker ? [`${t('Revision')} (${revLabel})`] : []), ...(withMakes ? [t('Spec ref.'), t('Approved makes')] : [])];
   head(ws.getRow(4));
   r = 5;
   // Preambles: one merged, wrapped row under the heading they belong to.
@@ -167,13 +168,13 @@ export function buildBoqWorkbook(project: Project, bom: PricedBom, list?: PriceL
     row.height = 15 * lines;
     r++;
   };
-  preamble(preambleOf(makes, 'general'), 'GENERAL PREAMBLE');
+  preamble(preambleOf(makes, 'general'), t('GENERAL PREAMBLE'));
   for (const s of bom.sections) {
-    const t = ws.getRow(r++);
-    t.values = [s.section, s.title.toUpperCase()];
-    t.font = { bold: true };
-    t.eachCell((c) => { c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDBE7F7' } }; });
-    preamble(preambleOf(makes, s.section), 'Preamble');
+    const rowTitle = ws.getRow(r++);
+    rowTitle.values = [s.section, t(s.title).toUpperCase()];
+    rowTitle.font = { bold: true };
+    rowTitle.eachCell((c) => { c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDBE7F7' } }; });
+    preamble(preambleOf(makes, s.section), t('Preamble'));
     s.items.forEach((it, i) => {
       const row = ws.getRow(r++);
       row.values = [it.no ?? `${s.section}.${i + 1}`, descriptionDetails(it), it.unit, validQuantity(it) ? it.qty : null, supplyCharge(it) && !it.supplyRateMissing ? it.rate ?? null : null, installCharge(it) && !it.installRateMissing ? it.labour : null, null, quantityDetails(it)];
@@ -197,12 +198,12 @@ export function buildBoqWorkbook(project: Project, bom: PricedBom, list?: PriceL
     });
     for (const c of state.changes.filter((x) => marker && x.kinds.includes('omitted') && x.section === s.section)) {
       const row = ws.getRow(r++);
-      row.values = [c.no, c.description, c.unit, null, null, null, 'Omitted', '', `△${marker} ${changeNote(c, (n) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), qtyH)}`];
+      row.values = [c.no, c.description, c.unit, null, null, null, t('Omitted'), '', `△${marker} ${changeNote(c, (n) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), qtyH)}`];
       row.getCell(2).font = { strike: true };
       row.eachCell({ includeEmpty: true }, (cell, n) => { if (n <= 9) { cell.fill = grey; cell.border = box; } });
     }
     const st = ws.getRow(r++);
-    st.values = ['', `Total section ${s.section} carried to summary`, '', '', '', '', s.amount];
+    st.values = ['', `${t('Total section')} ${s.section} ${t('carried to summary')}`, '', '', '', '', s.amount];
     st.font = { bold: true };
     st.getCell(7).border = box;
     r++;
@@ -213,10 +214,10 @@ export function buildBoqWorkbook(project: Project, bom: PricedBom, list?: PriceL
   // Existing projects retain their two-sheet export until a scope template is
   // selected. The separate sheet keeps the established BOQ columns readable.
   if (template) {
-    const scope = wb.addWorksheet('Scope review', { views: [{ state: 'frozen', ySplit: 4 }], pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '4:4' } });
-    header(scope, project, `BOQ scope and quantity evidence — ${template}`, 7);
+    const scope = wb.addWorksheet(t('Scope review'), { views: [{ state: 'frozen', ySplit: 4 }], pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '4:4' } });
+    header(scope, project, `${t('BOQ scope and quantity evidence')} — ${t(template)}`, 7);
     scope.columns = [{ width: 28 }, { width: 50 }, { width: 28 }, { width: 28 }, { width: 35 }, { width: 45 }, { width: 30 }];
-    scope.getRow(4).values = ['Item key', 'Description', 'Action / responsibility', 'Quantity source', 'Evidence', 'Package', 'Location'];
+    scope.getRow(4).values = [t('Item key'), t('Description'), t('Action / responsibility'), t('Quantity source'), t('Evidence'), t('Package'), t('Location')];
     head(scope.getRow(4));
     let scopeRow = 5;
     for (const it of bom.items) {
@@ -225,39 +226,39 @@ export function buildBoqWorkbook(project: Project, bom: PricedBom, list?: PriceL
       row.eachCell({ includeEmpty: true }, (c) => { c.border = box; c.alignment = { wrapText: true, vertical: 'top' }; });
     }
     scopeRow++;
-    scope.getCell(scopeRow++, 2).value = 'Scope checklist decisions';
-    scope.getRow(scopeRow).values = ['Check', 'Contractor scope area', 'Decision'];
+    scope.getCell(scopeRow++, 2).value = t('Scope checklist decisions');
+    scope.getRow(scopeRow).values = [t('Check'), t('Contractor scope area'), t('Decision')];
     head(scope.getRow(scopeRow++));
     for (const check of scopeDecisions(project)) {
       const row = scope.getRow(scopeRow++);
-      row.values = [check.id, check.title, check.label];
+      row.values = [check.id, check.title, t(check.label)];
       row.eachCell((cell) => { cell.border = box; cell.alignment = { wrapText: true, vertical: 'top' }; });
     }
     scopeRow++;
-    scope.getCell(scopeRow++, 2).value = 'Scope checks requiring review';
+    scope.getCell(scopeRow++, 2).value = t('Scope checks requiring review');
     if (review.length) for (const check of review) {
       scope.mergeCells(scopeRow, 2, scopeRow, 7);
       scope.getRow(scopeRow).values = [check.id, check.message];
       scope.getCell(scopeRow++, 2).alignment = { wrapText: true, vertical: 'top' };
     }
-    else scope.getCell(scopeRow++, 2).value = 'No pending checklist entries. Validate quantities, specification and contract documents before tender.';
-    scope.getCell(scopeRow, 2).value = 'This is a design-based estimate; checklist completion is not contract approval.';
-    if (project.boq?.scopeNotes) scope.getCell(scopeRow + 2, 2).value = `Scope exclusions / assumptions: ${project.boq.scopeNotes}`;
+    else scope.getCell(scopeRow++, 2).value = t('No pending checklist entries. Validate quantities, specification and contract documents before tender.');
+    scope.getCell(scopeRow, 2).value = t('This is a design-based estimate; checklist completion is not contract approval.');
+    if (project.boq?.scopeNotes) scope.getCell(scopeRow + 2, 2).value = `${t('Scope exclusions / assumptions')}: ${project.boq.scopeNotes}`;
   }
 
   // Revision summary: the changes since the previous issue, as on the PDF's summary page.
   if (state.previous) {
     const prev = state.previous;
-    const cw = wb.addWorksheet('Revision summary');
-    header(cw, project, `Revision summary — changes from BOQ Rev ${prev.id} (${shortDate(prev.date)})`, 9, stamp);
+    const cw = wb.addWorksheet(t('Revision summary'));
+    header(cw, project, `${t('Revision summary — changes from BOQ Rev')} ${prev.id} (${shortDate(prev.date)})`, 9, stamp);
     cw.columns = [{ width: 8 }, { width: 62 }, { width: 7 }, { width: 18 }, { width: 10 }, { width: 10 }, { width: 13 }, { width: 13 }, { width: 16 }];
-    cw.getRow(4).values = ['Item', 'Description', 'Unit', 'Change', `Qty Rev ${prev.id}`, `Qty Rev ${state.rev}`, `Rate Rev ${prev.id}`, `Rate Rev ${state.rev}`, `Amount change (${cur})`];
+    cw.getRow(4).values = [t('Item'), t('Description'), t('Unit'), t('Change'), `${t('Qty')} ${t('Rev')} ${prev.id}`, `${t('Qty')} ${t('Rev')} ${state.rev}`, `${t('Rate')} ${t('Rev')} ${prev.id}`, `${t('Rate')} ${t('Rev')} ${state.rev}`, `${t('Amount change')} (${cur})`];
     head(cw.getRow(4));
     const rateOf = (l?: BoqLine) => (l && (l.rate !== undefined || l.labour !== undefined) ? (l.rate ?? 0) + (l.labour ?? 0) : null);
     let cr = 5;
     for (const c of state.changes) {
       const row = cw.getRow(cr++);
-      row.values = [c.no, c.description, c.unit, c.kinds.map((k) => CHANGE_LABEL[k]).join(', '), c.before?.qty ?? null, c.after?.qty ?? null, rateOf(c.before), rateOf(c.after), c.delta];
+      row.values = [c.no, c.description, c.unit, c.kinds.map((k) => t(CHANGE_LABEL[k])).join(', '), c.before?.qty ?? null, c.after?.qty ?? null, rateOf(c.before), rateOf(c.after), c.delta];
       if (c.kinds.includes('omitted')) row.getCell(2).font = { strike: true };
       row.eachCell({ includeEmpty: true }, (x, n) => { if (n <= 9) x.border = box; });
     }
@@ -267,8 +268,8 @@ export function buildBoqWorkbook(project: Project, bom: PricedBom, list?: PriceL
       row.font = { bold: true };
     };
     cr++;
-    line(`Total excluding VAT (Rev ${prev.id} → Rev ${state.rev})`, prev.total, bom.total);
-    if (prev.vat || bom.vat) line('Grand total including VAT', prev.grandTotal, bom.grandTotal);
+    line(`${t('Total excluding VAT')} (${t('Rev')} ${prev.id} → ${t('Rev')} ${state.rev})`, prev.total, bom.total);
+    if (prev.vat || bom.vat) line(t('Grand total including VAT'), prev.grandTotal, bom.grandTotal);
     for (const c of [5, 6]) cw.getColumn(c).numFmt = QUANTITY;
     for (const c of [7, 8, 9]) cw.getColumn(c).numFmt = MONEY;
     cw.getColumn(2).alignment = { wrapText: true, vertical: 'top' };
@@ -277,21 +278,21 @@ export function buildBoqWorkbook(project: Project, bom: PricedBom, list?: PriceL
   // Luminaire schedule: the lights placed on the plans by type (only when the plans have typed lights).
   const lums = luminaireSchedule(project);
   if (lums.length) {
-    const ls = wb.addWorksheet('Luminaire schedule', { views: [{ state: 'frozen', ySplit: 4 }], pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '4:4' } });
-    header(ls, project, 'Luminaire schedule — lights placed on the plans, by type', 8, stamp);
+    const ls = wb.addWorksheet(t('Luminaire schedule'), { views: [{ state: 'frozen', ySplit: 4 }], pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '4:4' } });
+    header(ls, project, t('Luminaire schedule — lights placed on the plans, by type'), 8, stamp);
     ls.columns = [{ width: 8 }, { width: 60 }, { width: 22 }, { width: 9 }, { width: 10 }, { width: 8 }, { width: 28 }, { width: 28 }];
-    ls.getRow(4).values = ['Type', 'Description', 'Manufacturer', 'Watts', 'Lumens', 'Qty', 'Boards', 'Levels'];
+    ls.getRow(4).values = [t('Type'), t('Description'), t('Manufacturer'), t('Watts'), t('Lumens'), t('Qty'), t('Boards'), t('Levels')];
     head(ls.getRow(4));
     let r = 5;
-    for (const t of lums) {
+    for (const lum of lums) {
       const row = ls.getRow(r++);
-      row.values = [t.code, t.description, t.manufacturer ?? '', t.watts ?? null, t.lumens ?? null, t.count, Object.keys(t.byBoard).join(', '), t.levels.join(', ')];
+      row.values = [lum.code, lum.description, lum.manufacturer ?? '', lum.watts ?? null, lum.lumens ?? null, lum.count, Object.keys(lum.byBoard).join(', '), lum.levels.join(', ')];
       row.eachCell({ includeEmpty: true }, (c, n) => { if (n <= 8) { c.border = box; c.alignment = { wrapText: true, vertical: 'top' }; } });
     }
     const row = ls.getRow(r);
-    row.values = ['', 'Total', '', lums.reduce((a, t) => a + (t.watts ?? 0) * t.count, 0) || null, null, lums.reduce((a, t) => a + t.count, 0)];
+    row.values = ['', t('Total'), '', lums.reduce((a, lum) => a + (lum.watts ?? 0) * lum.count, 0) || null, null, lums.reduce((a, lum) => a + lum.count, 0)];
     row.font = { bold: true };
-    ls.getCell(r + 2, 2).value = 'Total watts: luminaires with a type only. Emergency fittings and signs: wattage to the manufacturer.';
+    ls.getCell(r + 2, 2).value = t('Total watts: luminaires with a type only. Emergency fittings and signs: wattage to the manufacturer.');
   }
   return wb;
 }

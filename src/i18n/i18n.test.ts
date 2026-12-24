@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { getLang, setLang, t, toggleLang } from './index';
+import { buildFormWorkbook } from '../docs/formWorkbook';
+import { sampleProject } from '../data/sampleProject';
 
 afterEach(() => setLang('en'));
 
@@ -20,5 +22,17 @@ describe('i18n en/ru layer', () => {
     toggleLang();
     expect(getLang()).toBe('en');
     expect(t('SLD')).toBe('SLD');
+  });
+
+  it('exports Russian Excel load-schedule & TCL workbooks when Russian is active', () => {
+    setLang('ru');
+    const wb = buildFormWorkbook(sampleProject);
+    const names = wb.worksheets.map((ws) => ws.name);
+    expect(names).toContain('СВОДКА ТП');
+    const dbSheet = wb.worksheets.find((ws) => ws.name.includes('ТАБЛИЦА'));
+    expect(dbSheet).toBeDefined();
+    expect(String(dbSheet!.getCell(1, 1).value)).toContain('ПРОЕКТ:');
+    const row2 = (dbSheet!.getRow(2).values as unknown[]).map(String).join(' ');
+    expect(row2).toContain('РАСЧЁТНАЯ ТАБЛИЦА НАГРУЗОК ЩИТА');
   });
 });

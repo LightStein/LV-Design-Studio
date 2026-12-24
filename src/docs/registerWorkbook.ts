@@ -3,6 +3,7 @@ import type { Project } from '../types';
 import { sheetRev, type DrawingIssue, type DrawingSet } from '../model/drawingSet';
 import { currentRevision } from '../model/revisions';
 import { DATE_NUMFMT, excelDate, fmtDate } from '../util/format';
+import { t } from '../i18n';
 
 /** The drawing register as a submission-ready Excel workbook: a heading
  * block (project, client, consultant, plot), the sheet table with borders,
@@ -44,14 +45,14 @@ function table(ws: ExcelJS.Worksheet, start: number, head: string[], body: (stri
 
 function print(ws: ExcelJS.Worksheet, landscape: boolean, titleRow: number) {
   ws.pageSetup = { paperSize: 9, orientation: landscape ? 'landscape' : 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.3, footer: 0.3 }, printTitlesRow: `${titleRow}:${titleRow}` };
-  ws.headerFooter = { oddFooter: '&L&8&F&R&8Page &P of &N' };
+  ws.headerFooter = { oddFooter: `&L&8&F&R&8${t('Page')} &P ${t('of')} &N` };
 }
 
 const infoRows = (p: Project): [string, string][] => [
-  ['Project', p.name],
-  ['Owner / client', p.info?.owner ?? ''],
-  ['Consultant', p.info?.consultant ?? ''],
-  ['Plot no. / area', [p.info?.plotNo, p.info?.area].filter(Boolean).join(' · ')]
+  [t('Project'), p.name],
+  [t('Owner / client'), p.info?.owner ?? ''],
+  [t('Consultant'), p.info?.consultant ?? ''],
+  [t('Plot no. / area'), [p.info?.plotNo, p.info?.area].filter(Boolean).join(' · ')]
 ];
 
 export function buildRegisterWorkbook(p: Project, set: DrawingSet): ExcelJS.Workbook {
@@ -60,11 +61,11 @@ export function buildRegisterWorkbook(p: Project, set: DrawingSet): ExcelJS.Work
   const d = p.drawing ?? {};
   const rev = currentRevision(p);
   const company = d.company ?? p.info?.consultant ?? '';
-  const ws = wb.addWorksheet('Drawing register');
-  const head = ['#', 'Drawing no.', 'Title', 'Size', 'Rev', 'Date', 'Status', 'Drawn', 'Checked', 'Approved', 'Scale', 'Remarks'];
-  const start = heading(ws, 'DRAWING REGISTER — SINGLE LINE DIAGRAMS', head.length, company, [...infoRows(p), ['Sheets', String(set.sheets.length)]]);
+  const ws = wb.addWorksheet(t('Drawing register'));
+  const head = ['#', t('Drawing no.'), t('Title'), t('Size'), t('Rev'), t('Date'), t('Status'), t('Drawn'), t('Checked'), t('Approved'), t('Scale'), t('Remarks')];
+  const start = heading(ws, t('DRAWING REGISTER — SINGLE LINE DIAGRAMS'), head.length, company, [...infoRows(p), [t('Sheets'), String(set.sheets.length)]]);
   const body = set.sheets.map((s, i) => [
-    i + 1, s.number, s.title, s.size === 'auto' ? 'Auto' : s.size, sheetRev(s, rev?.id), excelDate(s.date || s.history?.[s.history.length - 1]?.date || rev?.date || ''),
+    i + 1, s.number, s.title, s.size === 'auto' ? t('Auto') : s.size, sheetRev(s, rev?.id), excelDate(s.date || s.history?.[s.history.length - 1]?.date || rev?.date || ''),
     s.status || set.status || '', s.drawnBy || d.drawnBy || '', s.checkedBy || d.checkedBy || '', s.approvedBy || d.approvedBy || '', s.scale || 'NTS', s.remarks ?? ''
   ]);
   const end = table(ws, start, head, body);
@@ -75,9 +76,9 @@ export function buildRegisterWorkbook(p: Project, set: DrawingSet): ExcelJS.Work
 
   const issues = set.issues ?? [];
   if (issues.length) {
-    const hs = wb.addWorksheet('Issue history');
-    const hHead = ['Issue', 'Date', 'Purpose', 'Description', 'To', 'Drawing no.', 'Title', 'Rev'];
-    const hStart = heading(hs, 'ISSUE HISTORY', hHead.length, company, infoRows(p));
+    const hs = wb.addWorksheet(t('Issue history'));
+    const hHead = [t('Issue'), t('Date'), t('Purpose'), t('Description'), t('To'), t('Drawing no.'), t('Title'), t('Rev')];
+    const hStart = heading(hs, t('ISSUE HISTORY'), hHead.length, company, infoRows(p));
     const rows: (string | number | Date)[][] = [];
     for (const x of issues) x.sheets.forEach((s, k) => rows.push(k === 0 ? [x.id, excelDate(x.date), x.purpose, x.description, x.to ?? '', s.number, s.title, s.rev] : ['', '', '', '', '', s.number, s.title, s.rev]));
     const hEnd = table(hs, hStart, hHead, rows);
@@ -94,13 +95,13 @@ export function buildTransmittalWorkbook(p: Project, issue: DrawingIssue): Excel
   wb.creator = 'LV Design Studio';
   const ws = wb.addWorksheet(issue.id);
   const company = p.drawing?.company ?? p.info?.consultant ?? '';
-  const head = ['#', 'Drawing no.', 'Title', 'Rev', 'Copies'];
-  const start = heading(ws, `DRAWING TRANSMITTAL ${issue.id}`, head.length, company, [
-    ...infoRows(p), ['To', issue.to ?? ''], ['Date', fmtDate(issue.date)], ['Purpose of issue', issue.purpose], ['Description', issue.description]
+  const head = ['#', t('Drawing no.'), t('Title'), t('Rev'), t('Copies')];
+  const start = heading(ws, `${t('DRAWING TRANSMITTAL')} ${issue.id}`, head.length, company, [
+    ...infoRows(p), [t('To'), issue.to ?? ''], [t('Date'), fmtDate(issue.date)], [t('Purpose of issue'), issue.purpose], [t('Description'), issue.description]
   ]);
   const end = table(ws, start, head, issue.sheets.map((s, i) => [i + 1, s.number, s.title, s.rev, '1 (PDF)']));
-  ws.getCell(end + 3, 1).value = 'Issued by:';
-  ws.getCell(end + 3, 3).value = 'Received by (name, signature, date):';
+  ws.getCell(end + 3, 1).value = t('Issued by:');
+  ws.getCell(end + 3, 3).value = t('Received by (name, signature, date):');
   ws.columns.forEach((c, i) => { c.width = [5, 20, 50, 7, 10][i]; });
   print(ws, false, start);
   return wb;
